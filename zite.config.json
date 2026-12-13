@@ -1,0 +1,13 @@
+{
+  "runtime": "start",
+  "project": {
+    "name": "انبار دارویی دامپزشکی",
+    "basePublicIdentifier": "270290c04b83edff"
+  },
+  "integrations": {
+    "github": {
+      "type": "github",
+      "connectionId": "svc_600277"
+    }
+  }
+}

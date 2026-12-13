@@ -1,0 +1,110 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { Plus } from 'lucide-react';
+import { Button } from '@project/components/ui/button';
+import { Input } from '@project/components/ui/input';
+import { Switch } from '@project/components/ui/switch';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@project/components/ui/dialog';
+import { listStaff, saveStaff, setStaffActive } from '../../../lib/admin.functions';
+import { useSession } from '../../../lib/session';
+import { ROLE_NAMES, type Role } from '../../../lib/constants';
+import { BackHeader } from '../../../components/BackHeader';
+import { RoleGate, ListSkeleton } from '../../../components/RoleGate';
+import { Card, Tag } from '../../../components/ui-bits';
+
+export const Route = createFileRoute('/_app/more/users')({
+  component: () => (
+    <RoleGate roles={['admin']}>
+      <Users />
+    </RoleGate>
+  ),
+});
+
+type Form = { id?: string; name: string; phone: string; role: Role; locationIds: string[] };
+const empty: Form = { name: '', phone: '', role: 'branch', locationIds: [] };
+
+function Users() {
+  const { q, me } = useSession();
+  const qc = useQueryClient();
+  const staff = useQuery({ queryKey: ['staff'], queryFn: () => listStaff({ data: { token: q.token } }) });
+  const [form, setForm] = useState<Form | null>(null);
+  const [err, setErr] = useState('');
+  const name = (id: string) => me.locations.find(l => l.id === id)?.name ?? '';
+  const save = useMutation({
+    mutationFn: (f: Form) => saveStaff({ data: { token: q.token, id: f.id, staff: { name: f.name, phone: f.phone, role: f.role, locationIds: f.locationIds } } }),
+    onSuccess: () => {
+      toast.success('ذخیره شد');
+      setForm(null);
+      return qc.invalidateQueries({ queryKey: ['staff'] });
+    },
+    onError: e => setErr(e.message),
+  });
+  const toggle = useMutation({
+    mutationFn: (v: { id: string; active: boolean }) => setStaffActive({ data: { token: q.token, ...v } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['staff'] }),
+    onError: e => toast.error(e.message),
+  });
+  const submit = () => {
+    if (!form) return;
+    if (form.name.trim().length < 2) return setErr('نام را وارد کنید');
+    if (form.phone.replace(/\D/g, '').length < 10 && !/[۰-۹]{10}/.test(form.phone)) return setErr('شماره موبایل معتبر وارد کنید');
+    if ((form.role === 'keeper' || form.role === 'branch') && !form.locationIds.length) return setErr('حداقل یک محل انتخاب کنید');
+    setErr('');
+    save.mutate(form);
+  };
+
+  return (
+    <div>
+      <BackHeader title="کاربران" action={<Button className="h-11 rounded-xl" onClick={() => { setErr(''); setForm(empty); }}><Plus className="h-4 w-4" /> کاربر جدید</Button>} />
+      {!staff.data ? (
+        <ListSkeleton />
+      ) : (
+        <div className="space-y-2">
+          {staff.data.map(s => (
+            <Card key={s.id} className={s.active ? '' : 'opacity-60'}>
+              <div className="flex flex-wrap items-center gap-2">
+                <button className="min-w-0 flex-1 text-right font-bold" onClick={() => { setErr(''); setForm({ id: s.id, name: s.name, phone: s.phone, role: s.role as Role, locationIds: s.locationIds }); }}>
+                  {s.name}
+                </button>
+                <Tag tone="info">{ROLE_NAMES[s.role as Role]}</Tag>
+                {s.id !== me.id && <Switch checked={s.active} onCheckedChange={v => toggle.mutate({ id: s.id, active: v })} aria-label="فعال" />}
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                <span dir="ltr" className="font-mono">{s.phone}</span> · {s.locationIds.length ? s.locationIds.map(name).join('، ') : 'همه محل‌ها'}
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+      <Dialog open={Boolean(form)} onOpenChange={v => !v && setForm(null)}>
+        <DialogContent dir="rtl" className="max-h-[90dvh] w-[94%] max-w-md overflow-y-auto rounded-3xl">
+          <DialogHeader className="text-right sm:text-right"><DialogTitle>{form?.id ? 'ویرایش کاربر' : 'کاربر جدید'}</DialogTitle></DialogHeader>
+          {form && (
+            <div className="space-y-2">
+              <Input className="h-[52px] rounded-2xl" placeholder="نام و نام خانوادگی" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+              <Input className="h-[52px] rounded-2xl" dir="ltr" inputMode="tel" placeholder="09xxxxxxxxx" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
+              <select className="h-[52px] w-full rounded-2xl border border-input bg-card px-3" value={form.role} disabled={form.id === me.id} onChange={e => setForm({ ...form, role: e.target.value as Role })}>
+                {Object.entries(ROLE_NAMES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+              </select>
+              {(form.role === 'keeper' || form.role === 'branch') && (
+                <div className="grid gap-2">
+                  <div className="text-sm font-semibold text-muted-foreground">محل‌های دسترسی</div>
+                  {me.locations.map(l => (
+                    <label key={l.id} className="flex min-h-12 items-center gap-3 rounded-2xl border px-3">
+                      <input type="checkbox" className="h-5 w-5 accent-[hsl(var(--primary))]" checked={form.locationIds.includes(l.id)} onChange={e => setForm({ ...form, locationIds: e.target.checked ? [...form.locationIds, l.id] : form.locationIds.filter(x => x !== l.id) })} />
+                      {l.name}
+                    </label>
+                  ))}
+                </div>
+              )}
+              {err && <p className="text-sm text-destructive">{err}</p>}
+              <Button className="h-[52px] w-full rounded-2xl" disabled={save.isPending} onClick={submit}>ذخیره</Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

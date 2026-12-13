@@ -1,0 +1,112 @@
+import { z } from 'zod';
+import { publicFn, ZiteError } from 'zitejs/start';
+import { zite } from 'zitejs/db';
+import { allLocations, parseIds, requireStaff } from './auth.server';
+import { logEvent } from './inventory.server';
+import { normDigits } from './jalali';
+
+const tok = z.object({ token: z.string() });
+const admin = async (token: string) => requireStaff(token, { roles: ['admin'] });
+
+export const listStaff = publicFn({ method: 'GET', description: 'Lists staff accounts for the admin screen' })
+  .validator(tok)
+  .handler(async ({ data }) => {
+    await admin(data.token);
+    const { records } = await zite.staff.findAll({ sort: [{ field: 'name', direction: 'asc' }], limit: 500 });
+    return records.map(s => ({ id: s.id, name: s.name ?? '', phone: s.phone ?? '', role: s.role ?? 'viewer', locationIds: parseIds(s.locationIds), active: s.active !== false }));
+  });
+
+const staffInput = z.object({
+  name: z.string().min(2),
+  phone: z.string().min(10),
+  role: z.enum(['admin', 'keeper', 'branch', 'viewer']),
+  locationIds: z.array(z.string()),
+});
+
+export const saveStaff = publicFn({ method: 'POST', description: 'Creates or updates a staff account' })
+  .validator(tok.extend({ id: z.string().optional(), staff: staffInput }))
+  .handler(async ({ data }) => {
+    const { staff: me } = await admin(data.token);
+    const s = data.staff;
+    const phone = normDigits(s.phone).replace(/\D/g, '');
+    if ((s.role === 'keeper' || s.role === 'branch') && !s.locationIds.length) throw new ZiteError('BAD_REQUEST', 'حداقل یک محل انتخاب کنید');
+    const dup = await zite.staff.findOne({ filters: { phone } });
+    if (dup && dup.id !== data.id) throw new ZiteError('CONFLICT', 'این شماره برای کاربر دیگری ثبت شده است');
+    if (data.id === me.id && s.role !== 'admin') throw new ZiteError('BAD_REQUEST', 'نقش خودتان را نمی‌توانید تغییر دهید');
+    const record = { name: s.name.trim(), phone, role: s.role, locationIds: JSON.stringify(s.role === 'admin' || s.role === 'viewer' ? [] : s.locationIds) };
+    if (data.id) await zite.staff.update({ id: data.id, record });
+    else await zite.staff.create({ record: { ...record, active: true } });
+    await logEvent(me, { type: 'admin', summary: `${data.id ? 'ویرایش' : 'ساخت'} کاربر ${s.name}` });
+    return { ok: true };
+  });
+
+export const setStaffActive = publicFn({ method: 'POST', description: 'Activates or deactivates a staff account' })
+  .validator(tok.extend({ id: z.string(), active: z.boolean() }))
+  .handler(async ({ data }) => {
+    const { staff: me } = await admin(data.token);
+    if (data.id === me.id) throw new ZiteError('BAD_REQUEST', 'حساب خودتان را نمی‌توانید غیرفعال کنید');
+    const s = await zite.staff.update({ id: data.id, record: { active: data.active } });
+    if (!data.active) {
+      const { records } = await zite.sessions.findAll({ filters: { staffId: data.id }, limit: 200 });
+      await Promise.all(records.map(r => zite.sessions.delete({ id: r.id })));
+    }
+    await logEvent(me, { type: 'admin', summary: `${data.active ? 'فعال‌سازی' : 'غیرفعال‌سازی'} کاربر ${s.fields.name ?? ''}` });
+    return { ok: true };
+  });
+
+export const listLocationsAdmin = publicFn({ method: 'GET', description: 'Lists all locations for the admin screen' })
+  .validator(tok)
+  .handler(async ({ data }) => {
+    await admin(data.token);
+    return allLocations();
+  });
+
+export const saveLocation = publicFn({ method: 'POST', description: 'Creates or updates a warehouse, storage spot, branch or farm' })
+  .validator(
+    tok.extend({
+      id: z.string().optional(),
+      name: z.string().min(2),
+      kind: z.enum(['warehouse', 'storage', 'branch', 'farm']),
+      parentId: z.string(),
+      isCentral: z.boolean(),
+      active: z.boolean(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { staff } = await admin(data.token);
+    const locs = await allLocations();
+    if (data.parentId && !locs.some(l => l.id === data.parentId && !l.parentId)) throw new ZiteError('BAD_REQUEST', 'والد نامعتبر است');
+    if (data.parentId && data.parentId === data.id) throw new ZiteError('BAD_REQUEST', 'والد نامعتبر است');
+    const record = { name: data.name.trim(), kind: data.kind, parentId: data.parentId, isCentral: data.isCentral, active: data.active };
+    if (data.id) await zite.locations.update({ id: data.id, record });
+    else await zite.locations.create({ record });
+    await logEvent(staff, { type: 'admin', summary: `${data.id ? 'ویرایش' : 'افزودن'} محل ${data.name}` });
+    return { ok: true };
+  });
+
+export const saveItem = publicFn({ method: 'POST', description: 'Creates or updates a drug in the catalog' })
+  .validator(
+    tok.extend({
+      id: z.string().optional(),
+      name: z.string().min(2),
+      category: z.string(),
+      unit: z.string(),
+      minStock: z.number().int().min(0),
+      storage: z.string(),
+      withdrawalDays: z.number().int().min(0),
+      active: z.boolean(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { staff } = await requireStaff(data.token, { roles: ['admin', 'keeper'] });
+    const { token, id, ...record } = data;
+    void token;
+    if (staff.role !== 'admin' && id) {
+      const cur = await zite.items.findOne({ id });
+      if ((cur?.withdrawalDays ?? 0) !== record.withdrawalDays) throw new ZiteError('FORBIDDEN', 'دوره منع مصرف را فقط مدیر تنظیم می‌کند');
+    }
+    if (id) await zite.items.update({ id, record });
+    else await zite.items.create({ record });
+    await logEvent(staff, { type: 'admin', summary: `${id ? 'ویرایش' : 'تعریف'} دارو ${record.name} · منع مصرف ${record.withdrawalDays} روز` });
+    return { ok: true };
+  });
