@@ -75,7 +75,8 @@ export const getDashboard = publicFn({ method: 'GET', description: 'KPIs, alerts
       incoming,
       stale,
       pendingRequests: reqs.records.length,
-      recent: log.records.map(l => ({ id: l.id, summary: l.summary ?? '', staffName: l.staffName ?? '', createdAt: l.createdAt ?? '', to: locName(locs, l.toLocationId) })),
+      boxed: pk.records.filter(p => p.status === 'boxed').length,
+      recent: log.records.map(l => ({ id: l.id, type: l.type ?? '', summary: l.summary ?? '', staffName: l.staffName ?? '', createdAt: l.createdAt ?? '', to: locName(locs, l.toLocationId) })),
     };
   });
 

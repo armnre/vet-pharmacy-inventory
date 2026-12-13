@@ -1,0 +1,14 @@
+{
+  "name": "vet-anbar-selfhost",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "cd ../apps/app && npx vite build --config ../../selfhost/vite.config.ts",
+    "start": "node server.mjs",
+    "migrate": "node scripts/migrate.mjs",
+    "create-admin": "node scripts/create-admin.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}

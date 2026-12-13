@@ -1,18 +1,21 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { z } from 'zod';
 import { cn } from '@project/components/lib/utils';
+import { ClipboardList, PackageCheck, Send, Syringe } from 'lucide-react';
 import { useSession } from '../../lib/session';
 import { RoleGate } from '../../components/RoleGate';
 import { UseTab } from '../../components/out/UseTab';
 import { SendTab } from '../../components/out/SendTab';
 import { InboundTab } from '../../components/out/InboundTab';
+import { PageHeader } from '../../components/BackHeader';
+import { PackageMinus } from 'lucide-react';
 import { RequestsTab } from '../../components/out/RequestsTab';
 
 const TABS = [
-  { k: 'use', label: 'مصرف داخلی' },
-  { k: 'send', label: 'ارسال جعبه' },
-  { k: 'receive', label: 'دریافت جعبه' },
-  { k: 'requests', label: 'درخواست' },
+  { k: 'use', label: 'مصرف داخلی', icon: Syringe },
+  { k: 'send', label: 'ارسال جعبه', icon: Send },
+  { k: 'receive', label: 'دریافت جعبه', icon: PackageCheck },
+  { k: 'requests', label: 'درخواست', icon: ClipboardList },
 ] as const;
 
 export const Route = createFileRoute('/_app/out')({
@@ -32,13 +35,15 @@ function Out() {
   const cur = tabs.some(t => t.k === tab) ? tab : 'use';
   return (
     <div>
+      <PageHeader icon={PackageMinus} title="خروج و جابه‌جایی" subtitle="مصرف، ارسال، دریافت و درخواست دارو" />
       <div className="mb-4 grid grid-cols-4 gap-1.5 rounded-2xl bg-muted p-1.5" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
         {tabs.map(t => (
           <button
             key={t.k}
             onClick={() => nav({ search: { tab: t.k } })}
-            className={cn('min-h-[48px] rounded-xl px-1 text-[13px] font-semibold transition', cur === t.k ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground')}
+            className={cn('flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl px-1 text-[12px] font-semibold transition', cur === t.k ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground')}
           >
+            <t.icon className="h-[18px] w-[18px]" />
             {t.label}
           </button>
         ))}

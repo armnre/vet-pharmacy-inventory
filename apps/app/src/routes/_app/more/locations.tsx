@@ -44,7 +44,7 @@ function Locations() {
 
   return (
     <div>
-      <BackHeader title="شعب و محل‌ها" action={<Button className="h-11 rounded-xl" onClick={() => setForm({ name: '', kind: 'branch', parentId: '', isCentral: false, active: true })}><Plus className="h-4 w-4" /> محل جدید</Button>} />
+      <BackHeader title="شعب و محل‌ها" subtitle="انبارها، محل‌های نگهداری، شعب و مزارع" action={<Button className="h-11 rounded-xl" onClick={() => setForm({ name: '', kind: 'branch', parentId: '', isCentral: false, active: true })}><Plus className="h-4 w-4" /> محل جدید</Button>} />
       {!locs.data ? (
         <ListSkeleton />
       ) : (

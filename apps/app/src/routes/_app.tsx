@@ -1,7 +1,6 @@
 import { createFileRoute, Outlet, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { Pill } from 'lucide-react';
-import { Skeleton } from '@project/components/ui/skeleton';
+import { Logo } from '../components/Brand';
 import { SessionProvider, clearToken, readToken, useMe, type Me } from '../lib/session';
 import { AppShell } from '../components/AppShell';
 
@@ -34,19 +33,17 @@ function AppLayout() {
 
 function Splash() {
   return (
-    <div className="mx-auto max-w-xl space-y-4 p-5">
-      <div className="flex items-center gap-3">
-        <div className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-primary-foreground">
-          <Pill className="h-5 w-5" />
+    <div role="status" aria-label="در حال بارگذاری" className="fixed inset-0 grid place-items-center bg-background">
+      <div className="flex flex-col items-center">
+        <div className="relative">
+          <span aria-hidden className="absolute inset-0 animate-ping rounded-[22px] bg-primary/25" />
+          <Logo className="relative h-20 w-20 animate-in zoom-in-75 fade-in duration-700" />
         </div>
-        <Skeleton className="h-6 w-40" />
+        <b className="mt-6 text-lg font-extrabold">انبار دارویی دامپزشکی</b>
+        <div className="mt-4 h-1 w-40 overflow-hidden rounded-full bg-muted">
+          <div className="h-full w-1/3 animate-[splash_1.2s_ease-in-out_infinite] rounded-full bg-primary" />
+        </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        {[0, 1, 2, 3].map(i => (
-          <Skeleton key={i} className="h-28 rounded-[20px]" />
-        ))}
-      </div>
-      <Skeleton className="h-40 rounded-[18px]" />
     </div>
   );
 }

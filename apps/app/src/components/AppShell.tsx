@@ -7,6 +7,7 @@ import { clearToken, useSession } from '../lib/session';
 import { ROLE_NAMES, type Role } from '../lib/constants';
 import { signOut } from '../lib/auth.functions';
 import { useConfirm } from './useConfirm';
+import { InstallPrompt, OfflineBanner } from './PwaBits';
 
 const TABS: { to: string; label: string; icon: typeof Home; roles: Role[] }[] = [
   { to: '/', label: 'خانه', icon: Home, roles: ['admin', 'keeper', 'branch', 'viewer'] },
@@ -37,12 +38,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh">
       <header className="no-print sticky top-0 z-30 border-b bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+        <OfflineBanner />
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-primary text-base font-extrabold text-primary-foreground">
+              {me.name.trim().charAt(0)}
+            </span>
           <div className="min-w-0">
             <b className="block truncate text-[17px] font-extrabold">انبار دارویی</b>
             <small className="block truncate text-xs text-muted-foreground">
               {me.name} · {ROLE_NAMES[me.role]}
             </small>
+          </div>
           </div>
           <div className="flex min-w-0 items-center gap-2">
             <Select value={loc} onValueChange={setLoc}>
@@ -72,11 +79,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 key={t.to}
                 to={t.to}
+                aria-current={on ? 'page' : undefined}
                 className={cn(
-                  'flex min-h-[62px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[12px] font-semibold transition',
+                  'relative flex min-h-[62px] min-w-0 flex-1 select-none flex-col items-center justify-center gap-0.5 rounded-2xl text-[12px] font-semibold transition active:scale-95 [-webkit-tap-highlight-color:transparent]',
                   on ? 'bg-secondary text-primary' : 'text-muted-foreground',
                 )}
               >
+                {on && <span aria-hidden className="absolute top-0 h-1 w-8 rounded-b-full bg-primary" />}
                 <t.icon className="h-[22px] w-[22px]" strokeWidth={on ? 2.4 : 1.8} />
                 {t.label}
               </Link>
@@ -84,6 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </div>
       </nav>
+      <InstallPrompt />
       {dialog}
     </div>
   );

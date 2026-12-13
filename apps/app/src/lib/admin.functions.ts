@@ -4,6 +4,7 @@ import { zite } from 'zitejs/db';
 import { allLocations, parseIds, requireStaff } from './auth.server';
 import { logEvent } from './inventory.server';
 import { normDigits } from './jalali';
+import { hashPassword, verifyPassword } from './password.server';
 
 const tok = z.object({ token: z.string() });
 const admin = async (token: string) => requireStaff(token, { roles: ['admin'] });
@@ -37,6 +38,20 @@ export const saveStaff = publicFn({ method: 'POST', description: 'Creates or upd
     if (data.id) await zite.staff.update({ id: data.id, record });
     else await zite.staff.create({ record: { ...record, active: true } });
     await logEvent(me, { type: 'admin', summary: `${data.id ? 'ویرایش' : 'ساخت'} کاربر ${s.name}` });
+    return { ok: true };
+  });
+
+export const changeMyPassword = publicFn({ method: 'POST', description: 'Changes the signed-in staff member\'s username and password' })
+  .validator(tok.extend({ current: z.string().max(200), username: z.string().min(3).max(50), password: z.string().min(8, { error: 'رمز حداقل ۸ کاراکتر باشد' }).max(200) }))
+  .handler(async ({ data }) => {
+    const { staff: me } = await requireStaff(data.token);
+    const rec = await zite.staff.findOne({ id: me.id });
+    if (rec?.passwordHash && !(await verifyPassword(data.current, rec.passwordHash))) throw new ZiteError('UNAUTHORIZED', 'رمز فعلی نادرست است');
+    const username = data.username.trim().toLowerCase();
+    const dup = await zite.staff.findOne({ filters: { username } });
+    if (dup && dup.id !== me.id) throw new ZiteError('CONFLICT', 'این نام کاربری گرفته شده است');
+    await zite.staff.update({ id: me.id, record: { username, passwordHash: await hashPassword(data.password) } });
+    await logEvent(me, { type: 'admin', summary: 'تغییر نام کاربری/رمز عبور' });
     return { ok: true };
   });
 

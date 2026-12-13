@@ -52,7 +52,7 @@ function Items() {
 
   return (
     <div>
-      <BackHeader title="کاتالوگ داروها" action={<Button className="h-11 rounded-xl" onClick={() => setForm({ name: '', category: '', unit: '', minStock: '0', storage: '', withdrawalDays: '0', active: true })}><Plus className="h-4 w-4" /> داروی جدید</Button>} />
+      <BackHeader title="کاتالوگ داروها" subtitle="تعریف دارو، حداقل موجودی و دوره منع مصرف" action={<Button className="h-11 rounded-xl" onClick={() => setForm({ name: '', category: '', unit: '', minStock: '0', storage: '', withdrawalDays: '0', active: true })}><Plus className="h-4 w-4" /> داروی جدید</Button>} />
       <div className="relative mb-3">
         <Search className="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
         <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="جستجو" className="h-[52px] rounded-2xl pr-10" />

@@ -1,14 +1,14 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useMutation } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { MessageSquareText, Pill, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Loader2, MessageSquareText, Phone, ShieldCheck, UserCog } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
-import { listDemoUsers, requestOtp, verifyOtp } from '../lib/auth.functions';
+import { requestOtp, verifyOtp } from '../lib/auth.functions';
 import { saveToken } from '../lib/session';
-import { ROLE_NAMES, type Role } from '../lib/constants';
-import { fa } from '../lib/jalali';
+import { fa, normDigits } from '../lib/jalali';
+import { AuthLayout, BrandHeader } from '../components/Brand';
 
 export const Route = createFileRoute('/login')({
   ssr: false,
@@ -20,97 +20,83 @@ function Login() {
   const nav = useNavigate();
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
-  const [demo, setDemo] = useState<string | null>(null);
-  const users = useQuery({ queryKey: ['demo-users'], queryFn: () => listDemoUsers() });
+  const [sent, setSent] = useState<string | null>(null);
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait(w => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+  const clean = normDigits(phone).replace(/\D/g, '');
+  const valid = /^09\d{9}$/.test(clean);
+
   const send = useMutation({
-    mutationFn: (p: string) => requestOtp({ data: { phone: p } }),
+    mutationFn: () => requestOtp({ data: { phone: clean } }),
     onSuccess: r => {
-      setDemo(r.demoCode);
+      setSent(r.demoCode);
       setCode('');
+      setWait(60);
     },
     onError: e => toast.error(e.message),
   });
   const verify = useMutation({
-    mutationFn: () => verifyOtp({ data: { phone, code } }),
+    mutationFn: (c: string) => verifyOtp({ data: { phone: clean, code: c } }),
     onSuccess: r => {
       saveToken(r.token);
       nav({ to: '/' });
     },
-    onError: e => toast.error(e.message),
+    onError: e => {
+      toast.error(e.message);
+      setCode('');
+    },
   });
+  const onCode = (v: string) => {
+    const c = normDigits(v).replace(/\D/g, '').slice(0, 4);
+    setCode(c);
+    if (c.length === 4) verify.mutate(c);
+  };
 
   return (
-    <main className="mx-auto min-h-dvh max-w-md px-5 pb-10 pt-[max(2.5rem,env(safe-area-inset-top))]">
-      <div className="mb-8 flex items-center gap-3">
-        <div className="grid h-14 w-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg">
-          <Pill className="h-7 w-7" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-extrabold">انبار دارویی دامپزشکی</h1>
-          <p className="text-sm text-muted-foreground">رهگیری بسته‌ها با QR</p>
-        </div>
-      </div>
-
-      {demo === null ? (
-        <form
-          className="space-y-3"
-          onSubmit={e => {
-            e.preventDefault();
-            send.mutate(phone);
-          }}
-        >
-          <label className="text-sm font-semibold">شماره موبایل</label>
-          <Input dir="ltr" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="09xxxxxxxxx" className="h-[52px] rounded-2xl border-[1.5px] text-center text-lg tracking-widest" />
-          <Button type="submit" disabled={send.isPending || phone.length < 10} className="h-[52px] w-full rounded-2xl text-base">
-            <MessageSquareText className="h-5 w-5" /> {send.isPending ? 'در حال ارسال…' : 'دریافت کد پیامکی'}
-          </Button>
-        </form>
-      ) : (
-        <form
-          className="space-y-3"
-          onSubmit={e => {
-            e.preventDefault();
-            verify.mutate();
-          }}
-        >
-          <div className="rounded-2xl bg-warning-soft p-4 text-sm text-warning">
-            <b>حالت دمو:</b> سرویس پیامک هنوز متصل نیست. کد شما: <b dir="ltr" className="font-mono text-lg">{demo}</b>
+    <AuthLayout>
+      <BrandHeader subtitle={sent === null ? 'برای ورود، شماره موبایل خود را وارد کنید' : `کد ۴ رقمی به ${fa(clean)} ارسال شد`} />
+      <div className="mt-8 rounded-[28px] border bg-card/90 p-5 shadow-xl backdrop-blur">
+        {sent === null ? (
+          <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (valid) send.mutate(); }}>
+            <label htmlFor="phone" className="text-sm font-semibold">شماره موبایل</label>
+            <div className="relative">
+              <Phone className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+              <Input id="phone" dir="ltr" autoComplete="tel" inputMode="tel" autoFocus value={phone} onChange={e => setPhone(e.target.value)} placeholder="09xx xxx xxxx" className="h-14 rounded-2xl border-[1.5px] pr-12 text-center text-lg tracking-widest" />
+            </div>
+            {phone && !valid && <p className="text-xs text-destructive">شماره باید ۱۱ رقم و با ۰۹ شروع شود</p>}
+            <Button type="submit" disabled={send.isPending || !valid} className="h-14 w-full rounded-2xl text-base">
+              {send.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <MessageSquareText className="h-5 w-5" />} دریافت کد ورود
+            </Button>
+          </form>
+        ) : (
+          <div className="space-y-4">
+            {sent && (
+              <div className="rounded-2xl bg-warning-soft p-3 text-center text-sm text-warning">
+                سرویس پیامک هنوز متصل نیست · کد: <b dir="ltr" className="font-mono text-base">{sent}</b>
+              </div>
+            )}
+            <Input aria-label="کد ورود" dir="ltr" autoComplete="one-time-code" inputMode="numeric" autoFocus value={code} onChange={e => onCode(e.target.value)} disabled={verify.isPending} className="h-16 rounded-2xl border-[1.5px] text-center font-mono text-3xl tracking-[.7em]" />
+            <Button onClick={() => verify.mutate(code)} disabled={verify.isPending || code.length < 4} className="h-14 w-full rounded-2xl text-base">
+              {verify.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <ShieldCheck className="h-5 w-5" />} ورود
+            </Button>
+            <div className="flex items-center justify-between text-sm">
+              <button type="button" className="flex items-center gap-1 font-semibold text-primary" onClick={() => setSent(null)}>
+                <ArrowRight className="h-4 w-4" /> تغییر شماره
+              </button>
+              <button type="button" disabled={wait > 0 || send.isPending} className="font-semibold text-primary disabled:text-muted-foreground" onClick={() => send.mutate()}>
+                {wait > 0 ? `ارسال مجدد تا ${fa(wait)} ثانیه` : 'ارسال مجدد کد'}
+              </button>
+            </div>
           </div>
-          <label className="text-sm font-semibold">کد ۴ رقمی ارسال‌شده به {fa(phone)}</label>
-          <Input dir="ltr" inputMode="numeric" autoFocus value={code} onChange={e => setCode(e.target.value)} maxLength={4} className="h-[52px] rounded-2xl border-[1.5px] text-center text-2xl tracking-[.6em]" />
-          <Button type="submit" disabled={verify.isPending || code.length < 4} className="h-[52px] w-full rounded-2xl text-base">
-            <ShieldCheck className="h-5 w-5" /> {verify.isPending ? 'در حال بررسی…' : 'ورود'}
-          </Button>
-          <Button type="button" variant="ghost" className="h-12 w-full" onClick={() => setDemo(null)}>
-            تغییر شماره
-          </Button>
-        </form>
-      )}
-
-      <section className="mt-10">
-        <h2 className="mb-1 font-bold">حساب‌های آزمایشی</h2>
-        <p className="mb-3 text-sm text-muted-foreground">برای امتحان هر نقش، روی یکی بزنید.</p>
-        <div className="space-y-2">
-          {users.data?.map(u => (
-            <button
-              key={u.phone}
-              onClick={() => {
-                setPhone(u.phone);
-                send.mutate(u.phone);
-              }}
-              className="flex w-full items-center justify-between gap-3 rounded-2xl border bg-card p-4 text-right shadow-sm transition active:scale-[.99]"
-            >
-              <span className="min-w-0">
-                <b className="block">{u.name}</b>
-                <span className="text-xs text-muted-foreground">{ROLE_NAMES[u.role as Role] ?? u.role}</span>
-              </span>
-              <span dir="ltr" className="font-mono text-xs text-muted-foreground">
-                {u.phone}
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-    </main>
+        )}
+      </div>
+      <Link to="/admin" className="mx-auto mt-5 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+        <UserCog className="h-4 w-4" /> ورود مدیر سیستم با نام کاربری
+      </Link>
+    </AuthLayout>
   );
 }

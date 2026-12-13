@@ -65,7 +65,7 @@ function Reports() {
   return (
     <div>
       <BackHeader
-        title="گزارش‌ها"
+        title="گزارش‌ها" subtitle="خروجی اکسل با فیلتر تاریخ شمسی"
         action={
           <Button variant="outline" className="h-11 rounded-xl" disabled={!rows.length} onClick={() => void exportXlsx(KINDS[kind], rep.data!.columns, rows)}>
             <Download className="h-4 w-4" /> اکسل

@@ -1,7 +1,13 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { BarChart3, ChevronLeft, MapPin, Pill, Users } from 'lucide-react';
-import { useSession } from '../../../lib/session';
-import type { Role } from '../../../lib/constants';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
+import { BarChart3, ChevronLeft, HelpCircle, LogOut, MapPin, Monitor, Moon, Pill, Sun, Users } from 'lucide-react';
+import { cn } from '@project/components/lib/utils';
+import { clearToken, useSession } from '../../../lib/session';
+import { ROLE_NAMES, type Role } from '../../../lib/constants';
+import { signOut } from '../../../lib/auth.functions';
+import { useConfirm } from '../../../components/useConfirm';
+import { Section } from '../../../components/ui-bits';
+import { ChangePassword } from '../../../components/ChangePassword';
 
 const LINKS: { to: string; title: string; desc: string; icon: typeof Users; roles: Role[] }[] = [
   { to: '/more/reports', title: 'گزارش‌ها و اکسل', desc: 'موجودی، گردش، انقضا، کمبود، جعبه‌ها، فراخوان، انبارگردانی', icon: BarChart3, roles: ['admin', 'keeper', 'viewer'] },
@@ -10,26 +16,123 @@ const LINKS: { to: string; title: string; desc: string; icon: typeof Users; role
   { to: '/more/locations', title: 'شعب و محل‌ها', desc: 'انبار، محل نگهداری، شعبه، مزرعه', icon: MapPin, roles: ['admin'] },
 ];
 
+const HELP = [
+  ['ورود کالا', 'از تب «ورود» دارو، بچ، انقضا و تعداد را ثبت کنید و برچسب‌های QR را چاپ کنید.'],
+  ['مصرف و ارسال', 'در تب «خروج» بسته‌ها را اسکن کنید. داروی منقضی یا فراخوان‌شده خودکار مسدود می‌شود.'],
+  ['دریافت جعبه', 'QR جعبه را اسکن و بسته‌ها را یکی‌یکی یا یکجا تایید کنید؛ کسری خودکار ثبت می‌شود.'],
+  ['انبارگردانی', 'از صفحه موجودی شروع کنید، همه بسته‌ها را اسکن کنید و مغایرت‌ها را بررسی و اعمال کنید.'],
+];
+
 export const Route = createFileRoute('/_app/more/')({ component: More });
 
 function More() {
   const { me } = useSession();
   const links = LINKS.filter(l => l.roles.includes(me.role));
   return (
-    <div className="space-y-3">
-      {links.map(l => (
-        <Link key={l.to} to={l.to} className="flex items-center gap-4 rounded-[18px] border bg-card p-4 shadow-sm transition active:scale-[.99]">
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-secondary text-primary">
-            <l.icon className="h-6 w-6" />
+    <div>
+      <Profile />
+      {links.length > 0 && (
+        <Section title="مدیریت">
+          <div className="space-y-2.5">
+            {links.map(l => (
+              <Link key={l.to} to={l.to} className="flex items-center gap-4 rounded-[18px] border bg-card p-4 shadow-sm transition active:scale-[.99]">
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-secondary text-primary">
+                  <l.icon className="h-6 w-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <b className="block">{l.title}</b>
+                  <span className="text-sm text-muted-foreground">{l.desc}</span>
+                </div>
+                <ChevronLeft className="h-5 w-5 shrink-0 text-muted-foreground" />
+              </Link>
+            ))}
           </div>
-          <div className="min-w-0 flex-1">
-            <b className="block">{l.title}</b>
-            <span className="text-sm text-muted-foreground">{l.desc}</span>
-          </div>
-          <ChevronLeft className="h-5 w-5 text-muted-foreground" />
-        </Link>
-      ))}
-      {!links.length && <p className="text-center text-sm text-muted-foreground">بخش دیگری برای نقش شما وجود ندارد.</p>}
+        </Section>
+      )}
+      <Section title="حساب کاربری">
+        <ChangePassword />
+      </Section>
+      <ThemePicker />
+      <Help />
     </div>
+  );
+}
+
+function Profile() {
+  const { me, token } = useSession();
+  const nav = useNavigate();
+  const [dialog, ask] = useConfirm();
+  const logout = () =>
+    ask({
+      title: 'از حساب خارج می‌شوید؟',
+      confirm: 'خروج',
+      onConfirm: async () => {
+        await signOut({ data: { token } }).catch(() => {});
+        clearToken();
+        nav({ to: '/login' });
+      },
+    });
+  return (
+    <div className="rounded-[22px] bg-primary p-5 text-primary-foreground shadow-md">
+      <div className="flex items-center gap-4">
+        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary-foreground/15 text-2xl font-extrabold">{me.name.trim().charAt(0)}</span>
+        <div className="min-w-0 flex-1">
+          <b className="block truncate text-lg">{me.name}</b>
+          <span className="text-sm opacity-85">{ROLE_NAMES[me.role]} · {me.allowed.length.toLocaleString('fa-IR')} محل مجاز</span>
+        </div>
+      </div>
+      <button onClick={logout} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary-foreground/15 text-sm font-semibold transition active:scale-[.98]">
+        <LogOut className="h-4 w-4 -scale-x-100" /> خروج از حساب
+      </button>
+      {dialog}
+    </div>
+  );
+}
+
+const THEMES = [
+  { v: 'light', label: 'روشن', icon: Sun },
+  { v: 'dark', label: 'تیره', icon: Moon },
+  { v: 'system', label: 'خودکار', icon: Monitor },
+] as const;
+
+function ThemePicker() {
+  const [theme, setTheme] = useState<string>('system');
+  useEffect(() => {
+    setTheme(localStorage.getItem('vet_theme') ?? 'system');
+  }, []);
+  const pick = (v: string) => {
+    setTheme(v);
+    localStorage.setItem('vet_theme', v);
+    const dark = v === 'dark' || (v === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.classList.toggle('dark', dark);
+  };
+  return (
+    <Section title="ظاهر">
+      <div role="radiogroup" className="grid grid-cols-3 gap-2 rounded-[18px] border bg-card p-1.5">
+        {THEMES.map(t => (
+          <button key={t.v} role="radio" aria-checked={theme === t.v} onClick={() => pick(t.v)} className={cn('flex h-12 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition', theme === t.v ? 'bg-secondary text-primary' : 'text-muted-foreground')}>
+            <t.icon className="h-4 w-4" /> {t.label}
+          </button>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+function Help() {
+  return (
+    <Section title="راهنمای سریع">
+      <div className="divide-y rounded-[18px] border bg-card">
+        {HELP.map(([q, a]) => (
+          <details key={q} className="group p-4">
+            <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold">
+              <HelpCircle className="h-4 w-4 text-primary" /> {q}
+              <ChevronLeft className="ms-auto h-4 w-4 text-muted-foreground transition group-open:-rotate-90" />
+            </summary>
+            <p className="mt-2 text-sm leading-7 text-muted-foreground">{a}</p>
+          </details>
+        ))}
+      </div>
+    </Section>
   );
 }

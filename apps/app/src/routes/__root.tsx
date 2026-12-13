@@ -4,7 +4,7 @@ import type { ZiteRouterContext } from 'zitejs/start';
 import { Toaster } from '@project/components/ui/sonner';
 import appCss from '../index.css?url';
 
-const THEME_SCRIPT = `(function(){try{var m=window.matchMedia('(prefers-color-scheme: dark)');var f=function(){document.documentElement.classList.toggle('dark',m.matches)};f();m.addEventListener('change',f)}catch(e){}})();`;
+const THEME_SCRIPT = `(function(){try{var m=window.matchMedia('(prefers-color-scheme: dark)');var f=function(){var s=localStorage.getItem('vet_theme')||'system';document.documentElement.classList.toggle('dark',s==='dark'||(s==='system'&&m.matches))};f();m.addEventListener('change',f)}catch(e){}})();`;
 
 export const Route = createRootRouteWithContext<ZiteRouterContext>()({
   head: () => ({
@@ -14,8 +14,13 @@ export const Route = createRootRouteWithContext<ZiteRouterContext>()({
       { title: 'انبار دارویی دامپزشکی' },
       { name: 'theme-color', content: '#0e7a6b' },
       { name: 'description', content: 'مدیریت انبار دارویی دامپزشکی با رهگیری QR' },
+      { name: 'mobile-web-app-capable', content: 'yes' },
+      { name: 'apple-mobile-web-app-capable', content: 'yes' },
+      { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
+      { name: 'apple-mobile-web-app-title', content: 'انبار دارو' },
+      { name: 'format-detection', content: 'telephone=no' },
     ],
-    links: [{ rel: 'stylesheet', href: appCss }],
+    links: [{ rel: 'stylesheet', href: appCss }, { rel: 'icon', type: 'image/svg+xml', href: '/icon.svg' }],
   }),
   component: Outlet,
   shellComponent: RootDocument,

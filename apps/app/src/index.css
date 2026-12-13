@@ -50,9 +50,9 @@
     --shadow-y: 2px;
     --shadow-blur: 12px;
     --shadow-spread: 0px;
-    --shadow-opacity: 0.06;
-    --shadow-color: #000000;
-    --shadow-rgb: 0 0 0;
+    --shadow-opacity: 0.07;
+    --shadow-color: #0a3b35;
+    --shadow-rgb: 10 59 53;
     --shadow-2xs: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / calc(var(--shadow-opacity) * 0.5));
     --shadow-xs: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / calc(var(--shadow-opacity) * 0.5));
     --shadow-sm: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / var(--shadow-opacity));
@@ -105,6 +105,8 @@
   }
   html {
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior-y: none;
   }
   body {
     @apply font-sans antialiased bg-background text-foreground;
@@ -131,4 +133,9 @@
   .print-area {
     padding: 0 !important;
   }
+}
+
+@keyframes splash {
+  0% { transform: translateX(150%); }
+  100% { transform: translateX(-300%); }
 }

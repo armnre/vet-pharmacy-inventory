@@ -11,6 +11,8 @@ import { useSession } from '../../lib/session';
 import { jalaliToIso, jalaliToday, normDigits, todayIso } from '../../lib/jalali';
 import { JalaliPicker } from '../../components/JalaliPicker';
 import { LabelSheet } from '../../components/LabelSheet';
+import { PageHeader } from '../../components/BackHeader';
+import { PackagePlus } from 'lucide-react';
 import { RoleGate } from '../../components/RoleGate';
 
 export const Route = createFileRoute('/_app/receive')({
@@ -84,7 +86,7 @@ function Receive() {
   return (
     <div>
       <div className="no-print space-y-1.5">
-        <h2 className="text-lg font-bold">ورود کالا به {locInfo.name}</h2>
+        <PageHeader icon={PackagePlus} title="ورود کالا" subtitle={`ثبت بسته‌های جدید در ${locInfo.name}`} />
         {label('دارو')}
         <select className={`${field} w-full border-input bg-card px-3`} value={itemId} onChange={e => setItemId(e.target.value)}>
           <option value="">انتخاب کنید…</option>

@@ -57,7 +57,7 @@ function Users() {
 
   return (
     <div>
-      <BackHeader title="کاربران" action={<Button className="h-11 rounded-xl" onClick={() => { setErr(''); setForm(empty); }}><Plus className="h-4 w-4" /> کاربر جدید</Button>} />
+      <BackHeader title="کاربران" subtitle="حساب‌ها، نقش‌ها و محل‌های مجاز" action={<Button className="h-11 rounded-xl" onClick={() => { setErr(''); setForm(empty); }}><Plus className="h-4 w-4" /> کاربر جدید</Button>} />
       {!staff.data ? (
         <ListSkeleton />
       ) : (

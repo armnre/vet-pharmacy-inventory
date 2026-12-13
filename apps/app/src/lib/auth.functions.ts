@@ -3,15 +3,21 @@ import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { normDigits } from './jalali';
 import { requireStaff } from './auth.server';
+import { verifyPassword } from './password.server';
 
 const tok = z.object({ token: z.string() });
 
-export const listDemoUsers = publicFn({ method: 'GET', description: 'Lists demo staff accounts with their phone numbers for the demo sign-in screen' }).handler(
-  async () => {
-    const { records } = await zite.staff.findAll({ filters: { active: true }, limit: 50 });
-    return records.map(s => ({ name: s.name ?? '', phone: s.phone ?? '', role: s.role ?? 'viewer' }));
-  },
-);
+export const passwordSignIn = publicFn({ method: 'POST', description: 'Signs a staff member in with username and password' })
+  .validator(z.object({ username: z.string().min(1).max(100), password: z.string().min(1).max(200) }))
+  .handler(async ({ data }) => {
+    const username = data.username.trim().toLowerCase();
+    const staff = await zite.staff.findOne({ filters: { username, active: true } });
+    const ok = staff?.passwordHash ? await verifyPassword(data.password, staff.passwordHash) : false;
+    if (!staff || !ok) throw new ZiteError('UNAUTHORIZED', 'نام کاربری یا رمز عبور نادرست است');
+    const token = crypto.randomUUID() + crypto.randomUUID();
+    await zite.sessions.create({ record: { token, staffId: staff.id, expiresAt: new Date(Date.now() + 30 * 864e5).toISOString() } });
+    return { token, role: staff.role };
+  });
 
 export const requestOtp = publicFn({ method: 'POST', description: 'Creates a demo SMS sign-in code for a staff phone number' })
   .validator(z.object({ phone: z.string().min(4) }))

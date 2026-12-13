@@ -8,6 +8,8 @@ import { SHIP_STATUS } from '../../lib/constants';
 import { Card, Empty, Row, Section, Serial, StatusTag, Tag } from '../../components/ui-bits';
 import { ScanInput } from '../../components/ScanInput';
 import { ListSkeleton } from '../../components/RoleGate';
+import { PageHeader } from '../../components/BackHeader';
+import { ScanLine } from 'lucide-react';
 import { PackageCard } from '../../components/PackageCard';
 
 export const Route = createFileRoute('/_app/scan')({
@@ -22,6 +24,7 @@ function Scan() {
   const res = useQuery({ queryKey: ['packages', 'lookup', code], queryFn: () => lookupCode({ data: { token: q.token, code: code! } }), enabled: Boolean(code), retry: false });
   return (
     <div className="space-y-3">
+      <PageHeader icon={ScanLine} title="اسکن و رهگیری" subtitle="وضعیت، محل و تاریخچه هر بسته، بچ یا جعبه" />
       <ScanInput label="جستجو" placeholder="QR بسته، بچ (B-…) یا جعبه (BOX-…)" onCode={c => nav({ search: { code: c } })} />
       {!code ? (
         <Empty>یک QR را اسکن کنید تا وضعیت، محل و تاریخچه کامل نمایش داده شود.</Empty>

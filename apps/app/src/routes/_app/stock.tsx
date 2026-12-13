@@ -14,6 +14,8 @@ import { ListSkeleton } from '../../components/RoleGate';
 import { StockCount } from '../../components/StockCount';
 import { getStockCount, startStockCount } from '../../lib/counts.functions';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { PageHeader } from '../../components/BackHeader';
+import { Boxes } from 'lucide-react';
 import { toast } from 'sonner';
 
 export const Route = createFileRoute('/_app/stock')({
@@ -42,6 +44,7 @@ function Stock() {
 
   return (
     <div>
+      <PageHeader icon={Boxes} title="موجودی" subtitle={`${locInfo.name} · به ترتیب انقضا (FEFO)`} />
       {can('admin', 'keeper', 'branch') && (
         <Button onClick={() => start.mutate()} disabled={start.isPending || count.isLoading} className="mb-3 h-[52px] w-full rounded-2xl text-base">
           <ClipboardList className="h-5 w-5" /> شروع انبارگردانی در {locInfo.name}
