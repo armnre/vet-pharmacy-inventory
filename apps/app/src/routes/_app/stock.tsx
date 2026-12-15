@@ -5,6 +5,7 @@ import { ClipboardList, Download, Search } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { getStock } from '../../lib/ops.functions';
+import { getSystemSettings } from '../../lib/settings.functions';
 import { useSession } from '../../lib/session';
 import { fa, isoToJalali } from '../../lib/jalali';
 import { STATUS_NAMES } from '../../lib/constants';
@@ -27,6 +28,8 @@ function Stock() {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const stock = useQuery({ queryKey: ['packages', 'stock', q.loc], queryFn: () => getStock({ data: q }) });
+  const settings = useQuery({ queryKey: ['settings'], queryFn: () => getSystemSettings({ data: { token: q.token } }), staleTime: 30_000 });
+  const showValue = settings.data?.showStockValue ?? false;
   const count = useQuery({ queryKey: ['counts', q.loc], queryFn: () => getStockCount({ data: q }) });
   const start = useMutation({
     mutationFn: () => startStockCount({ data: q }),
@@ -38,8 +41,10 @@ function Stock() {
   if (count.data) return <StockCount count={count.data} />;
 
   const exportIt = () => {
-    const rows = (stock.data ?? []).flatMap(g => g.batches.flatMap(b => b.packages.map(p => [p.serial, g.itemName, g.category, b.batchNumber, isoToJalali(b.expiryDate), STATUS_NAMES[p.status]])));
-    void exportXlsx(`موجودی-${locInfo.name}`, ['سریال', 'دارو', 'دسته', 'بچ', 'انقضا', 'وضعیت'], rows);
+    const rows = (stock.data ?? []).flatMap(g =>
+      g.batches.flatMap(b => b.packages.map(p => [p.serial, g.itemName, g.category, b.batchNumber, isoToJalali(b.expiryDate), STATUS_NAMES[p.status], showValue ? String(Math.round(g.value / Math.max(1, g.total))) : ''])),
+    );
+    void exportXlsx(`موجودی-${locInfo.name}`, ['سریال', 'دارو', 'دسته', 'بچ', 'انقضا', 'وضعیت', ...(showValue ? ['ارزش (تومان)'] : [])], rows);
   };
 
   return (
@@ -67,6 +72,7 @@ function Stock() {
             <Card key={g.itemId}>
               <div className="mb-1 flex flex-wrap items-center gap-2">
                 <b className="min-w-0 flex-1">{g.itemName}</b>
+                {showValue && g.value > 0 && <Tag tone="info">ارزش {fa(g.value.toLocaleString('en-US'))} تومان</Tag>}
                 <Tag tone={g.minStock && g.usable < g.minStock ? 'warn' : 'ok'}>{fa(g.usable)} قابل مصرف</Tag>
               </div>
               {g.category && <div className="text-xs text-muted-foreground">{g.category}</div>}

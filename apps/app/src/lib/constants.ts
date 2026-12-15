@@ -16,9 +16,51 @@ export const KIND_NAMES: Record<string, string> = {
   farm: 'مزرعه',
 };
 
+/** Defaults for the system settings row (`Settings`, id = "general"); see db/migrations/005. */
 export const NEAR_DAYS = 90;
 export const CRITICAL_DAYS = 30;
 export const UNCONFIRMED_BOX_DAYS = 7;
+
+/** Operation types a geofence rule can apply to (extendable). Only `use` is enforced so far (Phase A). */
+export const GEO_OPS = ['use', 'send', 'receive', 'dispose', 'in', 'move'] as const;
+export type GeoOp = (typeof GEO_OPS)[number];
+export const GEO_OP_NAMES: Record<GeoOp, string> = {
+  use: 'مصرف',
+  send: 'ارسال',
+  receive: 'دریافت',
+  dispose: 'معدوم‌سازی',
+  in: 'ورود',
+  move: 'انتقال',
+};
+
+/** Everything the settings screen controls. `SETTINGS_DEFAULTS` mirrors the SQL defaults. */
+export type AppSettings = {
+  nearDays: number;
+  criticalDays: number;
+  unconfirmedBoxDays: number;
+  disposeNeedsApproval: boolean;
+  showStockValue: boolean;
+  geoRecord: boolean;
+  geoEnforce: boolean;
+  geoOps: GeoOp[];
+  geoAccuracyM: number;
+  geoAllowException: boolean;
+  geoAdminExempt: boolean;
+};
+
+export const SETTINGS_DEFAULTS: AppSettings = {
+  nearDays: NEAR_DAYS,
+  criticalDays: CRITICAL_DAYS,
+  unconfirmedBoxDays: UNCONFIRMED_BOX_DAYS,
+  disposeNeedsApproval: false,
+  showStockValue: false,
+  geoRecord: false,
+  geoEnforce: false,
+  geoOps: ['use'],
+  geoAccuracyM: 150,
+  geoAllowException: false,
+  geoAdminExempt: true,
+};
 
 export type EffStatus = 'active' | 'near' | 'expired' | 'boxed' | 'transit' | 'used' | 'disposed' | 'recalled' | 'missing';
 
@@ -46,10 +88,15 @@ export const STATUS_TONE: Record<EffStatus, 'ok' | 'warn' | 'bad' | 'muted' | 'i
   missing: 'bad',
 };
 
-export function effStatus(p: { status?: string; expiryDate?: string }): EffStatus {
+/**
+ * Effective status of a package. `st` carries the configured near-expiry threshold
+ * (settings screen); without it the default NEAR_DAYS applies.
+ */
+export function effStatus(p: { status?: string; expiryDate?: string }, st?: { nearDays?: number }): EffStatus {
   if (p.status !== 'active') return (p.status as EffStatus) || 'active';
   const d = daysUntil(p.expiryDate);
-  return d < 0 ? 'expired' : d <= NEAR_DAYS ? 'near' : 'active';
+  const near = st?.nearDays ?? NEAR_DAYS;
+  return d < 0 ? 'expired' : d <= near ? 'near' : 'active';
 }
 
 export const serialOf = (n?: number) => `P-${n ?? '?'}`;
@@ -71,3 +118,35 @@ export const REQ_STATUS: Record<string, string> = {
 };
 
 export const DISPOSE_REASONS = ['انقضا', 'آسیب فیزیکی', 'شکست زنجیره سرد', 'فراخوان', 'سایر'];
+
+/** Audit-log operation types, shown on the map legend and in reports. */
+export const OP_NAMES: Record<string, string> = {
+  in: 'ورود',
+  use: 'مصرف',
+  send: 'ارسال',
+  receive: 'دریافت',
+  move: 'انتقال',
+  dispose: 'معدوم‌سازی',
+  count: 'انبارگردانی',
+  recall: 'فراخوان',
+  missing: 'مفقودی',
+  request: 'درخواست',
+  box: 'جعبه',
+  admin: 'مدیریت',
+};
+
+/** One colour per operation type on the operations map. */
+export const OP_COLORS: Record<string, string> = {
+  in: '#0d9488',
+  use: '#e11d48',
+  send: '#2563eb',
+  receive: '#16a34a',
+  move: '#d97706',
+  dispose: '#7c3aed',
+  count: '#64748b',
+  recall: '#dc2626',
+  missing: '#0f172a',
+  request: '#0891b2',
+  box: '#4f46e5',
+  admin: '#6b7280',
+};

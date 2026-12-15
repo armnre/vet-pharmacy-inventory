@@ -6,18 +6,23 @@ import { signCode, verifyCode } from './qr.server';
 import { claimPackage, fetchAll, findBySerial, itemsById, logEvent, nextStatus, parseBox, updatePackages } from './inventory.server';
 import { canTransition, transition } from './package-state';
 import { boxCodeOf, effStatus, serialOf } from './constants';
+import { getSettings } from './settings.server';
 
 const base = z.object({ token: z.string(), loc: z.string() });
 
 async function boxPackages(shipmentId: string) {
-  const [records, items] = await Promise.all([fetchAll(offset => zite.packages.findAll({ filters: { shipmentId }, limit: 2000, offset })), itemsById()]);
+  const [records, items, st] = await Promise.all([
+    fetchAll(offset => zite.packages.findAll({ filters: { shipmentId }, limit: 2000, offset })),
+    itemsById(),
+    getSettings(),
+  ]);
   return records.map(p => ({
     id: p.id,
     serial: serialOf(p.serialNo),
     itemName: items.get(p.itemId ?? '')?.name ?? '—',
     batchNumber: p.batchNumber ?? '',
     expiryDate: p.expiryDate ?? '',
-    status: effStatus(p),
+    status: effStatus(p, st),
     recallFlag: Boolean(p.recallFlag),
   }));
 }

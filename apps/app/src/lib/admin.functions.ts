@@ -109,6 +109,7 @@ export const saveItem = publicFn({ method: 'POST', description: 'Creates or upda
       minStock: z.number().int().min(0),
       storage: z.string(),
       withdrawalDays: z.number().int().min(0),
+      unitPrice: z.number().min(0).optional(),
       active: z.boolean(),
     }),
   )
@@ -122,6 +123,6 @@ export const saveItem = publicFn({ method: 'POST', description: 'Creates or upda
     }
     if (id) await zite.items.update({ id, record });
     else await zite.items.create({ record });
-    await logEvent(staff, { type: 'admin', summary: `${id ? 'ویرایش' : 'تعریف'} دارو ${record.name} · منع مصرف ${record.withdrawalDays} روز` });
+    await logEvent(staff, { type: 'admin', summary: `${id ? 'ویرایش' : 'تعریف'} دارو ${record.name} · منع مصرف ${record.withdrawalDays} روز${record.unitPrice ? ` · قیمت واحد ${record.unitPrice}` : ''}` });
     return { ok: true };
   });

@@ -3,7 +3,8 @@ import { publicFn } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { locName, requireStaff } from './auth.server';
 import { fetchAll, itemsById } from './inventory.server';
-import { NEAR_DAYS, REQ_STATUS, SHIP_STATUS, STATUS_NAMES, boxCodeOf, effStatus, serialOf } from './constants';
+import { REQ_STATUS, SHIP_STATUS, STATUS_NAMES, boxCodeOf, effStatus, serialOf } from './constants';
+import { getSettings } from './settings.server';
 import { dateTimeFa, daysUntil, fa, isoToJalali } from './jalali';
 
 type Row = (string | number)[];
@@ -23,6 +24,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
   )
   .handler(async ({ data }) => {
     const { allowed, locs } = await requireStaff(data.token, { roles: ['admin', 'keeper', 'viewer'] });
+    const st = await getSettings();
     const allowedIds = allowed.map(l => l.id);
     const locIds = data.locationId ? allowedIds.filter(id => id === data.locationId) : allowedIds;
     const items = await itemsById();
@@ -47,7 +49,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
         columns = ['دارو', 'دسته', 'بچ', 'محل', 'انقضا', 'وضعیت', 'تعداد بسته'];
         const m = new Map<string, Row>();
         list.forEach(p => {
-          const s = STATUS_NAMES[effStatus(p)];
+          const s = STATUS_NAMES[effStatus(p, st)];
           const k = [p.itemId, p.batchNumber, p.locationId, s].join('|');
           const r = m.get(k) ?? [name(p.itemId), items.get(p.itemId ?? '')?.category ?? '', p.batchNumber ?? '', L(p.locationId), isoToJalali(p.expiryDate), s, 0];
           r[6] = Number(r[6]) + 1;
@@ -57,7 +59,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
       } else if (data.kind === 'expiry') {
         columns = ['سریال', 'دارو', 'بچ', 'محل', 'انقضا', 'روز مانده', 'وضعیت'];
         rows = list
-          .filter(p => p.status === 'active' && daysUntil(p.expiryDate) <= NEAR_DAYS)
+          .filter(p => p.status === 'active' && daysUntil(p.expiryDate) <= st.nearDays)
           .map(p => [serialOf(p.serialNo), name(p.itemId), p.batchNumber ?? '', L(p.locationId), isoToJalali(p.expiryDate), daysUntil(p.expiryDate), daysUntil(p.expiryDate) < 0 ? 'منقضی معدوم‌نشده' : 'نزدیک انقضا']);
       } else {
         columns = ['محل', 'دارو', 'موجودی قابل مصرف', 'حداقل', 'کسری'];

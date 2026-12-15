@@ -47,6 +47,9 @@ function jalaliParts(date: Date, timeZone = 'Asia/Tehran') {
 /** Today in the Jalali calendar (Tehran time). */
 export const jalaliToday = () => jalaliParts(new Date());
 
+/** Any instant → Jalali [y, m, d] in Tehran (for the date-range filters). */
+export const dateToJalali = (d: Date | number = new Date()) => jalaliParts(typeof d === 'number' ? new Date(d) : d);
+
 /** Jalali y/m/d → ISO date (YYYY-MM-DD), or null if the day doesn't exist. */
 export function jalaliToIso(y: number, m: number, d: number): string | null {
   const [gy, gm, gd] = j2g(y, m, d);

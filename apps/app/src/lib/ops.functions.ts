@@ -5,12 +5,15 @@ import { MANAGERS, WRITERS, groupOf, locName, requireStaff, seesAll } from './au
 import { canTransition } from './package-state';
 import { newPublicId, signCode, verifyCode } from './qr.server';
 import { claimPackage, fetchAll, labelOf, findBySerial, itemsById, logEvent, nextStatus, parseBox, parseSerial, updatePackages } from './inventory.server';
-import { CRITICAL_DAYS, UNCONFIRMED_BOX_DAYS, boxCodeOf, effStatus, serialOf } from './constants';
+import { getSettings } from './settings.server';
+import { enforceOperationGeo } from './geo.server';
+import type { GeoInput } from './geo';
+import { boxCodeOf, effStatus, serialOf, type AppSettings } from './constants';
 import { daysUntil, normDigits, todayIso } from './jalali';
 
 const base = z.object({ token: z.string(), loc: z.string() });
 
-const pkgView = (p: Awaited<ReturnType<typeof findBySerial>>, items: Map<string, { name?: string; withdrawalDays?: number }>) => ({
+const pkgView = (p: Awaited<ReturnType<typeof findBySerial>>, items: Map<string, { name?: string; withdrawalDays?: number }>, st?: Pick<AppSettings, 'nearDays'>) => ({
   id: p.id,
   serial: serialOf(p.serialNo),
   itemId: p.itemId ?? '',
@@ -19,7 +22,7 @@ const pkgView = (p: Awaited<ReturnType<typeof findBySerial>>, items: Map<string,
   batchNumber: p.batchNumber ?? '',
   expiryDate: p.expiryDate ?? '',
   locationId: p.locationId ?? '',
-  status: effStatus(p),
+  status: effStatus(p, st),
   recallFlag: Boolean(p.recallFlag),
 });
 export type PkgView = ReturnType<typeof pkgView>;
@@ -37,6 +40,7 @@ export const getCatalog = publicFn({ method: 'GET', description: 'Lists active d
       minStock: i.minStock ?? 0,
       storage: i.storage ?? '',
       withdrawalDays: i.withdrawalDays ?? 0,
+      unitPrice: i.unitPrice ?? 0,
       active: i.active !== false,
     }));
   });
@@ -45,6 +49,7 @@ export const getDashboard = publicFn({ method: 'GET', description: 'KPIs, alerts
   .validator(base)
   .handler(async ({ data }) => {
     const { staff, loc, locs } = await requireStaff(data.token, { loc: data.loc });
+    const st = await getSettings();
     const [pk, items, boxes, reqs, log] = await Promise.all([
       zite.packages.findAll({ filters: { locationId: loc!.id, status: { in: ['active', 'recalled', 'boxed'] } }, limit: 2000 }),
       zite.items.findAll({ filters: { active: true }, limit: 2000 }),
@@ -55,12 +60,12 @@ export const getDashboard = publicFn({ method: 'GET', description: 'KPIs, alerts
     const active = pk.records.filter(p => p.status === 'active');
     const c = { active: 0, near: 0, critical: 0, expired: 0 };
     active.forEach(p => {
-      const s = effStatus(p);
+      const s = effStatus(p, st);
       if (s === 'expired') c.expired++;
       else {
         c.active++;
         if (s === 'near') c.near++;
-        if (daysUntil(p.expiryDate) <= CRITICAL_DAYS) c.critical++;
+        if (daysUntil(p.expiryDate) <= st.criticalDays) c.critical++;
       }
     });
     const low = items.records
@@ -68,7 +73,7 @@ export const getDashboard = publicFn({ method: 'GET', description: 'KPIs, alerts
       .filter(i => i.min > 0 && i.have < i.min);
     const incoming = boxes.records.filter(b => b.toLocationId === loc!.id).length;
     const stale = boxes.records.filter(
-      b => (b.toLocationId === loc!.id || b.fromLocationId === loc!.id) && b.sentAt && Date.now() - Date.parse(b.sentAt) > UNCONFIRMED_BOX_DAYS * 864e5,
+      b => (b.toLocationId === loc!.id || b.fromLocationId === loc!.id) && b.sentAt && Date.now() - Date.parse(b.sentAt) > st.unconfirmedBoxDays * 864e5,
     ).length;
     return {
       ...c,
@@ -86,6 +91,7 @@ export const getStock = publicFn({ method: 'GET', description: 'Stock at a locat
   .validator(base)
   .handler(async ({ data }) => {
     const { loc } = await requireStaff(data.token, { loc: data.loc });
+    const st = await getSettings();
     const [pk, items] = await Promise.all([
       zite.packages.findAll({ filters: { locationId: loc!.id, status: { in: ['active', 'boxed', 'recalled'] } }, sort: [{ field: 'expiryDate', direction: 'asc' }], limit: 2000 }),
       itemsById(),
@@ -97,13 +103,14 @@ export const getStock = publicFn({ method: 'GET', description: 'Stock at a locat
       groups.set(g.itemId, g);
       const b = g.batches.get(p.batchNumber ?? '') ?? { batchNumber: p.batchNumber ?? '', expiryDate: p.expiryDate ?? '', packages: [] };
       g.batches.set(b.batchNumber, b);
-      b.packages.push(pkgView(p, items));
+      b.packages.push(pkgView(p, items, st));
     });
     return [...groups.values()]
       .map(g => {
         const batches = [...g.batches.values()].sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
         const all = batches.flatMap(b => b.packages);
-        return { ...g, batches, usable: all.filter(p => p.status === 'active' || p.status === 'near').length, total: all.length };
+        const unitPrice = items.get(g.itemId)?.unitPrice ?? 0;
+        return { ...g, batches, usable: all.filter(p => p.status === 'active' || p.status === 'near').length, total: all.length, value: Math.round(all.length * unitPrice) };
       })
       .sort((a, b) => a.itemName.localeCompare(b.itemName, 'fa'));
   });
@@ -161,7 +168,7 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
   .validator(z.object({ token: z.string(), code: z.string() }))
   .handler(async ({ data }) => {
     const { locs, allowed, staff } = await requireStaff(data.token);
-    const items = await itemsById();
+    const [items, st] = await Promise.all([itemsById(), getSettings()]);
     const raw = normDigits(data.code).trim();
     const code = await verifyCode(raw);
     const boxNo = parseBox(code);
@@ -172,7 +179,7 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
       const records = await fetchAll(offset => zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 2000, offset }));
       return {
         kind: 'box' as const,
-        box: { id: b.id, code: await signCode(boxCodeOf(b.boxNo)), status: b.status ?? 'pack', from: locName(locs, b.fromLocationId), to: locName(locs, b.toLocationId), sentAt: b.sentAt ?? '', receivedAt: b.receivedAt ?? '', packages: records.map(p => pkgView(p, items)) },
+        box: { id: b.id, code: await signCode(boxCodeOf(b.boxNo)), status: b.status ?? 'pack', from: locName(locs, b.fromLocationId), to: locName(locs, b.toLocationId), sentAt: b.sentAt ?? '', receivedAt: b.receivedAt ?? '', packages: records.map(p => pkgView(p, items, st)) },
       };
     }
     if (code.startsWith('B-')) {
@@ -190,7 +197,7 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
           itemName: items.get(records[0].itemId ?? '')?.name ?? '—',
           expiryDate: records[0].expiryDate ?? '',
           recalled: records.some(r => r.recallFlag),
-          packages: records.filter(p => seesAll(staff) || allowedIds.includes(p.locationId ?? '')).map(p => ({ ...pkgView(p, items), locationName: locName(locs, p.locationId) })),
+          packages: records.filter(p => seesAll(staff) || allowedIds.includes(p.locationId ?? '')).map(p => ({ ...pkgView(p, items, st), locationName: locName(locs, p.locationId) })),
         },
       };
     }
@@ -202,7 +209,7 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
     const transferTargets = loc ? groupOf(loc, locs).filter(l => l.id !== loc.id && l.active).map(l => ({ id: l.id, name: l.name })) : [];
     return {
       kind: 'package' as const,
-      pkg: { ...pkgView(p, items), locationName: locName(locs, p.locationId), transferTargets, inMyLocations: allowed.some(l => l.id === p.locationId) },
+      pkg: { ...pkgView(p, items, st), locationName: locName(locs, p.locationId), transferTargets, inMyLocations: allowed.some(l => l.id === p.locationId) },
       history: ev.records.map(e => ({ id: e.id, text: e.text ?? '', staffName: e.staffName ?? '', createdAt: e.createdAt ?? '', location: locName(locs, e.locationId) })),
     };
   });
@@ -211,18 +218,37 @@ export const checkForUse = publicFn({ method: 'GET', description: 'Validates tha
   .validator(base.extend({ code: z.string() }))
   .handler(async ({ data }) => {
     await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
+    const st = await getSettings();
     const p = await findBySerial(data.code);
     if (p.locationId !== data.loc) throw new ZiteError('CONFLICT', 'این بسته در این محل نیست');
     if (p.status === 'recalled' || p.recallFlag) throw new ZiteError('CONFLICT', 'این بسته فراخوان شده و مسدود است');
     if (p.status !== 'active') throw new ZiteError('CONFLICT', 'این بسته قابل خروج نیست');
-    if (effStatus(p) === 'expired') throw new ZiteError('CONFLICT', 'بسته منقضی است و قابل مصرف نیست');
-    return pkgView(p, await itemsById());
+    if (effStatus(p, st) === 'expired') throw new ZiteError('CONFLICT', 'بسته منقضی است و قابل مصرف نیست');
+    return pkgView(p, await itemsById(), st);
   });
 
 export const consumePackages = publicFn({ method: 'POST', description: 'Records internal consumption of whole packages' })
-  .validator(base.extend({ packageIds: z.array(z.string()).min(1).max(200), confirmWithdrawal: z.boolean(), usedFor: z.string().trim().min(2, { error: 'مقصد مصرف را بنویسید' }).max(120) }))
+  .validator(
+    base.extend({
+      packageIds: z.array(z.string()).min(1).max(200),
+      confirmWithdrawal: z.boolean(),
+      usedFor: z.string().trim().min(2, { error: 'مقصد مصرف را بنویسید' }).max(120),
+      geo: z
+        .object({
+          lat: z.number().nullable().optional(),
+          lng: z.number().nullable().optional(),
+          accuracy: z.number().nullable().optional(),
+          at: z.string().nullable().optional(),
+          exceptionReason: z.string().max(300).nullable().optional(),
+        })
+        .optional(),
+    }),
+  )
   .handler(async ({ data }) => {
     const { staff, loc } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
+    const st = await getSettings();
+    // Geofence first: a rejected operation must leave no trace on the packages.
+    const geo = await enforceOperationGeo({ settings: st, role: staff.role, op: 'use', locationId: loc!.id, input: data.geo as GeoInput | undefined });
     const ids = [...new Set(data.packageIds)];
     const [found, items] = await Promise.all([Promise.all(ids.map(id => zite.packages.findOne({ id }))), itemsById()]);
     const records = found.filter((p): p is NonNullable<typeof p> => Boolean(p));
@@ -241,6 +267,7 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
       locationId: loc!.id,
       packages: records,
       text: `مصرف داخلی در ${loc!.name} برای «${data.usedFor}»${w.length ? ` · دوره منع مصرف تایید شد` : ''}`,
+      geo,
     });
     return { count: records.length };
   });
@@ -249,6 +276,10 @@ export const disposePackage = publicFn({ method: 'POST', description: 'Disposes 
   .validator(base.extend({ packageId: z.string(), reason: z.string().min(1), note: z.string().optional() }))
   .handler(async ({ data }) => {
     const { staff, loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
+    const st = await getSettings();
+    if (st.disposeNeedsApproval && staff.role !== 'admin') {
+      throw new ZiteError('FORBIDDEN', 'ثبت معدوم‌سازی نیازمند تایید مدیر است؛ با مدیر سیستم تماس بگیرید.');
+    }
     const p = await zite.packages.findOne({ id: data.packageId });
     if (!p || p.locationId !== loc!.id) throw new ZiteError('CONFLICT', 'این بسته قابل معدوم‌سازی نیست');
     await claimPackage(p.id, p.status ?? 'active', { status: nextStatus({ ...p, serialNo: serialOf(p.serialNo) }, 'dispose', 'قابل معدوم‌سازی نیست') });

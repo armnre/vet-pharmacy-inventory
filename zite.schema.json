@@ -323,6 +323,18 @@
               "defaultValue": true
             }
           }
+        },
+        {
+          "id": "MZyZ1rV2sM",
+          "sdkName": "unitPrice",
+          "definition": {
+            "name": "Unit Price",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 0
+            }
+          }
         }
       ]
     },
@@ -596,6 +608,72 @@
               "displayTimeZone": false
             }
           }
+        },
+        {
+          "id": "QG60Jc2E4s",
+          "sdkName": "lat",
+          "definition": {
+            "name": "Lat",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 4
+            }
+          }
+        },
+        {
+          "id": "tpk57jDAJ7",
+          "sdkName": "lng",
+          "definition": {
+            "name": "Lng",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 4
+            }
+          }
+        },
+        {
+          "id": "onyMPXBap1",
+          "sdkName": "accuracy",
+          "definition": {
+            "name": "Accuracy",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 4
+            }
+          }
+        },
+        {
+          "id": "TbQ7ck148X",
+          "sdkName": "distanceFromCenter",
+          "definition": {
+            "name": "Distance From Center",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 4
+            }
+          }
+        },
+        {
+          "id": "480sglWqLt",
+          "sdkName": "insideFlag",
+          "definition": {
+            "name": "Inside Flag",
+            "type": "checkbox",
+            "template": {}
+          }
+        },
+        {
+          "id": "GU4rwr6vhn",
+          "sdkName": "exceptionReason",
+          "definition": {
+            "name": "Exception Reason",
+            "type": "single_line_text",
+            "template": {}
+          }
         }
       ]
     },
@@ -662,6 +740,81 @@
               "timeFormat": "12h",
               "displayTimeZone": false
             }
+          }
+        },
+        {
+          "id": "o2cgNYJE5t",
+          "sdkName": "lat",
+          "definition": {
+            "name": "Lat",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 4
+            }
+          }
+        },
+        {
+          "id": "10YFiHERvd",
+          "sdkName": "lng",
+          "definition": {
+            "name": "Lng",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 4
+            }
+          }
+        },
+        {
+          "id": "9HkiaXtw5l",
+          "sdkName": "accuracy",
+          "definition": {
+            "name": "Accuracy",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 4
+            }
+          }
+        },
+        {
+          "id": "3h8aCtdWmg",
+          "sdkName": "distanceFromCenter",
+          "definition": {
+            "name": "Distance From Center",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 4
+            }
+          }
+        },
+        {
+          "id": "Bz11t0MMwp",
+          "sdkName": "insideFlag",
+          "definition": {
+            "name": "Inside Flag",
+            "type": "checkbox",
+            "template": {}
+          }
+        },
+        {
+          "id": "3lFqRa26K8",
+          "sdkName": "exceptionReason",
+          "definition": {
+            "name": "Exception Reason",
+            "type": "single_line_text",
+            "template": {}
+          }
+        },
+        {
+          "id": "B7bxcMwNv0",
+          "sdkName": "auditLogId",
+          "definition": {
+            "name": "Audit Log Id",
+            "type": "single_line_text",
+            "template": {}
           }
         }
       ]
@@ -1095,6 +1248,258 @@
         },
         {
           "id": "fbHkW7p6y5Z",
+          "sdkName": "createdAt",
+          "definition": {
+            "name": "Created At",
+            "type": "created_at",
+            "template": {
+              "timezone": "",
+              "dateFormat": "local",
+              "timeFormat": "12h",
+              "displayTimeZone": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "MolDwAmoJiwk",
+      "sdkName": "settings",
+      "name": "Settings",
+      "primaryFieldId": "GdrujjeWK1",
+      "fields": [
+        {
+          "id": "GdrujjeWK1",
+          "sdkName": "key",
+          "definition": {
+            "name": "Key",
+            "type": "single_line_text",
+            "template": {}
+          }
+        },
+        {
+          "id": "x881a8L4Dm",
+          "sdkName": "nearDays",
+          "definition": {
+            "name": "Near Days",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 0
+            }
+          }
+        },
+        {
+          "id": "EvSUO1D8n3",
+          "sdkName": "criticalDays",
+          "definition": {
+            "name": "Critical Days",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 0
+            }
+          }
+        },
+        {
+          "id": "ZsLygL3B33",
+          "sdkName": "unconfirmedBoxDays",
+          "definition": {
+            "name": "Unconfirmed Box Days",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 0
+            }
+          }
+        },
+        {
+          "id": "buCrjg3jmJ",
+          "sdkName": "disposeNeedsApproval",
+          "definition": {
+            "name": "Dispose Needs Approval",
+            "type": "checkbox",
+            "template": {}
+          }
+        },
+        {
+          "id": "tgbcCo8QH1",
+          "sdkName": "showStockValue",
+          "definition": {
+            "name": "Show Stock Value",
+            "type": "checkbox",
+            "template": {}
+          }
+        },
+        {
+          "id": "KxoHi0KFen",
+          "sdkName": "geoRecord",
+          "definition": {
+            "name": "Geo Record",
+            "type": "checkbox",
+            "template": {}
+          }
+        },
+        {
+          "id": "t11VugKjnw",
+          "sdkName": "geoEnforce",
+          "definition": {
+            "name": "Geo Enforce",
+            "type": "checkbox",
+            "template": {}
+          }
+        },
+        {
+          "id": "VBqm4bLGNp",
+          "sdkName": "geoOps",
+          "definition": {
+            "name": "Geo Ops",
+            "type": "long_text",
+            "template": {}
+          }
+        },
+        {
+          "id": "WriMreII10",
+          "sdkName": "geoAccuracyM",
+          "definition": {
+            "name": "Geo Accuracy M",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 0
+            }
+          }
+        },
+        {
+          "id": "7S8ozLssE2",
+          "sdkName": "geoAllowException",
+          "definition": {
+            "name": "Geo Allow Exception",
+            "type": "checkbox",
+            "template": {}
+          }
+        },
+        {
+          "id": "X99aJ2QIV5",
+          "sdkName": "geoAdminExempt",
+          "definition": {
+            "name": "Geo Admin Exempt",
+            "type": "checkbox",
+            "template": {}
+          }
+        },
+        {
+          "id": "9ffq6m6mI1",
+          "sdkName": "updatedAt",
+          "definition": {
+            "name": "Updated At",
+            "type": "datetime",
+            "template": {
+              "timezone": "",
+              "dateFormat": "local",
+              "timeFormat": "12h",
+              "displayTimeZone": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "iFsyI5NXlr91",
+      "sdkName": "geofences",
+      "name": "Geofences",
+      "primaryFieldId": "f79NmsKsfW",
+      "fields": [
+        {
+          "id": "f79NmsKsfW",
+          "sdkName": "name",
+          "definition": {
+            "name": "Name",
+            "type": "single_line_text",
+            "template": {}
+          }
+        },
+        {
+          "id": "YyUv0zkHO0",
+          "sdkName": "scopeType",
+          "definition": {
+            "name": "Scope Type",
+            "type": "single_select",
+            "template": {
+              "options": [
+                {
+                  "value": "7TdY",
+                  "label": "site",
+                  "color": "purple"
+                },
+                {
+                  "value": "Sqaz",
+                  "label": "role",
+                  "color": "orange"
+                }
+              ],
+              "disableColors": false
+            }
+          }
+        },
+        {
+          "id": "HW50KhiIBs",
+          "sdkName": "scopeId",
+          "definition": {
+            "name": "Scope Id",
+            "type": "single_line_text",
+            "template": {}
+          }
+        },
+        {
+          "id": "ygUTlHdQuV",
+          "sdkName": "lat",
+          "definition": {
+            "name": "Lat",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 4
+            }
+          }
+        },
+        {
+          "id": "9dK1z2SAmn",
+          "sdkName": "lng",
+          "definition": {
+            "name": "Lng",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 4
+            }
+          }
+        },
+        {
+          "id": "Xzylbzzg7P",
+          "sdkName": "radiusM",
+          "definition": {
+            "name": "Radius M",
+            "type": "number",
+            "template": {
+              "numberFormat": "local",
+              "decimalPlaces": 0
+            }
+          }
+        },
+        {
+          "id": "oAwpEklKQq",
+          "sdkName": "active",
+          "definition": {
+            "name": "Active",
+            "type": "checkbox",
+            "template": {
+              "defaultValue": true
+            }
+          }
+        },
+        {
+          "id": "mE25kyvqy3",
           "sdkName": "createdAt",
           "definition": {
             "name": "Created At",

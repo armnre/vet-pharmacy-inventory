@@ -4,26 +4,40 @@ import { ZiteError } from 'zitejs/start';
 import { normDigits } from './jalali';
 import { controlOf, signCode, verifyCode } from './qr.server';
 import { serialOf } from './constants';
+import type { GeoResult } from './geo';
 import type { Staff } from './auth.server';
 import { transition, TransitionError, type PkgAction, type PkgFacts, type PkgStatus } from './package-state';
 
 export type Pkg = PackagesRecordType;
 
-/** Writes an audit-log row and one history row per package. */
+/** Writes an audit-log row and one history row per package, both carrying the operation's geolocation. */
 export async function logEvent(
   staff: Staff,
-  e: { type: string; summary: string; locationId?: string; toLocationId?: string; packages?: Pkg[]; text?: string },
+  e: { type: string; summary: string; locationId?: string; toLocationId?: string; packages?: Pkg[]; text?: string; geo?: GeoResult | null },
 ) {
   const pk = e.packages ?? [];
-  await zite.auditLog.create({
+  const g = e.geo ?? null;
+  const geoCols = g
+    ? {
+        lat: g.lat,
+        lng: g.lng,
+        accuracy: g.accuracy,
+        distanceFromCenter: g.distanceFromCenter,
+        insideFlag: g.insideFlag,
+        exceptionReason: g.exceptionReason,
+      }
+    : {};
+  const summary = g?.exceptionReason ? `${e.summary} · استثنای موقعیت: ${g.exceptionReason}` : e.summary;
+  const row = await zite.auditLog.create({
     record: {
-      summary: e.summary,
+      summary,
       type: e.type,
       locationId: e.locationId ?? null,
       toLocationId: e.toLocationId ?? null,
       staffId: staff.id,
       staffName: staff.name,
       packageCount: pk.length,
+      ...geoCols,
     },
   });
   for (let i = 0; i < pk.length; i += 100) {
@@ -31,9 +45,11 @@ export async function logEvent(
       records: pk.slice(i, i + 100).map(p => ({
         packageId: p.id,
         type: e.type,
-        text: e.text ?? e.summary,
+        text: e.text ?? summary,
         locationId: e.locationId ?? null,
         staffName: staff.name,
+        auditLogId: row.id,
+        ...geoCols,
       })),
     });
   }

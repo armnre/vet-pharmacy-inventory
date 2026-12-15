@@ -184,6 +184,7 @@ export type ItemsRecordType = {
   /** "Withdrawal Days". 0 decimal places, format: local (e.g. 1,000,000.50) */
   withdrawalDays?: number;
   active?: boolean;
+  unitPrice?: number;
 };
 
 /** What you may write when creating or updating a record in the "Items" table. */
@@ -195,6 +196,7 @@ export type ItemsRecordInput = {
   storage: string | null;
   withdrawalDays: string | number | null;
   active: string | boolean | null;
+  unitPrice: string | number | null;
 };
 
 /** A record in the "Batches" table, as it is read back. */
@@ -264,6 +266,12 @@ export type AuditLogRecordType = {
   packageCount?: number;
   /** Read-only. "Created At". Auto-set when record was created (ISO 8601) */
   createdAt?: string;
+  lat?: number;
+  lng?: number;
+  accuracy?: number;
+  distanceFromCenter?: number;
+  insideFlag?: boolean;
+  exceptionReason?: string;
 };
 
 /** What you may write when creating or updating a record in the "Audit Log" table. */
@@ -275,6 +283,12 @@ export type AuditLogRecordInput = {
   staffId: string | null;
   staffName: string | null;
   packageCount: string | number | null;
+  lat: string | number | null;
+  lng: string | number | null;
+  accuracy: string | number | null;
+  distanceFromCenter: string | number | null;
+  insideFlag: string | boolean | null;
+  exceptionReason: string | null;
 };
 
 /** A record in the "Package Events" table, as it is read back. */
@@ -288,6 +302,13 @@ export type PackageEventsRecordType = {
   staffName?: string;
   /** Read-only. "Created At". Auto-set when record was created (ISO 8601) */
   createdAt?: string;
+  lat?: number;
+  lng?: number;
+  accuracy?: number;
+  distanceFromCenter?: number;
+  insideFlag?: boolean;
+  exceptionReason?: string;
+  auditLogId?: string;
 };
 
 /** What you may write when creating or updating a record in the "Package Events" table. */
@@ -297,6 +318,70 @@ export type PackageEventsRecordInput = {
   type: string | null;
   locationId: string | null;
   staffName: string | null;
+  lat: string | number | null;
+  lng: string | number | null;
+  accuracy: string | number | null;
+  distanceFromCenter: string | number | null;
+  insideFlag: string | boolean | null;
+  exceptionReason: string | null;
+  auditLogId: string | null;
+};
+
+/** A record in the "Settings" table (one row, id = "general"), as it is read back. */
+export type SettingsRecordType = {
+  id: string;
+  nearDays?: number;
+  criticalDays?: number;
+  unconfirmedBoxDays?: number;
+  disposeNeedsApproval?: boolean;
+  showStockValue?: boolean;
+  geoRecord?: boolean;
+  geoEnforce?: boolean;
+  geoOps?: string;
+  geoAccuracyM?: number;
+  geoAllowException?: boolean;
+  geoAdminExempt?: boolean;
+  updatedAt?: string;
+};
+
+/** What you may write when creating or updating a record in the "Settings" table. */
+export type SettingsRecordInput = {
+  nearDays: string | number | null;
+  criticalDays: string | number | null;
+  unconfirmedBoxDays: string | number | null;
+  disposeNeedsApproval: string | boolean | null;
+  showStockValue: string | boolean | null;
+  geoRecord: string | boolean | null;
+  geoEnforce: string | boolean | null;
+  geoOps: string | null;
+  geoAccuracyM: string | number | null;
+  geoAllowException: string | boolean | null;
+  geoAdminExempt: string | boolean | null;
+  updatedAt: string | Date | null;
+};
+
+/** A record in the "Geofences" table, as it is read back. */
+export type GeofencesRecordType = {
+  id: string;
+  name?: string;
+  scopeType?: "site" | "role" | string;
+  scopeId?: string;
+  lat?: number;
+  lng?: number;
+  radiusM?: number;
+  active?: boolean;
+  createdAt?: string;
+};
+
+/** What you may write when creating or updating a record in the "Geofences" table. */
+export type GeofencesRecordInput = {
+  name: string | null;
+  scopeType: "site" | "role" | string | null;
+  scopeId: string | null;
+  lat: string | number | null;
+  lng: string | number | null;
+  radiusM: string | number | null;
+  active: string | boolean | null;
 };
 
 /** A record in the "Shipments" table, as it is read back. */
@@ -431,6 +516,8 @@ export const zite = {
   requests: createTableClient<RequestsRecordType, RequestsRecordInput>('Requests'), // "Requests"
   recalls: createTableClient<RecallsRecordType, RecallsRecordInput>('Recalls'), // "Recalls"
   stockCounts: createTableClient<StockCountsRecordType, StockCountsRecordInput>('StockCounts'), // "Stock Counts"
+  settings: createTableClient<SettingsRecordType, SettingsRecordInput>('Settings'), // "Settings"
+  geofences: createTableClient<GeofencesRecordType, GeofencesRecordInput>('Geofences'), // "Geofences"
   sql: createSqlClient(),
   auth: createAuthClient<ZiteAuthUser>(),
 };
