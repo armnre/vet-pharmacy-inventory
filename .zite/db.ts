@@ -115,6 +115,8 @@ export type StaffRecordType = {
   role?: "admin" | "keeper" | "branch" | "viewer" | string;
   locationIds?: string;
   active?: boolean;
+  username?: string;
+  passwordHash?: string;
 };
 
 /** What you may write when creating or updating a record in the "Staff" table. */
@@ -124,6 +126,8 @@ export type StaffRecordInput = {
   role: "admin" | "keeper" | "branch" | "viewer" | string | null;
   locationIds: string | null;
   active: string | boolean | null;
+  username: string | null;
+  passwordHash: string | null;
 };
 
 /** A record in the "Sessions" table, as it is read back. */
@@ -152,6 +156,10 @@ export type OtpCodesRecordType = {
   /** "Expires At". Date+time field (ISO 8601 timestamp), null when unset, date: "local" format, time: 12h */
   expiresAt?: string;
   used?: boolean;
+  /** "Attempts". 0 decimal places, format: local (e.g. 1,000,000.50) */
+  attempts?: number;
+  /** Read-only. "Created At". Auto-set when record was created (ISO 8601) */
+  createdAt?: string;
 };
 
 /** What you may write when creating or updating a record in the "Otp Codes" table. */
@@ -160,6 +168,7 @@ export type OtpCodesRecordInput = {
   code: string | null;
   expiresAt: string | Date | null;
   used: string | boolean | null;
+  attempts: string | number | null;
 };
 
 /** A record in the "Items" table, as it is read back. */
@@ -223,6 +232,7 @@ export type PackagesRecordType = {
   status?: "active" | "boxed" | "transit" | "used" | "disposed" | "recalled" | "missing" | string;
   recallFlag?: boolean;
   shipmentId?: string;
+  usedFor?: string;
 };
 
 /** What you may write when creating or updating a record in the "Packages" table. */
@@ -235,6 +245,7 @@ export type PackagesRecordInput = {
   status: "active" | "boxed" | "transit" | "used" | "disposed" | "recalled" | "missing" | string | null;
   recallFlag: string | boolean | null;
   shipmentId: string | null;
+  usedFor: string | null;
 };
 
 /** A record in the "Audit Log" table, as it is read back. */

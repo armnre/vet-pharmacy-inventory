@@ -50,11 +50,11 @@ describe.skipIf(!enabled)('PostgreSQL adapter (zitejs/db interface)', async () =
     await expect(zite.packages.findAll({ limit: 2001 })).rejects.toThrow();
   });
 
-  it('updateIf is atomic compare-and-set (B8)', async () => {
+  it('updateIf: 20 concurrent claims on one package → exactly one wins (B8)', async () => {
     const { records } = await zite.packages.bulkCreate({ records: [{ batchNumber: `${tag}-c`, status: 'active' }] });
     const id = records[0].id;
     const cas = (zite.packages as unknown as { updateIf: (o: object) => Promise<boolean> }).updateIf;
-    const results = await Promise.all(Array.from({ length: 8 }, () => cas({ id, expect: { status: 'active' }, record: { status: 'used' } })));
+    const results = await Promise.all(Array.from({ length: 20 }, () => cas({ id, expect: { status: 'active' }, record: { status: 'used' } })));
     expect(results.filter(Boolean)).toHaveLength(1);
   });
 
