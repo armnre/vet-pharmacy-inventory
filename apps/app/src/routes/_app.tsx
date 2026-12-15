@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Logo } from '../components/Brand';
 import { SessionProvider, clearToken, readToken, useMe, type Me } from '../lib/session';
 import { AppShell } from '../components/AppShell';
+import { DemoBanner } from '../components/DemoBanner';
 
 export const Route = createFileRoute('/_app')({
   ssr: false,
@@ -24,6 +25,7 @@ function AppLayout() {
     return <div className="grid min-h-dvh place-items-center p-8 text-center text-muted-foreground">هیچ محلی به حساب شما تخصیص داده نشده است. با مدیر سیستم تماس بگیرید.</div>;
   return (
     <SessionProvider token={token} me={me.data as Me}>
+      {(me.data as Me).role === 'admin' && <DemoBanner />}
       <AppShell>
         <Outlet />
       </AppShell>

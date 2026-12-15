@@ -39,7 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh">
       <header className="no-print sticky top-0 z-30 border-b bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <OfflineBanner />
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-2.5">
+        <div className="mx-auto flex max-w-2xl items-center justify-between lg:max-w-6xl gap-2 px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-primary text-base font-extrabold text-primary-foreground">
               {me.name.trim().charAt(0)}
@@ -70,9 +70,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="print-area mx-auto max-w-2xl px-4 pb-32 pt-4">{children}</main>
+      <main className="print-area mx-auto max-w-2xl px-4 pb-32 pt-4 lg:max-w-6xl lg:px-8">{children}</main>
       <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto flex max-w-2xl gap-1 p-1.5">
+        <div className="mx-auto flex max-w-2xl gap-1 p-1.5 lg:max-w-3xl">
           {tabs.map(t => {
             const on = t.to === '/' ? path === '/' : path.startsWith(t.to);
             return (

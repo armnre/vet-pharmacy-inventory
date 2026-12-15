@@ -5,6 +5,7 @@ import { locName, requireStaff } from './auth.server';
 import { fetchAll, itemsById } from './inventory.server';
 import { REQ_STATUS, SHIP_STATUS, STATUS_NAMES, boxCodeOf, effStatus, serialOf } from './constants';
 import { getSettings } from './settings.server';
+import { parseLines } from './procurement.server';
 import { dateTimeFa, daysUntil, fa, isoToJalali } from './jalali';
 
 type Row = (string | number)[];
@@ -14,7 +15,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
   .validator(
     z.object({
       token: z.string(),
-      kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts']),
+      kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold']),
       from: z.string().optional(),
       to: z.string().optional(),
       locationId: z.string().optional(),
@@ -96,6 +97,22 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
       columns = ['زمان', 'دارو', 'بچ', 'علت', 'کاربر', 'تعداد بسته'];
       const rc = await fetchAll(offset => zite.recalls.findAll({ sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset }));
       rows = rc.filter(r => itemOk(r.itemId) && (!data.from && !data.to ? true : inRange(r.createdAt))).map(r => [dateTimeFa(r.createdAt), name(r.itemId), r.batchNumber ?? '', r.reason ?? '', r.staffName ?? '', r.packageCount ?? 0]);
+    } else if (data.kind === 'purchases') {
+      columns = ['شماره', 'زمان', 'تامین‌کننده', 'محل تحویل', 'وضعیت', 'اقلام', 'تعداد کل', 'مبلغ'];
+      const [pos, sups] = await Promise.all([fetchAll(offset => zite.purchaseOrders.findAll({ sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset })), zite.suppliers.findAll({ limit: 1000 })]);
+      const sup = new Map(sups.records.map(x => [x.id, x.name ?? '']));
+      const PO: Record<string, string> = { draft: 'پیش‌نویس', ordered: 'سفارش داده شد', received: 'دریافت شد', cancelled: 'لغو شد' };
+      rows = pos
+        .filter(p => locIds.includes(p.locationId ?? '') && (!data.from && !data.to ? true : inRange(p.createdAt)))
+        .map(p => {
+          const lines = parseLines(p.lines).filter(l => itemOk(l.itemId));
+          return [fa(p.poNo ?? ''), dateTimeFa(p.createdAt), sup.get(p.supplierId ?? '') ?? '—', L(p.locationId), PO[p.status ?? ''] ?? '', lines.length, lines.reduce((t, l) => t + l.qty, 0), lines.reduce((t, l) => t + l.qty * l.unitPrice, 0)] as Row;
+        })
+        .filter(r => Number(r[5]) > 0);
+    } else if (data.kind === 'cold') {
+      columns = ['زمان', 'محل', 'دما °C', 'وضعیت', 'کاربر', 'یادداشت'];
+      const rs = await fetchAll(offset => zite.coldReadings.findAll({ filters: { locationId: { in: locIds } }, sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset }));
+      rows = rs.filter(r => !data.from && !data.to ? true : inRange(r.createdAt)).map(r => [dateTimeFa(r.createdAt), L(r.locationId), r.tempC ?? 0, r.outOfRange ? 'خارج از محدوده' : 'مجاز', r.staffName ?? '', r.note ?? '']);
     } else {
       columns = ['شماره', 'زمان', 'محل', 'کاربر', 'وضعیت', 'مفقود', 'اصلاح محل'];
       const cs = await fetchAll(offset => zite.stockCounts.findAll({ sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset }));

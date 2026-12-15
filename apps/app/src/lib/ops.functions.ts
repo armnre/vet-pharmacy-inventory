@@ -41,6 +41,12 @@ export const getCatalog = publicFn({ method: 'GET', description: 'Lists active d
       storage: i.storage ?? '',
       withdrawalDays: i.withdrawalDays ?? 0,
       unitPrice: i.unitPrice ?? 0,
+      reorderPoint: i.reorderPoint ?? 0,
+      reorderQty: i.reorderQty ?? 0,
+      maxStock: i.maxStock ?? 0,
+      controlled: Boolean(i.controlled),
+      coldChain: Boolean(i.coldChain),
+      supplierId: i.supplierId ?? '',
       active: i.active !== false,
     }));
   });

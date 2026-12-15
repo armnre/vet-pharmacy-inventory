@@ -29,5 +29,10 @@ export const zite = {
   stockCounts: createTableClient<S.StockCountsRecordType, S.StockCountsRecordInput>('StockCounts'),
   settings: createTableClient<S.SettingsRecordType, S.SettingsRecordInput>('Settings'),
   geofences: createTableClient<S.GeofencesRecordType, S.GeofencesRecordInput>('Geofences'),
+  suppliers: createTableClient<S.SuppliersRecordType, S.SuppliersRecordInput>('Suppliers'),
+  purchaseOrders: createTableClient<S.PurchaseOrdersRecordType, S.PurchaseOrdersRecordInput>('PurchaseOrders'),
+  coldReadings: createTableClient<S.ColdReadingsRecordType, S.ColdReadingsRecordInput>('ColdReadings'),
+  notifications: createTableClient<S.NotificationsRecordType, S.NotificationsRecordInput>('Notifications'),
+  apiKeys: createTableClient<S.ApiKeysRecordType, S.ApiKeysRecordInput>('ApiKeys'),
   sql: createSqlClient(),
 };

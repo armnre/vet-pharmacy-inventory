@@ -8,5 +8,11 @@
   "display": "standalone",
   "background_color": "#f3f6f4",
   "theme_color": "#0e7a6b",
+  "shortcuts": [
+    { "name": "اسکن", "url": "/scan" },
+    { "name": "ورود کالا", "url": "/receive" },
+    { "name": "خروج", "url": "/out" },
+    { "name": "اعلان‌ها", "url": "/more/notifications" }
+  ],
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

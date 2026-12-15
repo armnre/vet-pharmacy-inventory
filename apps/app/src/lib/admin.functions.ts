@@ -110,6 +110,12 @@ export const saveItem = publicFn({ method: 'POST', description: 'Creates or upda
       storage: z.string(),
       withdrawalDays: z.number().int().min(0),
       unitPrice: z.number().min(0).optional(),
+      reorderPoint: z.number().int().min(0).optional(),
+      reorderQty: z.number().int().min(0).optional(),
+      maxStock: z.number().int().min(0).optional(),
+      controlled: z.boolean().optional(),
+      coldChain: z.boolean().optional(),
+      supplierId: z.string().optional(),
       active: z.boolean(),
     }),
   )
@@ -120,6 +126,7 @@ export const saveItem = publicFn({ method: 'POST', description: 'Creates or upda
     if (staff.role !== 'admin' && id) {
       const cur = await zite.items.findOne({ id });
       if ((cur?.withdrawalDays ?? 0) !== record.withdrawalDays) throw new ZiteError('FORBIDDEN', 'دوره منع مصرف را فقط مدیر تنظیم می‌کند');
+      if (record.controlled !== undefined && Boolean(cur?.controlled) !== record.controlled) throw new ZiteError('FORBIDDEN', 'تحت کنترل بودن دارو را فقط مدیر تنظیم می‌کند');
     }
     if (id) await zite.items.update({ id, record });
     else await zite.items.create({ record });

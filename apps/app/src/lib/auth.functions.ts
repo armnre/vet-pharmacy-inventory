@@ -5,13 +5,39 @@ import { normDigits } from './jalali';
 import { requireStaff } from './auth.server';
 import { verifyPassword } from './password.server';
 import { randomToken, sha256 } from './crypto.server';
-import { getSmsProvider } from './sms.server';
+import { demoPasswordRoles, getSmsProvider, isDemoSms } from './sms.server';
+import { getRequestHeader } from '@tanstack/react-start/server';
+import { clientIp } from './client-ip.server';
+
+// Secondary limit per client IP. Many staff can share one office IP, so it is looser than the phone limit.
+const IP_OTP_LIMIT = 10;
+const IP_OTP_WINDOW_MS = 10 * 60_000;
 
 async function openSession(staffId: string) {
   const token = randomToken();
   await zite.sessions.create({ record: { token: await sha256(token), staffId, expiresAt: new Date(Date.now() + 30 * 864e5).toISOString() } });
   return token;
 }
+
+function userAgent(): string {
+  try {
+    return (getRequestHeader('user-agent') ?? '').slice(0, 160) || 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+/** Audit-log row for a sign-in, with the real client IP and device (section 13). */
+async function logLogin(staff: { id: string; name?: string | null }, type: string, label: string) {
+  await zite.auditLog.create({
+    record: { type, summary: `${label} · IP: ${clientIp()} · دستگاه: ${userAgent()}`, staffId: staff.id, staffName: staff.name ?? '', packageCount: 0 },
+  });
+}
+
+/** Public: whether the demo SMS mode is on, so login and admin screens show the red banner. */
+export const getAuthMode = publicFn({ method: 'GET', description: 'Tells the login screens whether demo SMS mode is active' }).handler(async () => ({
+  demoSms: isDemoSms(),
+}));
 
 const tok = z.object({ token: z.string() });
 
@@ -22,6 +48,7 @@ export const passwordSignIn = publicFn({ method: 'POST', description: 'Signs a s
     const staff = await zite.staff.findOne({ filters: { username, active: true } });
     const ok = staff?.passwordHash ? await verifyPassword(data.password, staff.passwordHash) : false;
     if (!staff || !ok) throw new ZiteError('UNAUTHORIZED', 'نام کاربری یا رمز عبور نادرست است');
+    if (isDemoSms()) await logLogin(staff, 'login_password', 'ورود با رمز عبور');
     const token = await openSession(staff.id);
     return { token, role: staff.role };
   });
@@ -32,15 +59,26 @@ export const requestOtp = publicFn({ method: 'POST', description: 'Creates a dem
     const phone = normDigits(data.phone).replace(/\D/g, '');
     const staff = await zite.staff.findOne({ filters: { phone, active: true } });
     if (!staff) throw new ZiteError('NOT_FOUND', 'کاربری با این شماره ثبت نشده است');
+    if (isDemoSms() && demoPasswordRoles().includes(staff.role ?? '')) {
+      throw new ZiteError('FORBIDDEN', 'در حالت دمو، این حساب فقط با نام کاربری و رمز عبور وارد می‌شود');
+    }
     const recent = await zite.otpCodes.findAll({ filters: { phone }, sort: [{ field: 'createdAt', direction: 'desc' }], limit: 3 });
     if (recent.records.length >= 3 && Date.now() - Date.parse(recent.records[2].createdAt ?? '0') < 60_000) {
       throw new ZiteError('RATE_LIMITED', 'درخواست کد بیش از حد مجاز است؛ یک دقیقه دیگر تلاش کنید');
+    }
+    const ip = clientIp();
+    if (ip !== 'unknown') {
+      const byIp = await zite.otpCodes.findAll({ filters: { ip } as never, sort: [{ field: 'createdAt', direction: 'desc' }], limit: IP_OTP_LIMIT });
+      const oldest = byIp.records[IP_OTP_LIMIT - 1];
+      if (oldest && Date.now() - Date.parse(oldest.createdAt ?? '0') < IP_OTP_WINDOW_MS) {
+        throw new ZiteError('RATE_LIMITED', 'درخواست کد از این شبکه بیش از حد مجاز است؛ چند دقیقه دیگر تلاش کنید');
+      }
     }
     const rnd = new Uint32Array(1);
     crypto.getRandomValues(rnd);
     const code = String(1000 + (rnd[0] % 9000));
     await zite.otpCodes.create({
-      record: { phone, code: await sha256(`${phone}:${code}`), expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(), used: false, attempts: 0 },
+      record: { phone, code: await sha256(`${phone}:${code}`), expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(), used: false, attempts: 0, ip } as never,
     });
     const sms = getSmsProvider();
     await sms.sendOtp(phone, code);
@@ -64,6 +102,9 @@ export const verifyOtp = publicFn({ method: 'POST', description: 'Checks a demo 
     }
     const staff = await zite.staff.findOne({ filters: { phone, active: true } });
     if (!staff) throw new ZiteError('NOT_FOUND', 'کاربر پیدا نشد');
+    const demo = isDemoSms();
+    if (demo && demoPasswordRoles().includes(staff.role ?? '')) throw new ZiteError('FORBIDDEN', 'در حالت دمو، این حساب فقط با رمز عبور وارد می‌شود');
+    if (demo) await logLogin(staff, 'login_otp_demo', 'ورود با کد دمو');
     const [token] = await Promise.all([openSession(staff.id), zite.otpCodes.update({ id: otp.id, record: { used: true } })]);
     return { token };
   });

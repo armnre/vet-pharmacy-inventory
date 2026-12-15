@@ -2,12 +2,12 @@
  * - /assets/* (hashed, immutable): cache-first.
  * - page navigations: network-first, falling back to the last cached copy, then to the cached app shell.
  * - server functions and /api: never cached — stock data must always be live. */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const ASSETS = `assets-${VERSION}`;
 const PAGES = `pages-${VERSION}`;
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(PAGES).then(c => c.addAll(['/', '/login', '/icon.svg'])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(PAGES).then(c => c.addAll(['/', '/login', '/icon.svg', '/manifest.webmanifest'])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {

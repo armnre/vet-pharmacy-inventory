@@ -5,6 +5,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createClientIpResolver, CLIENT_IP_HEADER } from './client-ip.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const clientDir = path.join(root, 'dist', 'client');
@@ -35,11 +36,25 @@ async function serveStatic(req, res, pathname) {
   return true;
 }
 
+const clientIp = createClientIpResolver();
+
 const manifest = path.join(root, 'server', 'manifest.webmanifest');
 
+const SECURITY_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(self), geolocation=(self), microphone=()',
+  'cross-origin-opener-policy': 'same-origin',
+};
+
 const server = createServer(async (req, res) => {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+  if ((req.headers['x-forwarded-proto'] ?? '') === 'https') res.setHeader('strict-transport-security', 'max-age=15552000');
   try {
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+    // sitectl's health contract is GET /api/health; the app's own route is /api/v1/health.
+    if (url.pathname === '/api/health') req.url = '/api/v1/health' + url.search;
     if (url.pathname === '/manifest.webmanifest') {
       res.writeHead(200, { 'content-type': TYPES['.webmanifest'], 'cache-control': 'public, max-age=3600' });
       return createReadStream(manifest).pipe(res);
@@ -47,7 +62,8 @@ const server = createServer(async (req, res) => {
     if (await serveStatic(req, res, url.pathname)) return;
     const proto = req.headers['x-forwarded-proto'] ?? 'http';
     const headers = new Headers();
-    for (const [k, v] of Object.entries(req.headers)) if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(', ') : v);
+    for (const [k, v] of Object.entries(req.headers)) if (v !== undefined && k !== CLIENT_IP_HEADER) headers.set(k, Array.isArray(v) ? v.join(', ') : v);
+    headers.set(CLIENT_IP_HEADER, clientIp(req.socket.remoteAddress, req.headers));
     const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : req;
     const request = new Request(`${proto}://${req.headers.host}${req.url}`, { method: req.method, headers, body, duplex: 'half' });
     const response = await app.fetch(request);

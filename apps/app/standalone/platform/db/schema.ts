@@ -94,6 +94,8 @@ export type OtpCodesRecordType = {
   used?: boolean;
   /** "Attempts". 0 decimal places, format: local (e.g. 1,000,000.50) */
   attempts?: number;
+  /** Client IP that asked for the code (trusted proxy chain only). */
+  ip?: string;
   /** Read-only. "Created At". Auto-set when record was created (ISO 8601) */
   createdAt?: string;
 };
@@ -105,6 +107,7 @@ export type OtpCodesRecordInput = {
   expiresAt: string | Date | null;
   used: string | boolean | null;
   attempts: string | number | null;
+  ip?: string | null;
 };
 
 /** A record in the "Items" table, as it is read back. */
@@ -122,6 +125,12 @@ export type ItemsRecordType = {
   active?: boolean;
   /** Unit price used by the "show stock value" setting. */
   unitPrice?: number;
+  reorderPoint?: number;
+  reorderQty?: number;
+  maxStock?: number;
+  controlled?: boolean;
+  coldChain?: boolean;
+  supplierId?: string;
 };
 
 /** What you may write when creating or updating a record in the "Items" table. */
@@ -134,7 +143,24 @@ export type ItemsRecordInput = {
   withdrawalDays: string | number | null;
   active: string | boolean | null;
   unitPrice: string | number | null;
+  reorderPoint?: string | number | null;
+  reorderQty?: string | number | null;
+  maxStock?: string | number | null;
+  controlled?: string | boolean | null;
+  coldChain?: string | boolean | null;
+  supplierId?: string | null;
 };
+
+export type SuppliersRecordType = { id: string; name?: string; phone?: string; contact?: string; notes?: string; active?: boolean; createdAt?: string };
+export type SuppliersRecordInput = { name: string | null; phone?: string | null; contact?: string | null; notes?: string | null; active?: string | boolean | null };
+export type PurchaseOrdersRecordType = { id: string; poNo?: number; supplierId?: string; locationId?: string; status?: string; lines?: string; note?: string; expectedDate?: string; staffId?: string; staffName?: string; updatedAt?: string; createdAt?: string };
+export type PurchaseOrdersRecordInput = { supplierId?: string | null; locationId?: string | null; status?: string | null; lines?: string | null; note?: string | null; expectedDate?: string | null; staffId?: string | null; staffName?: string | null; updatedAt?: string | null };
+export type ColdReadingsRecordType = { id: string; locationId?: string; tempC?: number; outOfRange?: boolean; note?: string; staffId?: string; staffName?: string; createdAt?: string };
+export type ColdReadingsRecordInput = { locationId: string | null; tempC: string | number | null; outOfRange?: string | boolean | null; note?: string | null; staffId?: string | null; staffName?: string | null };
+export type NotificationsRecordType = { id: string; kind?: string; severity?: string; title?: string; body?: string; dedupeKey?: string; locationId?: string; read?: boolean; createdAt?: string };
+export type NotificationsRecordInput = { kind?: string | null; severity?: string | null; title?: string | null; body?: string | null; dedupeKey?: string | null; locationId?: string | null; read?: string | boolean | null };
+export type ApiKeysRecordType = { id: string; name?: string; prefix?: string; keyHash?: string; scopes?: string; active?: boolean; lastUsedAt?: string; createdAt?: string };
+export type ApiKeysRecordInput = { name?: string | null; prefix?: string | null; keyHash?: string | null; scopes?: string | null; active?: string | boolean | null; lastUsedAt?: string | null };
 
 /** A record in the "Batches" table, as it is read back. */
 export type BatchesRecordType = {
@@ -475,6 +501,7 @@ export const TABLES = {
     "expiresAt": "text",
     "used": "boolean",
     "attempts": "number",
+    "ip": "text",
     "createdAt": "created"
   },
   "Items": {
@@ -485,7 +512,13 @@ export const TABLES = {
     "storage": "text",
     "withdrawalDays": "number",
     "active": "boolean",
-    "unitPrice": "number"
+    "unitPrice": "number",
+    "reorderPoint": "number",
+    "reorderQty": "number",
+    "maxStock": "number",
+    "controlled": "boolean",
+    "coldChain": "boolean",
+    "supplierId": "text"
   },
   "Batches": {
     "batchNumber": "text",
@@ -602,7 +635,12 @@ export const TABLES = {
     "radiusM": "number",
     "active": "boolean",
     "createdAt": "created"
-  }
+  },
+  "Suppliers": { "name": "text", "phone": "text", "contact": "text", "notes": "text", "active": "boolean", "createdAt": "created" },
+  "PurchaseOrders": { "poNo": "serial", "supplierId": "text", "locationId": "text", "status": "text", "lines": "text", "note": "text", "expectedDate": "text", "staffId": "text", "staffName": "text", "updatedAt": "text", "createdAt": "created" },
+  "ColdReadings": { "locationId": "text", "tempC": "number", "outOfRange": "boolean", "note": "text", "staffId": "text", "staffName": "text", "createdAt": "created" },
+  "Notifications": { "kind": "text", "severity": "text", "title": "text", "body": "text", "dedupeKey": "text", "locationId": "text", "read": "boolean", "createdAt": "created" },
+  "ApiKeys": { "name": "text", "prefix": "text", "keyHash": "text", "scopes": "text", "active": "boolean", "lastUsedAt": "text", "createdAt": "created" }
 } as const satisfies Record<string, Record<string, ColumnKind>>;
 
 export const CLIENT_TABLES = {
@@ -620,5 +658,10 @@ export const CLIENT_TABLES = {
   "recalls": "Recalls",
   "stockCounts": "StockCounts",
   "settings": "Settings",
-  "geofences": "Geofences"
+  "geofences": "Geofences",
+  "suppliers": "Suppliers",
+  "purchaseOrders": "PurchaseOrders",
+  "coldReadings": "ColdReadings",
+  "notifications": "Notifications",
+  "apiKeys": "ApiKeys"
 } as const;
