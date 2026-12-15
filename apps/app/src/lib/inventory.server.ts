@@ -2,7 +2,8 @@ import { zite } from 'zitejs/db';
 import type { PackagesRecordInput, PackagesRecordType } from 'zitejs/db';
 import { ZiteError } from 'zitejs/start';
 import { normDigits } from './jalali';
-import { verifyCode } from './qr.server';
+import { controlOf, signCode, verifyCode } from './qr.server';
+import { serialOf } from './constants';
 import type { Staff } from './auth.server';
 import { transition, TransitionError, type PkgAction, type PkgFacts, type PkgStatus } from './package-state';
 
@@ -85,7 +86,13 @@ export function parseBox(code: string): number | null {
 }
 
 export async function findBySerial(raw: string) {
-  const n = parseSerial(await verifyCode(raw));
+  const code = await verifyCode(normDigits(raw));
+  if (code.startsWith('PK-')) {
+    const p = await zite.packages.findOne({ filters: { publicId: code.slice(3) } });
+    if (!p) throw new ZiteError('NOT_FOUND', 'بسته‌ای با این QR پیدا نشد');
+    return p;
+  }
+  const n = parseSerial(code);
   if (n === null) throw new ZiteError('BAD_REQUEST', 'کد بسته نامعتبر است');
   const p = await zite.packages.findOne({ filters: { serialNo: n } });
   if (!p) throw new ZiteError('NOT_FOUND', 'بسته‌ای با این سریال پیدا نشد');
@@ -117,3 +124,10 @@ export async function fetchAll<T>(fn: (offset: number) => Promise<{ records: T[]
   }
   return out;
 }
+
+/** What a package label prints: the QR (unguessable), the display serial, and the hand-typing code. */
+export async function labelOf(p: { serialNo?: number; publicId?: string }) {
+  const serial = serialOf(p.serialNo);
+  return { qr: p.publicId ? `PK-${p.publicId}` : await signCode(serial), serial, manual: `${serial}-${await controlOf(serial)}` };
+}
+

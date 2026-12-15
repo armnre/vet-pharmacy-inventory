@@ -7,6 +7,7 @@ export default defineConfig({
     alias: [
       { find: /^zitejs\/start$/, replacement: r('standalone/platform/start.ts') },
       { find: /^zitejs\/db$/, replacement: r('standalone/platform/db/index.ts') },
+      { find: /^@tanstack\/react-start$/, replacement: r('tests/support/react-start-shim.ts') },
     ],
   },
   test: { include: ['tests/**/*.test.ts'], fileParallelism: false },
