@@ -40,7 +40,17 @@ const clientIp = createClientIpResolver();
 
 const manifest = path.join(root, 'server', 'manifest.webmanifest');
 
+const SECURITY_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(self), geolocation=(self), microphone=()',
+  'cross-origin-opener-policy': 'same-origin',
+};
+
 const server = createServer(async (req, res) => {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+  if ((req.headers['x-forwarded-proto'] ?? '') === 'https') res.setHeader('strict-transport-security', 'max-age=15552000');
   try {
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
     // sitectl's health contract is GET /api/health; the app's own route is /api/v1/health.
