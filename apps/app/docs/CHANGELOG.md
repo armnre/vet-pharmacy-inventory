@@ -1,5 +1,11 @@
 # تغییرات
 
+## بخش ۱۳ — امنیت ورود در حالت دمو OTP
+- `DEMO_OTP_ADMIN_REQUIRES_PASSWORD` (پیش‌فرض true) و `DEMO_OTP_PASSWORD_ROLES`: نقش‌های حساس در حالت دمو فقط با رمز وارد می‌شوند (رد در درخواست و در تأیید کد).
+- نوار قرمز حالت دمو (`DemoBanner`) روی صفحه‌ی ورود/مدیر و برای مدیر داخل برنامه؛ `getAuthMode` عمومی.
+- لاگ ممیزی `login_otp_demo` / `login_password` با IP واقعی و user-agent.
+- تست: `tests/api/demo-otp.test.ts` (۸ تست).
+
 ## فاز A — تنظیمات سیستم و جغرافنس (Geofence)
 
 ### تنظیمات (صفحهٔ «تنظیمات سیستم»)
@@ -59,3 +65,8 @@
 - نصب و typecheck روی ریشه‌ی ریپو: lockfile ریشه همگام شد، `.npmrc` (legacy-peer-deps، به‌خاطر react-day-picker@8 و React 19) کامیت شد، فایل‌های تولیدی `.zite/` به‌روز شد. CI حالا job ریشه دارد.
 - تست همزمانی: ۲۰ درخواست هم‌زمان روی یک بسته → دقیقاً یک موفقیت (PostgreSQL 18.7 واقعی).
 - `npm run db:admin`: ساخت/ریست رمز مدیر (از selfhost/ منتقل شد).
+
+## مرحله‌ی ۰ — ۱۴۰۵/۰۹/۲۵
+- تست واقعی روی PG 14.25 و 18.7 (۶۱/۶۱)، CI ماتریسی.
+- IP واقعی کاربر پشت CDN/پروکسی؛ محدودیت OTP بر اساس IP (مهاجرت 006).
+- `/api/health` برای sitectl؛ `deploy/native/*` و `deploy/shared-server/*`.

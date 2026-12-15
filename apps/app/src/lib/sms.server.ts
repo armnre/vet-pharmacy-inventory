@@ -34,3 +34,19 @@ export function getSmsProvider(): SmsProvider {
   if (id === 'kavenegar') return new KavenegarSmsProvider();
   return new DemoSmsProvider();
 }
+
+/** True while the demo provider is active (codes shown on screen). */
+export function isDemoSms(): boolean {
+  return getSmsProvider().showsCodeOnScreen;
+}
+
+/**
+ * Roles that may not sign in with a demo code (section 13). DEMO_OTP_ADMIN_REQUIRES_PASSWORD
+ * (default true) covers admins; DEMO_OTP_PASSWORD_ROLES adds more, e.g. "admin,keeper".
+ */
+export function demoPasswordRoles(): string[] {
+  const env = (k: string) => process.env[k] ?? process.env[`ZITE_${k}`];
+  const adminNeeds = (env('DEMO_OTP_ADMIN_REQUIRES_PASSWORD') ?? 'true').toLowerCase() !== 'false';
+  const extra = (env('DEMO_OTP_PASSWORD_ROLES') ?? '').split(',').map(r => r.trim()).filter(Boolean);
+  return [...new Set([...(adminNeeds ? ['admin'] : []), ...extra])];
+}

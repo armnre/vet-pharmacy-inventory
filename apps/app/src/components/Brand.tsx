@@ -1,3 +1,4 @@
+import { DemoBanner } from './DemoBanner';
 import { cn } from '@project/components/lib/utils';
 
 /** Brand mark: a shield with a medical cross and a QR corner — vet pharmacy with tracking. */
@@ -28,6 +29,7 @@ export function BrandHeader({ subtitle }: { subtitle: string }) {
 export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <main className="relative min-h-dvh overflow-hidden bg-background">
+      <DemoBanner />
       <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
       <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
       <div className="relative mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))]">

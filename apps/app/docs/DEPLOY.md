@@ -195,3 +195,18 @@ docker compose -f deploy/docker/docker-compose.yml up -d --build
 | `QR_REQUIRE_SIGNED` | `false` | با `true` کد تایپ‌شده‌ی بدون امضا پذیرفته نمی‌شود |
 | `SMS_PROVIDER` | `demo` | `demo` یا `kavenegar` |
 | `NPM_REGISTRY` | خالی | mirror برای npm |
+
+## امنیت حالت دمو OTP (بخش ۱۳)
+در حالت `SMS_PROVIDER=demo` هر کس شماره‌ی یک کاربر ثبت‌شده را بداند، کد را روی صفحه می‌بیند. اصلاحات فعال:
+- `DEMO_OTP_ADMIN_REQUIRES_PASSWORD=true` (پیش‌فرض): مدیر فقط با نام کاربری/رمز وارد می‌شود. `DEMO_OTP_PASSWORD_ROLES=keeper` انباردار را هم اضافه می‌کند.
+- نوار قرمز «حالت دمو پیامک فعال است» بالای صفحه‌ی ورود و برای مدیر در برنامه.
+- هر ورود با کد دمو (و هر ورود با رمز در حالت دمو) در لاگ ممیزی با IP واقعی و دستگاه ثبت می‌شود.
+- محدودیت: ۳ درخواست کد در دقیقه برای هر شماره (کلید اصلی)، ۱۰ در ۱۰ دقیقه برای هر IP، ۵ تلاش اشتباه برای هر کد.
+
+**پیشنهاد اختیاری:** تا فعال‌شدن پیامک واقعی، دسترسی به دامنه را در vhost با `allow <IP>; deny all;` یا Basic Auth محدود کنید.
+
+### چک‌لیست انتقال به پیامک واقعی
+1. کلید کاوه‌نگار: `KAVENEGAR_API_KEY` و الگوی تأیید `KAVENEGAR_TEMPLATE` (پیش‌فرض `verify`) در `sudo sitectl env vetpharm`.
+2. `SMS_PROVIDER=kavenegar` و `sudo sitectl restart vetpharm`.
+3. بررسی: نوار قرمز ناپدید شده و کد روی صفحه نمایش داده نمی‌شود.
+4. تست: یک کد به شماره‌ی خودتان؛ لاگ سرویس بدون خطا (`sudo sitectl logs vetpharm 50`).

@@ -47,3 +47,15 @@
 - **نقشه**: Leaflet و `leaflet.heat` از npm (بدون CDN)، بارگذاری پویا در مرورگر؛ `TILE_URL` در محیط (خالی = بدون کاشی و پیام «نقشه پایه در دسترس نیست»). تجمیع مختصات با `GROUP BY` سمت SQL (به‌خاطر سقف ۲۰۰۰ رکوردی `zite.sql()`)؛ فیلتر دارو از طریق `PackageEvents.auditLogId`.
 - **E2E با جایگزین مکان‌نمای مرورگر**: `test.use({ permissions:['geolocation'], geolocation })` برای حالت داخل/خارج. برای محیط‌هایی که CDN مرورگر Playwright در دسترس نیست، `CHROMIUM_PATH` در `playwright.config.ts` مسیر کرومیوم محلی (مثل `tools/e2e-browser` با بستهٔ `@sparticuz/chromium`) را می‌پذیرد؛ در CI همچنان `npx playwright install` استفاده می‌شود.
 - **پانوشتهٔ `routeTree.gen.ts`**: دو ابزار آن را بازنویسی می‌کنند و هر دو درست‌اند: `zitejs check` (typecheck ریشه) پانوشتهٔ پلتفرم (`startInstance` از `.zite/start.ts`) را می‌نویسد و `build:node` پانوشتهٔ TanStack (`createStart`) را. نسخهٔ پلتفرمی در کپی مستقل CI قابل حل نیست چون `zitejs` فقط در node_modules ریشه نصب است؛ پس نسخهٔ خروجی `build:node` در ریپو نگه داشته می‌شود و typecheck ریشه هم قبل از بررسی خودش فایل را بازنویسی می‌کند (پس از `npm run typecheck` ریشه، اگر فایل را کامیت می‌کنید نسخهٔ `build:node` را نگه دارید).
+
+## ۱۴۰۵/۰۹/۲۵ — استقرار هم‌زیستی
+- **از `sitectl` موجود استفاده می‌کنیم** (کاربر، پورت از ports.tsv، دیتابیس، env، systemd، releases، بکاپ روزانه، rollback). قرارداد آن را با `deploy/native/*.sh` پیاده کردیم؛ ابزار موازی نمی‌سازیم.
+- پایگاه‌داده را sitectl می‌سازد (دیتابیس و نقش `vetpharm` با رمز تصادفی). تأیید خوشه‌ی مقصد از خروجی `sitectl status`/`pg_lsclusters` باقی است.
+- **vhost nginx را خودمان می‌نویسیم** (`deploy/shared-server/nginx.sh`) چون: (۱) `lasolution-ssl.conf` ژئولوکیشن را می‌بندد؛ (۲) zone و متغیرهای اختصاصی `vetpharm_*` لازم است؛ (۳) IP واقعی از پشت CDN.
+- IP واقعی: nginx با `geo` (کپی CIDRهای `lasolution-cdn-ips.conf`) فقط از لبه‌های CDN هدر `ar-real-ip` را می‌پذیرد؛ Node فقط از loopback به `X-Real-IP` اعتماد می‌کند.
+- ماتریس تست محلی با باینری‌های رسمی PostgreSQL 14.25 و 18.7 (`@embedded-postgres`).
+
+## بخش ۱۳
+- «انباردار دارای محل تحت‌کنترل» هنوز مفهومی در داده ندارد (فاز D)؛ فعلاً با `DEMO_OTP_PASSWORD_ROLES` قابل‌تنظیم بر اساس نقش است.
+- IP و دستگاه در `summary` لاگ ممیزی نوشته می‌شوند تا ستون جدیدی لازم نباشد.
+- ورود با رمز فقط در حالت دمو لاگ می‌شود (جلوگیری از حجم بی‌مورد پس از پیامک واقعی).
