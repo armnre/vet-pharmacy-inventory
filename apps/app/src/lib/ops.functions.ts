@@ -3,8 +3,8 @@ import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { MANAGERS, WRITERS, groupOf, locName, requireStaff, seesAll } from './auth.server';
 import { canTransition } from './package-state';
-import { signCode, verifyCode } from './qr.server';
-import { claimPackage, fetchAll, findBySerial, itemsById, logEvent, nextStatus, parseBox, parseSerial, updatePackages } from './inventory.server';
+import { newPublicId, signCode, verifyCode } from './qr.server';
+import { claimPackage, fetchAll, labelOf, findBySerial, itemsById, logEvent, nextStatus, parseBox, parseSerial, updatePackages } from './inventory.server';
 import { CRITICAL_DAYS, UNCONFIRMED_BOX_DAYS, boxCodeOf, effStatus, serialOf } from './constants';
 import { daysUntil, normDigits, todayIso } from './jalali';
 
@@ -143,7 +143,7 @@ export const receiveGoods = publicFn({ method: 'POST', description: 'Registers i
     for (let i = 0; i < data.count; i += 100) {
       const n = Math.min(100, data.count - i);
       const r = await zite.packages.bulkCreate({
-        records: Array.from({ length: n }, () => ({ itemId, batchId: batch!.id, batchNumber, expiryDate: data.expiryDate, locationId: loc!.id, status: 'active', recallFlag: false })),
+        records: Array.from({ length: n }, () => ({ itemId, batchId: batch!.id, batchNumber, expiryDate: data.expiryDate, locationId: loc!.id, status: 'active', recallFlag: false, publicId: newPublicId() })),
       });
       created.push(...r.records);
     }
@@ -152,8 +152,8 @@ export const receiveGoods = publicFn({ method: 'POST', description: 'Registers i
       itemName,
       batchNumber,
       expiryDate: data.expiryDate,
-      batchCode: await signCode(`B-${batchNumber}`),
-      serials: await Promise.all([...created].sort((a, b) => (a.serialNo ?? 0) - (b.serialNo ?? 0)).map(p => signCode(serialOf(p.serialNo)))),
+      batchCode: await signCode(`B-${batch.id}`),
+      serials: await Promise.all([...created].sort((a, b) => (a.serialNo ?? 0) - (b.serialNo ?? 0)).map(p => labelOf(p))),
     };
   });
 
@@ -162,8 +162,8 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
   .handler(async ({ data }) => {
     const { locs, allowed, staff } = await requireStaff(data.token);
     const items = await itemsById();
-    const raw = normDigits(data.code).toUpperCase().trim();
-    const code = raw.startsWith('P-') || /^\d/.test(raw) ? raw : await verifyCode(raw);
+    const raw = normDigits(data.code).trim();
+    const code = await verifyCode(raw);
     const boxNo = parseBox(code);
     if (boxNo !== null) {
       const b = await zite.shipments.findOne({ filters: { boxNo } });
@@ -176,8 +176,11 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
       };
     }
     if (code.startsWith('B-')) {
-      const bn = code.slice(2);
-      const records = await fetchAll(offset => zite.packages.findAll({ filters: { batchNumber: bn }, limit: 2000, offset }));
+      // Batch QR carries the batch record id; a bare lot number is only accepted outside strict mode.
+      const byId = await zite.batches.findOne({ id: code.slice(2) }).catch(() => undefined);
+      const filters = byId ? { batchId: byId.id } : { batchNumber: code.slice(2).toUpperCase() };
+      const bn = byId?.batchNumber ?? code.slice(2).toUpperCase();
+      const records = await fetchAll(offset => zite.packages.findAll({ filters, limit: 2000, offset }));
       if (!records.length) throw new ZiteError('NOT_FOUND', 'بچی با این شماره پیدا نشد');
       const allowedIds = allowed.map(l => l.id);
       return {
@@ -191,8 +194,8 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
         },
       };
     }
-    if (parseSerial(code) === null) throw new ZiteError('BAD_REQUEST', 'کد نامعتبر است');
-    const p = await findBySerial(code);
+    if (!code.startsWith('PK-') && parseSerial(code) === null) throw new ZiteError('BAD_REQUEST', 'کد نامعتبر است');
+    const p = await findBySerial(raw);
     if (!seesAll(staff) && !allowed.some(l => l.id === p.locationId)) throw new ZiteError('FORBIDDEN', 'این بسته در محل‌های مجاز شما نیست');
     const ev = await zite.packageEvents.findAll({ filters: { packageId: p.id }, sort: [{ field: 'createdAt', direction: 'asc' }], limit: 200 });
     const loc = locs.find(l => l.id === p.locationId);
@@ -275,12 +278,17 @@ export const recallBatch = publicFn({ method: 'POST', description: 'Recalls a wh
     if (!p?.batchId) throw new ZiteError('NOT_FOUND', 'بسته پیدا نشد');
     const batch = await zite.batches.findOne({ id: p.batchId });
     if (batch?.recalled) throw new ZiteError('CONFLICT', 'این بچ قبلاً فراخوان شده است');
-    const records = await fetchAll(offset => zite.packages.findAll({ filters: { batchId: p.batchId, status: { in: ['active', 'boxed', 'transit', 'missing'] } }, limit: 2000, offset }));
+    const records = await fetchAll(offset => zite.packages.findAll({ filters: { batchId: p.batchId }, limit: 2000, offset }));
     const act = records.filter(r => r.status === 'active' && canTransition(r, 'recall'));
+    // Used/disposed packages keep their status but get the flag too, for traceability.
     const rest = records.filter(r => r.status !== 'active');
+    // Mark the batch first so new consumption checks see it, then claim each active package with
+    // compare-and-set; one consumed meanwhile keeps its status but still gets the recall flag.
+    await zite.batches.update({ id: p.batchId, record: { recalled: true } });
     await Promise.all([
-      zite.batches.update({ id: p.batchId, record: { recalled: true } }),
-      updatePackages(act.map(r => r.id), { status: 'recalled', recallFlag: true }),
+      ...act.map(r =>
+        claimPackage(r.id, 'active', { status: 'recalled', recallFlag: true }).catch(() => zite.packages.update({ id: r.id, record: { recallFlag: true } })),
+      ),
       updatePackages(rest.map(r => r.id), { recallFlag: true }),
     ]);
     const item = await zite.items.findOne({ id: p.itemId });

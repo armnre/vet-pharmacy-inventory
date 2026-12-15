@@ -1,9 +1,11 @@
 /**
- * B10/B11 — QR codes carry an HMAC so labels can't be forged by guessing the next serial.
- * Printed code: "P-123.K7QX2M4A" (package), "BOX-9.…" (box), "B-LOT42.…" (batch).
- * The secret is QR_SECRET (standalone) or ZITE_QR_SECRET (Zite platform).
- * A code typed by hand without the suffix is accepted unless QR_REQUIRE_SIGNED=true;
- * a code WITH a wrong suffix is always rejected as forged.
+ * B10/B11 — QR codes that can't be guessed or forged.
+ * - Package QR: "PK-<publicId>" — publicId is 16 random characters (80 bits); "P-123" is display only.
+ * - Box / older package labels: "BOX-9.K7QX2M4A" — HMAC-signed.
+ * - Batch QR: "B-<batch record id>.<sig>" — based on the batch's unique id, not its lot number.
+ * - Typed by hand: "P-123-K7QX" — serial plus the 4-character control code printed on the label.
+ * Unsigned bare codes ("P-123", "123") are refused when QR_REQUIRE_SIGNED=true (the production default).
+ * A code with a wrong signature or control code is always refused.
  */
 import { ZiteError } from 'zitejs/start';
 
@@ -15,7 +17,7 @@ function secret() {
   if (!key) console.warn('QR_SECRET is not set: QR labels are signed with an insecure development key');
   return key || DEV_SECRET;
 }
-const requireSigned = () => (process.env.QR_REQUIRE_SIGNED || process.env.ZITE_QR_REQUIRE_SIGNED) === 'true';
+export const requireSigned = () => (process.env.QR_REQUIRE_SIGNED || process.env.ZITE_QR_REQUIRE_SIGNED) === 'true';
 
 async function mac(code: string, key = secret()): Promise<string> {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -23,20 +25,40 @@ async function mac(code: string, key = secret()): Promise<string> {
   return Array.from(sig.slice(0, 8), b => ALPHABET[b % 32]).join('');
 }
 
-/** "P-123" → "P-123.K7QX2M4A" */
+/** 16 random characters from a 32-letter alphabet (80 bits). */
+export function newPublicId() {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(b, x => ALPHABET[x % 32]).join('');
+}
+
+/** "BOX-9" → "BOX-9.K7QX2M4A" */
 export async function signCode(code: string, key?: string) {
   return `${code}.${await mac(code, key)}`;
 }
 
-/** Splits off and checks the signature; returns the bare code ("P-123"). */
+/** Control code a person types after the serial: "P-123" → "K7QX". */
+export async function controlOf(code: string, key?: string) {
+  return (await mac(code, key)).slice(0, 4);
+}
+
+/**
+ * Checks a scanned or typed code and returns it without its signature.
+ * Case of the code itself is kept (batch ids are case-sensitive); prefixes are matched case-insensitively.
+ */
 export async function verifyCode(raw: string, key?: string): Promise<string> {
-  const v = raw.trim().toUpperCase();
+  const v = raw.trim();
+  if (/^PK-[A-Z2-9]{16}$/i.test(v)) return v.toUpperCase();
   const dot = v.lastIndexOf('.');
-  if (dot < 0) {
-    if (requireSigned()) throw new ZiteError('BAD_REQUEST', 'این کد امضا ندارد؛ برچسب را اسکن کنید');
-    return v;
+  if (dot > 0) {
+    const code = v.slice(0, dot);
+    if (v.slice(dot + 1).toUpperCase() !== (await mac(code, key))) throw new ZiteError('BAD_REQUEST', 'برچسب QR معتبر نیست (احتمال جعل)');
+    return /^B-/i.test(code) ? `B-${code.slice(2)}` : code.toUpperCase();
   }
-  const code = v.slice(0, dot);
-  if (v.slice(dot + 1) !== (await mac(code, key))) throw new ZiteError('BAD_REQUEST', 'برچسب QR معتبر نیست (احتمال جعل)');
-  return code;
+  const manual = v.toUpperCase().match(/^((?:P|BOX)-\d+)-([A-Z2-9]{4})$/);
+  if (manual) {
+    if (manual[2] !== (await controlOf(manual[1], key))) throw new ZiteError('BAD_REQUEST', 'کد کنترلی با سریال نمی‌خواند');
+    return manual[1];
+  }
+  if (requireSigned()) throw new ZiteError('BAD_REQUEST', 'کد را اسکن کنید، یا سریال را همراه کد کنترلی برچسب بنویسید (مثل P-123-K7QX)');
+  return v.toUpperCase();
 }

@@ -119,6 +119,7 @@ log "Environment file $ENV_FILE"
 if [ ! -f "$ENV_FILE" ]; then
   sed -e "s|^DATABASE_URL=.*|DATABASE_URL=postgres://$DB_USER:$DB_PASS@127.0.0.1:5432/$DB_NAME|" \
       -e "s|^QR_SECRET=.*|QR_SECRET=$QR_SECRET|" \
+      -e "s|^QR_REQUIRE_SIGNED=.*|QR_REQUIRE_SIGNED=true|" \
       -e "s|^ADMIN_PHONE=.*|ADMIN_PHONE=$ADMIN_PHONE|" \
       -e "s|^ADMIN_NAME=.*|ADMIN_NAME=$ADMIN_NAME|" \
       -e "s|^NPM_REGISTRY=.*|NPM_REGISTRY=$NPM_REGISTRY|" \
@@ -128,6 +129,7 @@ if [ ! -f "$ENV_FILE" ]; then
   echo "wrote $ENV_FILE (secrets generated)"
 else
   echo "keeping existing $ENV_FILE"
+  grep -q "^QR_REQUIRE_SIGNED=" "$ENV_FILE" || echo "QR_REQUIRE_SIGNED=true" >> "$ENV_FILE"
 fi
 
 log "Build"

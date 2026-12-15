@@ -169,6 +169,7 @@ export type PackagesRecordType = {
   recallFlag?: boolean;
   shipmentId?: string;
   usedFor?: string;
+  publicId?: string;
 };
 
 /** What you may write when creating or updating a record in the "Packages" table. */
@@ -182,6 +183,7 @@ export type PackagesRecordInput = {
   recallFlag: string | boolean | null;
   shipmentId: string | null;
   usedFor: string | null;
+  publicId: string | null;
 };
 
 /** A record in the "Audit Log" table, as it is read back. */
@@ -411,6 +413,7 @@ export const TABLES = {
     "status": "text",
     "recallFlag": "boolean",
     "usedFor": "text",
+    "publicId": "text",
     "shipmentId": "text"
   },
   "AuditLog": {
