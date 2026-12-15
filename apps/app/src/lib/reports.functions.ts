@@ -2,21 +2,12 @@ import { z } from 'zod';
 import { publicFn } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { locName, requireStaff } from './auth.server';
-import { itemsById } from './inventory.server';
+import { fetchAll, itemsById } from './inventory.server';
 import { NEAR_DAYS, REQ_STATUS, SHIP_STATUS, STATUS_NAMES, boxCodeOf, effStatus, serialOf } from './constants';
 import { dateTimeFa, daysUntil, fa, isoToJalali } from './jalali';
 
 type Row = (string | number)[];
 
-async function fetchAll<T>(fn: (offset: number) => Promise<{ records: T[]; hasMore: boolean }>) {
-  const out: T[] = [];
-  for (let offset = 0; offset < 20000; offset += 2000) {
-    const r = await fn(offset);
-    out.push(...r.records);
-    if (!r.hasMore) break;
-  }
-  return out;
-}
 
 export const getReport = publicFn({ method: 'GET', description: 'Builds one of the inventory reports with Jalali date, location, drug and category filters' })
   .validator(

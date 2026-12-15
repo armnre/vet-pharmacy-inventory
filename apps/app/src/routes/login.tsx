@@ -33,7 +33,7 @@ function Login() {
   const send = useMutation({
     mutationFn: () => requestOtp({ data: { phone: clean } }),
     onSuccess: r => {
-      setSent(r.demoCode);
+      setSent(r.demoCode ?? '');
       setCode('');
       setWait(60);
     },
@@ -76,7 +76,7 @@ function Login() {
           <div className="space-y-4">
             {sent && (
               <div className="rounded-2xl bg-warning-soft p-3 text-center text-sm text-warning">
-                سرویس پیامک هنوز متصل نیست · کد: <b dir="ltr" className="font-mono text-base">{sent}</b>
+                حالت دمو: کد روی صفحه نمایش داده می‌شود · کد: <b dir="ltr" className="font-mono text-base">{sent}</b>
               </div>
             )}
             <Input aria-label="کد ورود" dir="ltr" autoComplete="one-time-code" inputMode="numeric" autoFocus value={code} onChange={e => onCode(e.target.value)} disabled={verify.isPending} className="h-16 rounded-2xl border-[1.5px] text-center font-mono text-3xl tracking-[.7em]" />

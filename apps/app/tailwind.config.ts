@@ -7,6 +7,7 @@ const tailwindConfig: Config = {
     'src/**/*.{ts,tsx,css}',
     '../../packages/ui/**/*.{ts,tsx}',
     '../../packages/components/**/*.{ts,tsx}',
+    'vendor/components/**/*.{ts,tsx}',
   ],
   theme: {
     extend: {

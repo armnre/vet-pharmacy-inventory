@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { WRITERS, locName, parseIds, requireStaff } from './auth.server';
-import { findBySerial, itemsById, logEvent, updatePackages } from './inventory.server';
+import { fetchAll, findBySerial, itemsById, logEvent, updatePackages } from './inventory.server';
+import { canTransition, transition } from './package-state';
 import { serialOf } from './constants';
 
 const base = z.object({ token: z.string(), loc: z.string() });
@@ -19,8 +20,8 @@ export const getStockCount = publicFn({ method: 'GET', description: 'Current sto
     const c = await load(loc!.id);
     if (!c) return null;
     const scanned = parseIds(c.scannedIds);
-    const [{ records: expected }, items, scannedPk] = await Promise.all([
-      zite.packages.findAll({ filters: { locationId: loc!.id, status: { in: EXPECTED } }, limit: 2000 }),
+    const [expected, items, scannedPk] = await Promise.all([
+      fetchAll(offset => zite.packages.findAll({ filters: { locationId: loc!.id, status: { in: EXPECTED } }, limit: 2000, offset })),
       itemsById(),
       Promise.all(scanned.map(id => zite.packages.findOne({ id }))),
     ]);
@@ -89,16 +90,16 @@ export const applyStockCount = publicFn({ method: 'POST', description: 'Applies 
     const c = await load(loc!.id);
     if (!c || c.status !== 'review') throw new ZiteError('CONFLICT', 'ابتدا شمارش را پایان دهید');
     const scanned = parseIds(c.scannedIds);
-    const [{ records: expected }, scannedPk] = await Promise.all([
-      zite.packages.findAll({ filters: { locationId: loc!.id, status: { in: EXPECTED } }, limit: 2000 }),
+    const [expected, scannedPk] = await Promise.all([
+      fetchAll(offset => zite.packages.findAll({ filters: { locationId: loc!.id, status: { in: EXPECTED } }, limit: 2000, offset })),
       Promise.all(scanned.map(id => zite.packages.findOne({ id }))),
     ]);
     // Boxed packages missing from the shelf leave their box too.
     const missing = expected.filter(p => !scanned.includes(p.id));
     const fix = scannedPk.filter((p): p is NonNullable<typeof p> => Boolean(p) && (p!.locationId !== loc!.id || p!.status === 'missing') && ['active', 'missing', 'recalled'].includes(p!.status ?? ''));
     await Promise.all([
-      updatePackages(missing.map(p => p.id), { status: 'missing', shipmentId: '' }),
-      ...fix.map(p => zite.packages.update({ id: p.id, record: { locationId: loc!.id, status: p.recallFlag ? 'recalled' : 'active' } })),
+      updatePackages(missing.filter(p => canTransition(p, 'countMissing')).map(p => p.id), { status: 'missing', shipmentId: '' }),
+      ...fix.map(p => zite.packages.update({ id: p.id, record: { locationId: loc!.id, status: p.status === 'missing' ? transition(p, 'countFound') : p.status === 'recalled' || p.recallFlag ? 'recalled' : 'active' } })),
     ]);
     await zite.stockCounts.update({ id: c.id, record: { status: 'done', missingCount: missing.length, fixedCount: fix.length } });
     await logEvent(staff, { type: 'count', summary: `انبارگردانی ${loc!.name}: ${missing.length} مفقود، ${fix.length} اصلاح محل`, locationId: loc!.id });

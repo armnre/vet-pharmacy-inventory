@@ -19,7 +19,7 @@ export function PackageCard({ data }: { data: Data }) {
   const { q, can, loc } = useSession();
   const qc = useQueryClient();
   const [dialog, ask] = useConfirm();
-  const [form, setForm] = useState<null | 'dispose' | 'recall'>(null);
+  const [form, setForm] = useState<null | 'use' | 'dispose' | 'recall'>(null);
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const done = (msg: string) => () => {
@@ -30,7 +30,7 @@ export function PackageCard({ data }: { data: Data }) {
     return qc.invalidateQueries();
   };
   const onError = (e: Error) => toast.error(e.message);
-  const use = useMutation({ mutationFn: (c: boolean) => consumePackages({ data: { ...q, packageIds: [p.id], confirmWithdrawal: c } }), onSuccess: done('مصرف ثبت شد'), onError });
+  const use = useMutation({ mutationFn: (c: boolean) => consumePackages({ data: { ...q, packageIds: [p.id], confirmWithdrawal: c, usedFor: reason.trim() } }), onSuccess: done('مصرف ثبت شد'), onError });
   const dispose = useMutation({ mutationFn: () => disposePackage({ data: { ...q, packageId: p.id, reason, note } }), onSuccess: done('معدوم‌سازی ثبت شد'), onError });
   const move = useMutation({ mutationFn: (to: string) => transferPackage({ data: { ...q, packageId: p.id, to } }), onSuccess: done('انتقال ثبت شد'), onError });
   const recall = useMutation({ mutationFn: () => recallBatch({ data: { token: q.token, packageId: p.id, reason } }), onSuccess: r => done(`فراخوان ثبت شد (${fa(r.count)} بسته)`)(), onError });
@@ -41,12 +41,18 @@ export function PackageCard({ data }: { data: Data }) {
   const movable = here && ['active', 'near', 'expired', 'recalled'].includes(p.status) && can('admin', 'keeper', 'branch') && p.transferTargets.length > 0;
   const recallable = !p.recallFlag && !['used', 'disposed'].includes(p.status) && can('admin', 'keeper');
 
-  const onUse = () =>
-    ask({
-      title: p.withdrawalDays ? 'هشدار دوره منع مصرف' : 'مصرف این بسته ثبت شود؟',
-      body: p.withdrawalDays ? `این دارو دوره منع مصرف ${fa(p.withdrawalDays)} روزه دارد (دام مولد غذا). به دامدار اطلاع داده شد و ادامه می‌دهید؟` : undefined,
-      onConfirm: () => use.mutate(p.withdrawalDays > 0),
-    });
+  const onUse = () => {
+    setReason('');
+    setForm('use');
+  };
+  const confirmUse = () =>
+    p.withdrawalDays
+      ? ask({
+          title: 'هشدار دوره منع مصرف',
+          body: `این دارو دوره منع مصرف ${fa(p.withdrawalDays)} روزه دارد (دام مولد غذا). به دامدار اطلاع داده شد و ادامه می‌دهید؟`,
+          onConfirm: () => use.mutate(true),
+        })
+      : use.mutate(false);
 
   return (
     <>
@@ -89,7 +95,7 @@ export function PackageCard({ data }: { data: Data }) {
       <Dialog open={form !== null} onOpenChange={v => !v && setForm(null)}>
         <DialogContent dir="rtl" className="w-[92%] max-w-sm rounded-3xl">
           <DialogHeader className="text-right sm:text-right">
-            <DialogTitle>{form === 'dispose' ? `معدوم‌سازی ${p.serial}` : `فراخوان بچ ${p.batchNumber}`}</DialogTitle>
+            <DialogTitle>{form === 'use' ? `مصرف ${p.serial}` : form === 'dispose' ? `معدوم‌سازی ${p.serial}` : `فراخوان بچ ${p.batchNumber}`}</DialogTitle>
           </DialogHeader>
           {form === 'recall' && <p className="rounded-xl bg-danger-soft p-3 text-sm text-destructive">همه بسته‌های این بچ در همه محل‌ها (حتی در راه و داخل جعبه) مسدود می‌شوند.</p>}
           {form === 'dispose' && (
@@ -99,7 +105,17 @@ export function PackageCard({ data }: { data: Data }) {
               ))}
             </div>
           )}
-          <Input className="h-[52px] rounded-2xl" placeholder={form === 'recall' ? 'علت فراخوان' : 'توضیح (اختیاری)'} value={form === 'recall' ? reason : note} onChange={e => (form === 'recall' ? setReason(e.target.value) : setNote(e.target.value))} />
+          {form === 'use' ? (
+            <>
+              <label htmlFor="pkg-used-for" className="text-sm font-semibold">مصرف برای (مزرعه، سالن یا دام)</label>
+              <Input id="pkg-used-for" className="h-[52px] rounded-2xl" placeholder="مثلاً مزرعه نمونه · سالن ۳" value={reason} onChange={e => setReason(e.target.value)} />
+              <Button className="h-[52px] rounded-2xl" disabled={reason.trim().length < 2 || use.isPending} onClick={confirmUse}>
+                تایید مصرف
+              </Button>
+            </>
+          ) : (
+            <>
+          <Input className="h-[52px] rounded-2xl" aria-label={form === 'recall' ? 'علت فراخوان' : 'توضیح'} placeholder={form === 'recall' ? 'علت فراخوان' : 'توضیح (اختیاری)'} value={form === 'recall' ? reason : note} onChange={e => (form === 'recall' ? setReason(e.target.value) : setNote(e.target.value))} />
           <Button
             className="h-[52px] rounded-2xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
             disabled={(form === 'recall' ? reason.trim().length < 2 : !reason) || dispose.isPending || recall.isPending}
@@ -107,6 +123,8 @@ export function PackageCard({ data }: { data: Data }) {
           >
             {form === 'dispose' ? 'تایید معدوم‌سازی' : 'تایید فراخوان'}
           </Button>
+            </>
+          )}
         </DialogContent>
       </Dialog>
       {dialog}

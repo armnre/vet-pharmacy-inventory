@@ -1,0 +1,11 @@
+node_modules
+dist
+.git
+.zite
+.wrangler
+.tanstack
+.env
+.env.*
+!.env.example
+playwright-report
+test-results

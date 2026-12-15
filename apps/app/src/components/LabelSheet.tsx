@@ -3,7 +3,7 @@ import { Button } from '@project/components/ui/button';
 import { isoToJalali } from '../lib/jalali';
 import { Qr } from './ui-bits';
 
-export function LabelSheet({ itemName, batchNumber, expiryDate, serials }: { itemName: string; batchNumber: string; expiryDate: string; serials: string[] }) {
+export function LabelSheet({ itemName, batchNumber, batchCode, expiryDate, serials }: { itemName: string; batchNumber: string; batchCode: string; expiryDate: string; serials: string[] }) {
   return (
     <div className="mt-6">
       <div className="no-print mb-3 flex items-center justify-between">
@@ -13,9 +13,9 @@ export function LabelSheet({ itemName, batchNumber, expiryDate, serials }: { ite
         </Button>
       </div>
       <div className="label-sheet grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
-        <Label code={`B-${batchNumber}`} lines={['QR بچ', itemName, `بچ ${batchNumber}`, isoToJalali(expiryDate)]} />
+        <Label code={batchCode} lines={['QR بچ', itemName, `بچ ${batchNumber}`, isoToJalali(expiryDate)]} />
         {serials.map(s => (
-          <Label key={s} code={s} lines={[s, itemName, `بچ ${batchNumber}`, `انقضا ${isoToJalali(expiryDate)}`]} />
+          <Label key={s} code={s} lines={[s.split('.')[0], itemName, `بچ ${batchNumber}`, `انقضا ${isoToJalali(expiryDate)}`]} />
         ))}
       </div>
     </div>

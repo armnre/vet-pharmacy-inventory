@@ -1,0 +1,4 @@
+# Daily database backup at 03:15 server time; keeps 14 dumps in /var/backups/vet-pharmacy.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+15 3 * * * root bash /opt/vet-pharmacy/app/deploy/backup.sh >> /var/log/vet-pharmacy-backup.log 2>&1

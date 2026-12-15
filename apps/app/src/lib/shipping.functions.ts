@@ -2,13 +2,15 @@ import { z } from 'zod';
 import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { MANAGERS, WRITERS, groupOf, locName, parseIds, requireStaff } from './auth.server';
-import { findBySerial, itemsById, logEvent, parseBox, updatePackages } from './inventory.server';
+import { signCode, verifyCode } from './qr.server';
+import { claimPackage, fetchAll, findBySerial, itemsById, logEvent, nextStatus, parseBox, updatePackages } from './inventory.server';
+import { canTransition, transition } from './package-state';
 import { boxCodeOf, effStatus, serialOf } from './constants';
 
 const base = z.object({ token: z.string(), loc: z.string() });
 
 async function boxPackages(shipmentId: string) {
-  const [{ records }, items] = await Promise.all([zite.packages.findAll({ filters: { shipmentId }, limit: 2000 }), itemsById()]);
+  const [records, items] = await Promise.all([fetchAll(offset => zite.packages.findAll({ filters: { shipmentId }, limit: 2000, offset })), itemsById()]);
   return records.map(p => ({
     id: p.id,
     serial: serialOf(p.serialNo),
@@ -41,7 +43,7 @@ export const getShipping = publicFn({ method: 'GET', description: 'Open box, inc
     });
     const destinations = locs.filter(l => l.active && !groupOf(loc!, locs).some(g => g.id === l.id)).map(l => ({ id: l.id, name: l.name }));
     return {
-      open: open ? { ...view(open), packages: await boxPackages(open.id) } : null,
+      open: open ? { ...view(open), qr: await signCode(boxCodeOf(open.boxNo)), packages: await boxPackages(open.id) } : null,
       incoming: await Promise.all(incoming.records.map(async b => ({ ...view(b), packages: await boxPackages(b.id) }))),
       outgoing: outgoing.records.map(view),
       destinations,
@@ -69,10 +71,8 @@ export const addToShipment = publicFn({ method: 'POST', description: 'Adds a sca
     const p = await findBySerial(data.code);
     if (p.shipmentId === b.id && p.status === 'boxed') throw new ZiteError('CONFLICT', 'این بسته قبلاً در جعبه است');
     if (p.locationId !== loc!.id) throw new ZiteError('CONFLICT', 'این بسته در این محل نیست');
-    if (p.recallFlag || p.status === 'recalled') throw new ZiteError('CONFLICT', 'بسته فراخوان‌شده قابل ارسال نیست');
-    if (p.status !== 'active') throw new ZiteError('CONFLICT', 'این بسته قابل ارسال نیست');
-    if (effStatus(p) === 'expired') throw new ZiteError('CONFLICT', 'بسته منقضی است');
-    await zite.packages.update({ id: p.id, record: { status: 'boxed', shipmentId: b.id } });
+    const next = nextStatus({ ...p, serialNo: serialOf(p.serialNo) }, 'box', 'فراخوان‌شده، منقضی یا غیرفعال است و قابل ارسال نیست');
+    await claimPackage(p.id, p.status ?? 'active', { status: next, shipmentId: b.id });
     return { serial: serialOf(p.serialNo) };
   });
 
@@ -82,7 +82,7 @@ export const removeFromShipment = publicFn({ method: 'POST', description: 'Remov
     const { loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
     const [b, p] = await Promise.all([zite.shipments.findOne({ id: data.shipmentId }), zite.packages.findOne({ id: data.packageId })]);
     if (!b || b.fromLocationId !== loc!.id || b.status !== 'pack' || !p || p.shipmentId !== b.id) throw new ZiteError('CONFLICT', 'حذف ممکن نیست');
-    await zite.packages.update({ id: p.id, record: { status: p.recallFlag ? 'recalled' : 'active', shipmentId: '' } });
+    await claimPackage(p.id, p.status ?? 'boxed', { status: nextStatus({ ...p, serialNo: serialOf(p.serialNo) }, 'unbox', 'در جعبه نیست'), shipmentId: '' });
     return { ok: true };
   });
 
@@ -105,12 +105,12 @@ export const sendShipment = publicFn({ method: 'POST', description: 'Closes and 
     const { staff, loc, locs } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
     const b = await zite.shipments.findOne({ id: data.shipmentId });
     if (!b || b.fromLocationId !== loc!.id || b.status !== 'pack') throw new ZiteError('CONFLICT', 'جعبه باز نیست');
-    if (parseBox(data.boxCode) !== b.boxNo) throw new ZiteError('BAD_REQUEST', 'QR جعبه با این جعبه مطابقت ندارد');
-    const { records } = await zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 2000 });
+    if (parseBox(await verifyCode(data.boxCode)) !== b.boxNo) throw new ZiteError('BAD_REQUEST', 'QR جعبه با این جعبه مطابقت ندارد');
+    const records = await fetchAll(offset => zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 2000, offset }));
     if (!records.length) throw new ZiteError('BAD_REQUEST', 'جعبه خالی است');
-    const blocked = records.filter(p => p.recallFlag || effStatus({ status: 'active', expiryDate: p.expiryDate }) === 'expired');
+    const blocked = records.filter(p => !canTransition(p, 'send'));
     if (blocked.length) throw new ZiteError('CONFLICT', `بسته‌های ${blocked.map(p => serialOf(p.serialNo)).join('، ')} فراخوان‌شده یا منقضی‌اند؛ آن‌ها را خارج کنید`);
-    await updatePackages(records.map(p => p.id), { status: 'transit' });
+    await updatePackages(records.map(p => p.id), { status: 'transit' }, 'boxed');
     await zite.shipments.update({ id: b.id, record: { status: 'sent', sentAt: new Date().toISOString() } });
     if (b.requestId) await zite.requests.update({ id: b.requestId, record: { status: 'sent' } });
     await logEvent(staff, { type: 'send', summary: `ارسال ${boxCodeOf(b.boxNo)} به ${locName(locs, b.toLocationId)} (${records.length} بسته)`, locationId: loc!.id, toLocationId: b.toLocationId, packages: records, text: `ارسال با ${boxCodeOf(b.boxNo)} به ${locName(locs, b.toLocationId)}` });
@@ -137,15 +137,17 @@ export const receiveShipment = publicFn({ method: 'POST', description: 'Confirms
     const { staff, loc, locs } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
     const b = await zite.shipments.findOne({ id: data.shipmentId });
     if (!b || b.toLocationId !== loc!.id || b.status !== 'sent') throw new ZiteError('CONFLICT', 'این جعبه در انتظار دریافت نیست');
-    const { records } = await zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 2000 });
+    const records = await fetchAll(offset => zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 2000, offset }));
     const checked = parseIds(b.checkedIds);
     if (data.mode === 'single' && !checked.length) throw new ZiteError('BAD_REQUEST', 'هنوز بسته‌ای اسکن نشده است');
+    const bad = records.find(p => !canTransition(p, 'receive'));
+    if (bad) throw new ZiteError('CONFLICT', `وضعیت بسته ${serialOf(bad.serialNo)} با دریافت سازگار نیست`);
     const got = data.mode === 'all' ? records : records.filter(p => checked.includes(p.id));
     const miss = records.filter(p => !got.includes(p));
     await Promise.all([
-      updatePackages(got.filter(p => !p.recallFlag).map(p => p.id), { status: 'active', locationId: loc!.id }),
-      updatePackages(got.filter(p => p.recallFlag).map(p => p.id), { status: 'recalled', locationId: loc!.id }),
-      updatePackages(miss.map(p => p.id), { status: 'missing', locationId: loc!.id }),
+      updatePackages(got.filter(p => transition(p, 'receive') === 'active').map(p => p.id), { status: 'active', locationId: loc!.id }, 'transit'),
+      updatePackages(got.filter(p => transition(p, 'receive') === 'recalled').map(p => p.id), { status: 'recalled', locationId: loc!.id }, 'transit'),
+      updatePackages(miss.map(p => p.id), { status: transition(miss[0] ?? { status: 'transit' }, 'receiveMissing'), locationId: loc!.id }),
     ]);
     await zite.shipments.update({ id: b.id, record: { status: miss.length ? 'partial' : 'done', receiveMode: data.mode, receivedAt: new Date().toISOString() } });
     if (b.requestId) await zite.requests.update({ id: b.requestId, record: { status: 'done' } });
