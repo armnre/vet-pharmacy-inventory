@@ -94,6 +94,8 @@ export type OtpCodesRecordType = {
   used?: boolean;
   /** "Attempts". 0 decimal places, format: local (e.g. 1,000,000.50) */
   attempts?: number;
+  /** Client IP that asked for the code (trusted proxy chain only). */
+  ip?: string;
   /** Read-only. "Created At". Auto-set when record was created (ISO 8601) */
   createdAt?: string;
 };
@@ -105,6 +107,7 @@ export type OtpCodesRecordInput = {
   expiresAt: string | Date | null;
   used: string | boolean | null;
   attempts: string | number | null;
+  ip?: string | null;
 };
 
 /** A record in the "Items" table, as it is read back. */
@@ -475,6 +478,7 @@ export const TABLES = {
     "expiresAt": "text",
     "used": "boolean",
     "attempts": "number",
+    "ip": "text",
     "createdAt": "created"
   },
   "Items": {

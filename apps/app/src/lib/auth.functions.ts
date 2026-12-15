@@ -6,6 +6,11 @@ import { requireStaff } from './auth.server';
 import { verifyPassword } from './password.server';
 import { randomToken, sha256 } from './crypto.server';
 import { getSmsProvider } from './sms.server';
+import { clientIp } from './client-ip.server';
+
+// Secondary limit per client IP. Many staff can share one office IP, so it is looser than the phone limit.
+const IP_OTP_LIMIT = 10;
+const IP_OTP_WINDOW_MS = 10 * 60_000;
 
 async function openSession(staffId: string) {
   const token = randomToken();
@@ -36,11 +41,19 @@ export const requestOtp = publicFn({ method: 'POST', description: 'Creates a dem
     if (recent.records.length >= 3 && Date.now() - Date.parse(recent.records[2].createdAt ?? '0') < 60_000) {
       throw new ZiteError('RATE_LIMITED', 'درخواست کد بیش از حد مجاز است؛ یک دقیقه دیگر تلاش کنید');
     }
+    const ip = clientIp();
+    if (ip !== 'unknown') {
+      const byIp = await zite.otpCodes.findAll({ filters: { ip } as never, sort: [{ field: 'createdAt', direction: 'desc' }], limit: IP_OTP_LIMIT });
+      const oldest = byIp.records[IP_OTP_LIMIT - 1];
+      if (oldest && Date.now() - Date.parse(oldest.createdAt ?? '0') < IP_OTP_WINDOW_MS) {
+        throw new ZiteError('RATE_LIMITED', 'درخواست کد از این شبکه بیش از حد مجاز است؛ چند دقیقه دیگر تلاش کنید');
+      }
+    }
     const rnd = new Uint32Array(1);
     crypto.getRandomValues(rnd);
     const code = String(1000 + (rnd[0] % 9000));
     await zite.otpCodes.create({
-      record: { phone, code: await sha256(`${phone}:${code}`), expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(), used: false, attempts: 0 },
+      record: { phone, code: await sha256(`${phone}:${code}`), expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(), used: false, attempts: 0, ip } as never,
     });
     const sms = getSmsProvider();
     await sms.sendOtp(phone, code);
