@@ -22,6 +22,7 @@ import { Route as AppMoreItemsRouteImport } from './routes/_app/more/items'
 import { Route as AppMoreLocationsRouteImport } from './routes/_app/more/locations'
 import { Route as AppMoreReportsRouteImport } from './routes/_app/more/reports'
 import { Route as AppMoreUsersRouteImport } from './routes/_app/more/users'
+import { Route as ApiV1HealthRouteImport } from './routes/api/v1/health'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -87,6 +88,11 @@ const AppMoreUsersRoute = AppMoreUsersRouteImport.update({
   path: '/more/users',
   getParentRoute: () => AppRoute,
 } as any)
+const ApiV1HealthRoute = ApiV1HealthRouteImport.update({
+  id: '/api/v1/health',
+  path: '/api/v1/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/more/locations': typeof AppMoreLocationsRoute
   '/more/reports': typeof AppMoreReportsRoute
   '/more/users': typeof AppMoreUsersRoute
+  '/api/v1/health': typeof ApiV1HealthRoute
   '/more/': typeof AppMoreIndexRoute
 }
 export interface FileRoutesByTo {
@@ -114,6 +121,7 @@ export interface FileRoutesByTo {
   '/more/locations': typeof AppMoreLocationsRoute
   '/more/reports': typeof AppMoreReportsRoute
   '/more/users': typeof AppMoreUsersRoute
+  '/api/v1/health': typeof ApiV1HealthRoute
   '/more': typeof AppMoreIndexRoute
 }
 export interface FileRoutesById {
@@ -130,6 +138,7 @@ export interface FileRoutesById {
   '/_app/more/locations': typeof AppMoreLocationsRoute
   '/_app/more/reports': typeof AppMoreReportsRoute
   '/_app/more/users': typeof AppMoreUsersRoute
+  '/api/v1/health': typeof ApiV1HealthRoute
   '/_app/more/': typeof AppMoreIndexRoute
 }
 export interface FileRouteTypes {
@@ -146,6 +155,7 @@ export interface FileRouteTypes {
     | '/more/locations'
     | '/more/reports'
     | '/more/users'
+    | '/api/v1/health'
     | '/more/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/more/locations'
     | '/more/reports'
     | '/more/users'
+    | '/api/v1/health'
     | '/more'
   id:
     | '__root__'
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/_app/more/locations'
     | '/_app/more/reports'
     | '/_app/more/users'
+    | '/api/v1/health'
     | '/_app/more/'
   fileRoutesById: FileRoutesById
 }
@@ -182,6 +194,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   AdminRoute: typeof AdminRoute
   LoginRoute: typeof LoginRoute
+  ApiV1HealthRoute: typeof ApiV1HealthRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -277,6 +290,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMoreUsersRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/v1/health': {
+      id: '/api/v1/health'
+      path: '/api/v1/health'
+      fullPath: '/api/v1/health'
+      preLoaderRoute: typeof ApiV1HealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -312,6 +332,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AdminRoute: AdminRoute,
   LoginRoute: LoginRoute,
+  ApiV1HealthRoute: ApiV1HealthRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

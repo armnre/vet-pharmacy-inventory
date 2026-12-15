@@ -1,6 +1,7 @@
 import { zite } from 'zitejs/db';
 import { ZiteError } from 'zitejs/start';
 import type { Role } from './constants';
+import { sha256 } from './crypto.server';
 
 export type Staff = { id: string; name: string; phone: string; role: Role; locationIds: string[] };
 export type Loc = { id: string; name: string; kind: string; parentId: string; isCentral: boolean; active: boolean };
@@ -30,7 +31,7 @@ export type Ctx = { staff: Staff; locs: Loc[]; allowed: Loc[]; loc?: Loc };
 
 /** Resolves the session token to a staff member, enforcing role and location access. */
 export async function requireStaff(token: string, opts: { roles?: Role[]; loc?: string } = {}): Promise<Ctx> {
-  const session = token ? await zite.sessions.findOne({ filters: { token } }) : undefined;
+  const session = token ? await zite.sessions.findOne({ filters: { token: await sha256(token) } }) : undefined;
   if (!session || !session.expiresAt || Date.parse(session.expiresAt) < Date.now()) {
     throw new ZiteError('UNAUTHORIZED', 'نشست شما منقضی شده؛ دوباره وارد شوید');
   }
@@ -39,7 +40,7 @@ export async function requireStaff(token: string, opts: { roles?: Role[]; loc?: 
   const staff: Staff = { id: s.id, name: s.name ?? '', phone: s.phone ?? '', role: (s.role as Role) ?? 'viewer', locationIds: parseIds(s.locationIds) };
   const active = locs.filter(l => l.active);
   const allowed =
-    staff.role === 'admin' || staff.role === 'viewer' || staff.locationIds.length === 0
+    staff.role === 'admin' || staff.role === 'viewer'
       ? active
       : active.filter(l => staff.locationIds.includes(l.id));
   if (opts.roles && !opts.roles.includes(staff.role)) throw new ZiteError('FORBIDDEN', 'به این عملیات دسترسی ندارید');
@@ -50,6 +51,9 @@ export async function requireStaff(token: string, opts: { roles?: Role[]; loc?: 
   }
   return { staff, locs, allowed, loc };
 }
+
+/** Admins and viewers see every location; everyone else only their assigned ones (none assigned = nothing). */
+export const seesAll = (s: Staff) => s.role === 'admin' || s.role === 'viewer';
 
 export const WRITERS: Role[] = ['admin', 'keeper', 'branch'];
 export const MANAGERS: Role[] = ['admin', 'keeper'];

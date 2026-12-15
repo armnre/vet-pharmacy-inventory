@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Trash2 } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
+import { Input } from '@project/components/ui/input';
 import { checkForUse, consumePackages, type PkgView } from '../../lib/ops.functions';
 import { useSession } from '../../lib/session';
 import { fa, isoToJalali } from '../../lib/jalali';
@@ -14,6 +15,7 @@ export function UseTab() {
   const { q, locInfo } = useSession();
   const qc = useQueryClient();
   const [cart, setCart] = useState<PkgView[]>([]);
+  const [usedFor, setUsedFor] = useState('');
   const [dialog, ask] = useConfirm();
   const add = useMutation({
     mutationFn: (code: string) => checkForUse({ data: { ...q, code } }),
@@ -21,10 +23,11 @@ export function UseTab() {
     onError: e => toast.error(e.message),
   });
   const consume = useMutation({
-    mutationFn: (confirmWithdrawal: boolean) => consumePackages({ data: { ...q, packageIds: cart.map(p => p.id), confirmWithdrawal } }),
+    mutationFn: (confirmWithdrawal: boolean) => consumePackages({ data: { ...q, packageIds: cart.map(p => p.id), confirmWithdrawal, usedFor: usedFor.trim() } }),
     onSuccess: r => {
       toast.success(`مصرف ${fa(r.count)} بسته ثبت شد`);
       setCart([]);
+      setUsedFor('');
       return qc.invalidateQueries();
     },
     onError: e => toast.error(e.message),
@@ -81,7 +84,13 @@ export function UseTab() {
         <Empty>هنوز بسته‌ای اسکن نشده</Empty>
       )}
       {cart.length > 0 && (
-        <Button onClick={submit} disabled={consume.isPending} className="h-[52px] w-full rounded-2xl text-base">
+        <div className="space-y-1.5">
+          <label htmlFor="used-for" className="text-sm font-semibold">مصرف برای (مزرعه، سالن یا دام)</label>
+          <Input id="used-for" value={usedFor} onChange={e => setUsedFor(e.target.value)} placeholder="مثلاً مزرعه نمونه · سالن ۳" className="h-12 rounded-2xl border-[1.5px]" />
+        </div>
+      )}
+      {cart.length > 0 && (
+        <Button onClick={submit} disabled={consume.isPending || usedFor.trim().length < 2} className="h-[52px] w-full rounded-2xl text-base">
           ثبت مصرف {fa(cart.length)} بسته
         </Button>
       )}

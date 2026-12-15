@@ -1,6 +1,12 @@
-node_modules
-dist
+!.env.example
+*.dump
+.env
+.env.*
 .env.local
-.tsbuildinfo
-__zite__*
 .npmrc
+.tsbuildinfo
+.zite/
+__zite__*
+dist
+node_modules
+node_modules/

@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
-import { MANAGERS, WRITERS, groupOf, locName, requireStaff } from './auth.server';
-import { findBySerial, itemsById, logEvent, parseBox, parseSerial, updatePackages } from './inventory.server';
+import { MANAGERS, WRITERS, groupOf, locName, requireStaff, seesAll } from './auth.server';
+import { canTransition } from './package-state';
+import { signCode, verifyCode } from './qr.server';
+import { claimPackage, fetchAll, findBySerial, itemsById, logEvent, nextStatus, parseBox, parseSerial, updatePackages } from './inventory.server';
 import { CRITICAL_DAYS, UNCONFIRMED_BOX_DAYS, boxCodeOf, effStatus, serialOf } from './constants';
 import { daysUntil, normDigits, todayIso } from './jalali';
 
@@ -150,7 +152,8 @@ export const receiveGoods = publicFn({ method: 'POST', description: 'Registers i
       itemName,
       batchNumber,
       expiryDate: data.expiryDate,
-      serials: created.map(p => serialOf(p.serialNo)).sort((a, b) => Number(a.slice(2)) - Number(b.slice(2))),
+      batchCode: await signCode(`B-${batchNumber}`),
+      serials: await Promise.all([...created].sort((a, b) => (a.serialNo ?? 0) - (b.serialNo ?? 0)).map(p => signCode(serialOf(p.serialNo)))),
     };
   });
 
@@ -159,20 +162,22 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
   .handler(async ({ data }) => {
     const { locs, allowed, staff } = await requireStaff(data.token);
     const items = await itemsById();
-    const code = normDigits(data.code).toUpperCase().trim();
+    const raw = normDigits(data.code).toUpperCase().trim();
+    const code = raw.startsWith('P-') || /^\d/.test(raw) ? raw : await verifyCode(raw);
     const boxNo = parseBox(code);
     if (boxNo !== null) {
       const b = await zite.shipments.findOne({ filters: { boxNo } });
       if (!b) throw new ZiteError('NOT_FOUND', 'جعبه‌ای با این کد پیدا نشد');
-      const { records } = await zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 2000 });
+      if (!seesAll(staff) && !allowed.some(l => l.id === b.fromLocationId || l.id === b.toLocationId)) throw new ZiteError('FORBIDDEN', 'به این جعبه دسترسی ندارید');
+      const records = await fetchAll(offset => zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 2000, offset }));
       return {
         kind: 'box' as const,
-        box: { id: b.id, code: boxCodeOf(b.boxNo), status: b.status ?? 'pack', from: locName(locs, b.fromLocationId), to: locName(locs, b.toLocationId), sentAt: b.sentAt ?? '', receivedAt: b.receivedAt ?? '', packages: records.map(p => pkgView(p, items)) },
+        box: { id: b.id, code: await signCode(boxCodeOf(b.boxNo)), status: b.status ?? 'pack', from: locName(locs, b.fromLocationId), to: locName(locs, b.toLocationId), sentAt: b.sentAt ?? '', receivedAt: b.receivedAt ?? '', packages: records.map(p => pkgView(p, items)) },
       };
     }
     if (code.startsWith('B-')) {
       const bn = code.slice(2);
-      const { records } = await zite.packages.findAll({ filters: { batchNumber: bn }, limit: 2000 });
+      const records = await fetchAll(offset => zite.packages.findAll({ filters: { batchNumber: bn }, limit: 2000, offset }));
       if (!records.length) throw new ZiteError('NOT_FOUND', 'بچی با این شماره پیدا نشد');
       const allowedIds = allowed.map(l => l.id);
       return {
@@ -182,12 +187,13 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
           itemName: items.get(records[0].itemId ?? '')?.name ?? '—',
           expiryDate: records[0].expiryDate ?? '',
           recalled: records.some(r => r.recallFlag),
-          packages: records.filter(p => staff.role === 'admin' || staff.role === 'viewer' || allowedIds.includes(p.locationId ?? '')).map(p => ({ ...pkgView(p, items), locationName: locName(locs, p.locationId) })),
+          packages: records.filter(p => seesAll(staff) || allowedIds.includes(p.locationId ?? '')).map(p => ({ ...pkgView(p, items), locationName: locName(locs, p.locationId) })),
         },
       };
     }
     if (parseSerial(code) === null) throw new ZiteError('BAD_REQUEST', 'کد نامعتبر است');
     const p = await findBySerial(code);
+    if (!seesAll(staff) && !allowed.some(l => l.id === p.locationId)) throw new ZiteError('FORBIDDEN', 'این بسته در محل‌های مجاز شما نیست');
     const ev = await zite.packageEvents.findAll({ filters: { packageId: p.id }, sort: [{ field: 'createdAt', direction: 'asc' }], limit: 200 });
     const loc = locs.find(l => l.id === p.locationId);
     const transferTargets = loc ? groupOf(loc, locs).filter(l => l.id !== loc.id && l.active).map(l => ({ id: l.id, name: l.name })) : [];
@@ -211,7 +217,7 @@ export const checkForUse = publicFn({ method: 'GET', description: 'Validates tha
   });
 
 export const consumePackages = publicFn({ method: 'POST', description: 'Records internal consumption of whole packages' })
-  .validator(base.extend({ packageIds: z.array(z.string()).min(1).max(200), confirmWithdrawal: z.boolean() }))
+  .validator(base.extend({ packageIds: z.array(z.string()).min(1).max(200), confirmWithdrawal: z.boolean(), usedFor: z.string().trim().min(2, { error: 'مقصد مصرف را بنویسید' }).max(120) }))
   .handler(async ({ data }) => {
     const { staff, loc } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
     const ids = [...new Set(data.packageIds)];
@@ -219,19 +225,19 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
     const records = found.filter((p): p is NonNullable<typeof p> => Boolean(p));
     if (records.length !== ids.length) throw new ZiteError('BAD_REQUEST', 'برخی بسته‌ها پیدا نشدند');
     for (const p of records) {
-      if (p.locationId !== loc!.id || p.status !== 'active' || p.recallFlag || effStatus(p) === 'expired') {
-        throw new ZiteError('CONFLICT', `بسته ${serialOf(p.serialNo)} قابل مصرف نیست`);
-      }
+      if (p.locationId !== loc!.id) throw new ZiteError('CONFLICT', `بسته ${serialOf(p.serialNo)} در این محل نیست`);
+      nextStatus({ ...p, serialNo: serialOf(p.serialNo) }, 'consume', 'قابل مصرف نیست');
     }
     const w = [...new Set(records.map(p => items.get(p.itemId ?? '')).filter(i => (i?.withdrawalDays ?? 0) > 0).map(i => `${i!.name} (${i!.withdrawalDays} روز)`))];
     if (w.length && !data.confirmWithdrawal) throw new ZiteError('BAD_REQUEST', 'تایید دوره منع مصرف لازم است');
-    await updatePackages(records.map(p => p.id), { status: 'used' });
+    // Claim each package (atomic on PostgreSQL) so one package can't be consumed twice by two people.
+    for (const p of records) await claimPackage(p.id, 'active', { status: 'used', usedFor: data.usedFor });
     await logEvent(staff, {
       type: 'use',
-      summary: `مصرف داخلی ${records.length} بسته در ${loc!.name}${w.length ? ` · منع مصرف: ${w.join('، ')}` : ''}`,
+      summary: `مصرف داخلی ${records.length} بسته در ${loc!.name} برای «${data.usedFor}»${w.length ? ` · منع مصرف: ${w.join('، ')}` : ''}`,
       locationId: loc!.id,
       packages: records,
-      text: `مصرف داخلی در ${loc!.name}${w.length ? ` · دوره منع مصرف تایید شد` : ''}`,
+      text: `مصرف داخلی در ${loc!.name} برای «${data.usedFor}»${w.length ? ` · دوره منع مصرف تایید شد` : ''}`,
     });
     return { count: records.length };
   });
@@ -241,8 +247,8 @@ export const disposePackage = publicFn({ method: 'POST', description: 'Disposes 
   .handler(async ({ data }) => {
     const { staff, loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
     const p = await zite.packages.findOne({ id: data.packageId });
-    if (!p || p.locationId !== loc!.id || !['active', 'recalled', 'missing'].includes(p.status ?? '')) throw new ZiteError('CONFLICT', 'این بسته قابل معدوم‌سازی نیست');
-    await zite.packages.update({ id: p.id, record: { status: 'disposed' } });
+    if (!p || p.locationId !== loc!.id) throw new ZiteError('CONFLICT', 'این بسته قابل معدوم‌سازی نیست');
+    await claimPackage(p.id, p.status ?? 'active', { status: nextStatus({ ...p, serialNo: serialOf(p.serialNo) }, 'dispose', 'قابل معدوم‌سازی نیست') });
     const why = `${data.reason}${data.note ? ` — ${data.note}` : ''}`;
     await logEvent(staff, { type: 'dispose', summary: `معدوم‌سازی ${serialOf(p.serialNo)} (${why})`, locationId: loc!.id, packages: [p], text: `معدوم‌سازی: ${why}` });
     return { ok: true };
@@ -256,7 +262,7 @@ export const transferPackage = publicFn({ method: 'POST', description: 'Moves a 
     if (!p || p.locationId !== loc!.id || !['active', 'recalled'].includes(p.status ?? '')) throw new ZiteError('CONFLICT', 'این بسته قابل انتقال نیست');
     const target = groupOf(loc!, locs).find(l => l.id === data.to && l.id !== loc!.id);
     if (!target) throw new ZiteError('BAD_REQUEST', 'مقصد انتقال داخلی نامعتبر است');
-    await zite.packages.update({ id: p.id, record: { locationId: target.id } });
+    await claimPackage(p.id, p.status ?? 'active', { locationId: target.id });
     await logEvent(staff, { type: 'move', summary: `انتقال ${serialOf(p.serialNo)} از ${loc!.name} به ${target.name}`, locationId: loc!.id, toLocationId: target.id, packages: [p] });
     return { ok: true };
   });
@@ -269,8 +275,8 @@ export const recallBatch = publicFn({ method: 'POST', description: 'Recalls a wh
     if (!p?.batchId) throw new ZiteError('NOT_FOUND', 'بسته پیدا نشد');
     const batch = await zite.batches.findOne({ id: p.batchId });
     if (batch?.recalled) throw new ZiteError('CONFLICT', 'این بچ قبلاً فراخوان شده است');
-    const { records } = await zite.packages.findAll({ filters: { batchId: p.batchId, status: { in: ['active', 'boxed', 'transit', 'missing'] } }, limit: 2000 });
-    const act = records.filter(r => r.status === 'active');
+    const records = await fetchAll(offset => zite.packages.findAll({ filters: { batchId: p.batchId, status: { in: ['active', 'boxed', 'transit', 'missing'] } }, limit: 2000, offset }));
+    const act = records.filter(r => r.status === 'active' && canTransition(r, 'recall'));
     const rest = records.filter(r => r.status !== 'active');
     await Promise.all([
       zite.batches.update({ id: p.batchId, record: { recalled: true } }),

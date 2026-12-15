@@ -1,0 +1,44 @@
+/**
+ * Standalone build for a Node server (Ubuntu), without the Zite platform.
+ * `npm run build:node` → dist/ (client assets + server/server.js), served by server/index.mjs.
+ */
+import path from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
+import { tanstackStart } from '@tanstack/react-start/plugin/vite';
+import viteReact from '@vitejs/plugin-react';
+
+const src = (p: string) => path.resolve(__dirname, p);
+
+/** `publicFn({ method, description })` → TanStack's `createServerFn({ method, description })`. */
+function publicFnToCreateServerFn(): Plugin {
+  return {
+    name: 'standalone:public-fn',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/\/src\/.*\.(ts|tsx)$/.test(id.split('?')[0]) || !code.includes("from 'zitejs/start'")) return null;
+      const out = code.replace(/import \{([^}]*)\} from 'zitejs\/start';/, (_m, names: string) => {
+        const list = names.split(',').map(s => s.trim()).filter(Boolean);
+        const rest = list.filter(n => n !== 'publicFn');
+        const parts: string[] = [];
+        if (list.includes('publicFn')) parts.push("import { createServerFn as publicFn } from '@tanstack/react-start';");
+        if (rest.length) parts.push(`import { ${rest.join(', ')} } from 'zitejs/start';`);
+        return parts.join('\n');
+      });
+      return out === code ? null : { code: out, map: null };
+    },
+  };
+}
+
+export default defineConfig({
+  resolve: {
+    alias: [
+      { find: /^zitejs\/start$/, replacement: src('standalone/platform/start.ts') },
+      { find: /^zitejs\/db$/, replacement: src('standalone/platform/db/index.ts') },
+      { find: /^@project\/components\/(.*)$/, replacement: src('vendor/components/$1') },
+      { find: /^@\/(.*)$/, replacement: src('src/$1') },
+    ],
+  },
+  define: { 'import.meta.env.VITE_STANDALONE': JSON.stringify('1') },
+  server: { port: Number(process.env.PORT || 3000) },
+  plugins: [publicFnToCreateServerFn(), tanstackStart(), viteReact()],
+});

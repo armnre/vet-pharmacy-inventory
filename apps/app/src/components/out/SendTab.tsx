@@ -72,7 +72,7 @@ export function SendTab() {
     <div className="space-y-3">
       <Card className="flex items-center gap-4">
         <div className="w-24 shrink-0 rounded-lg bg-white p-2">
-          <Qr text={open.code} />
+          <Qr text={open.qr} />
         </div>
         <div className="min-w-0">
           <b className="font-mono" dir="ltr">{open.code}</b>

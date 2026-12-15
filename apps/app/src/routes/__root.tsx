@@ -26,11 +26,17 @@ export const Route = createRootRouteWithContext<ZiteRouterContext>()({
   shellComponent: RootDocument,
 });
 
+// Standalone server only: the Zite platform manages its own manifest and caching.
+const SW_SCRIPT = `if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}`;
+const standalone = import.meta.env.VITE_STANDALONE === '1';
+
 function RootDocument({ children }: { children: ReactNode }) {
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {standalone && <link rel="manifest" href="/manifest.webmanifest" />}
+        {standalone && <script dangerouslySetInnerHTML={{ __html: SW_SCRIPT }} />}
         <HeadContent />
       </head>
       <body>
