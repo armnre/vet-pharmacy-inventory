@@ -1,0 +1,7 @@
+{
+  "name": "e2e-browser",
+  "private": true,
+  "dependencies": {
+    "@sparticuz/chromium": "^158.0.1"
+  }
+}

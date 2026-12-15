@@ -27,5 +27,7 @@ export const zite = {
   requests: createTableClient<S.RequestsRecordType, S.RequestsRecordInput>('Requests'),
   recalls: createTableClient<S.RecallsRecordType, S.RecallsRecordInput>('Recalls'),
   stockCounts: createTableClient<S.StockCountsRecordType, S.StockCountsRecordInput>('StockCounts'),
+  settings: createTableClient<S.SettingsRecordType, S.SettingsRecordInput>('Settings'),
+  geofences: createTableClient<S.GeofencesRecordType, S.GeofencesRecordInput>('Geofences'),
   sql: createSqlClient(),
 };

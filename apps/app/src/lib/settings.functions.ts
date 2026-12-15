@@ -1,0 +1,56 @@
+import { z } from 'zod';
+import { publicFn, ZiteError } from 'zitejs/start';
+import { requireStaff } from './auth.server';
+import { logEvent } from './inventory.server';
+import { getSettings, saveSettings } from './settings.server';
+import { GEO_OPS, GEO_OP_NAMES, type AppSettings, type GeoOp } from './constants';
+
+const tok = z.object({ token: z.string() });
+
+const settingsShape = z.object({
+  nearDays: z.number().int().min(1).max(730),
+  criticalDays: z.number().int().min(0).max(730),
+  unconfirmedBoxDays: z.number().int().min(1).max(365),
+  disposeNeedsApproval: z.boolean(),
+  showStockValue: z.boolean(),
+  geoRecord: z.boolean(),
+  geoEnforce: z.boolean(),
+  geoOps: z.array(z.enum(GEO_OPS)),
+  geoAccuracyM: z.number().min(10).max(10_000),
+  geoAllowException: z.boolean(),
+  geoAdminExempt: z.boolean(),
+});
+
+/** Reads the system settings — every signed-in user needs them (thresholds shape everyone's view). */
+export const getSystemSettings = publicFn({ method: 'GET', description: 'Reads the system settings row' })
+  .validator(tok)
+  .handler(async ({ data }) => {
+    await requireStaff(data.token);
+    return getSettings();
+  });
+
+/** Saves the system settings — administrators only; every change is written to the audit log. */
+export const saveSystemSettings = publicFn({ method: 'POST', description: 'Saves the system settings (admin only)' })
+  .validator(tok.extend({ settings: settingsShape }))
+  .handler(async ({ data }) => {
+    const { staff } = await requireStaff(data.token, { roles: ['admin'] });
+    const s = data.settings;
+    if (s.criticalDays > s.nearDays) throw new ZiteError('BAD_REQUEST', 'آستانهٔ بحران نباید بزرگ‌تر از آستانهٔ نزدیک انقضا باشد');
+    if ((s.geoEnforce || s.geoRecord) && !s.geoOps.length) throw new ZiteError('BAD_REQUEST', 'حداقل یک نوع عملیات مشمول موقعیت مکانی را انتخاب کنید');
+    const next: AppSettings = { ...s, geoOps: s.geoOps as GeoOp[] };
+    const before = await getSettings();
+    await saveSettings(next);
+    const flags: string[] = [];
+    if (before.nearDays !== next.nearDays || before.criticalDays !== next.criticalDays) flags.push(`آستانهٔ انقضا ${next.criticalDays}/${next.nearDays} روز`);
+    if (before.unconfirmedBoxDays !== next.unconfirmedBoxDays) flags.push(`جعبهٔ تاییدنشده ${next.unconfirmedBoxDays} روز`);
+    if (before.disposeNeedsApproval !== next.disposeNeedsApproval) flags.push(`تایید مدیر برای معدوم‌سازی ${next.disposeNeedsApproval ? 'روشن' : 'خاموش'}`);
+    if (before.showStockValue !== next.showStockValue) flags.push(`نمایش ارزش موجودی ${next.showStockValue ? 'روشن' : 'خاموش'}`);
+    if (before.geoRecord !== next.geoRecord) flags.push(`ثبت موقعیت مکانی ${next.geoRecord ? 'روشن' : 'خاموش'}`);
+    if (before.geoEnforce !== next.geoEnforce) flags.push(`الزام داخل محدوده ${next.geoEnforce ? 'روشن' : 'خاموش'}`);
+    if (before.geoAccuracyM !== next.geoAccuracyM) flags.push(`آستانهٔ دقت ${next.geoAccuracyM} متر`);
+    if (before.geoAllowException !== next.geoAllowException) flags.push(`ثبت استثنا ${next.geoAllowException ? 'روشن' : 'خاموش'}`);
+    if (before.geoAdminExempt !== next.geoAdminExempt) flags.push(`معافیت مدیر ${next.geoAdminExempt ? 'روشن' : 'خاموش'}`);
+    if (before.geoOps.join(',') !== next.geoOps.join(',')) flags.push(`عملیات مشمول: ${next.geoOps.map(o => GEO_OP_NAMES[o]).join('، ') || '—'}`);
+    await logEvent(staff, { type: 'admin', summary: `به‌روزرسانی تنظیمات سیستم${flags.length ? ` — ${flags.join(' · ')}` : ''}` });
+    return { ok: true, settings: next };
+  });

@@ -9,7 +9,10 @@ DB_NAME="${DB_NAME:-vetpharm}"
 SCRATCH="${DB_NAME}_restore_test"
 # shellcheck disable=SC2012 # our own fixed-pattern dump names; ls -t sorts by age
 FILE="${1:-$(ls -1t "$BACKUP_DIR/${DB_NAME}-"*.dump 2>/dev/null | head -1)}"
-[ -n "$FILE" ] && [ -f "$FILE" ] || { echo "no backup found in $BACKUP_DIR" >&2; exit 1; }
+if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
+  echo "no backup found in $BACKUP_DIR" >&2
+  exit 1
+fi
 
 cleanup() { sudo -u postgres dropdb --if-exists "$SCRATCH" >/dev/null 2>&1 || true; }
 trap cleanup EXIT

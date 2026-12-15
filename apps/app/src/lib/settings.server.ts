@@ -1,0 +1,70 @@
+import { zite } from 'zitejs/db';
+import { SETTINGS_DEFAULTS, type AppSettings, type GeoOp, GEO_OPS } from './constants';
+
+const TTL_MS = 5000;
+let cache: { at: number; value: AppSettings } | undefined;
+
+const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+
+function parseOps(v: unknown): GeoOp[] {
+  try {
+    const arr = JSON.parse(String(v ?? ''));
+    if (!Array.isArray(arr)) return [...SETTINGS_DEFAULTS.geoOps];
+    const out = arr.filter((x): x is GeoOp => (GEO_OPS as readonly string[]).includes(String(x)));
+    return out.length ? out : [...SETTINGS_DEFAULTS.geoOps];
+  } catch {
+    return [...SETTINGS_DEFAULTS.geoOps];
+  }
+}
+
+function fromRow(row: { [k: string]: unknown }): AppSettings {
+  return {
+    nearDays: num(row.nearDays, SETTINGS_DEFAULTS.nearDays),
+    criticalDays: num(row.criticalDays, SETTINGS_DEFAULTS.criticalDays),
+    unconfirmedBoxDays: num(row.unconfirmedBoxDays, SETTINGS_DEFAULTS.unconfirmedBoxDays),
+    disposeNeedsApproval: row.disposeNeedsApproval === true,
+    showStockValue: row.showStockValue === true,
+    geoRecord: row.geoRecord === true,
+    geoEnforce: row.geoEnforce === true,
+    geoOps: parseOps(row.geoOps),
+    geoAccuracyM: num(row.geoAccuracyM, SETTINGS_DEFAULTS.geoAccuracyM),
+    geoAllowException: row.geoAllowException === true,
+    geoAdminExempt: row.geoAdminExempt === true,
+  };
+}
+
+/** Reads the single settings row (5 s cache so a request never hammers the table). */
+export async function getSettings(): Promise<AppSettings> {
+  if (cache && Date.now() - cache.at < TTL_MS) return cache.value;
+  const row = await zite.settings.findOne({ id: 'general' }).catch(() => undefined);
+  const value = row ? fromRow(row as unknown as Record<string, unknown>) : { ...SETTINGS_DEFAULTS };
+  cache = { at: Date.now(), value };
+  return value;
+}
+
+export function invalidateSettings() {
+  cache = undefined;
+}
+
+/** Persists a full settings object (admin-only at the function layer) and drops the cache. */
+export async function saveSettings(s: AppSettings) {
+  const record = {
+    nearDays: s.nearDays,
+    criticalDays: s.criticalDays,
+    unconfirmedBoxDays: s.unconfirmedBoxDays,
+    disposeNeedsApproval: s.disposeNeedsApproval,
+    showStockValue: s.showStockValue,
+    geoRecord: s.geoRecord,
+    geoEnforce: s.geoEnforce,
+    geoOps: JSON.stringify(s.geoOps),
+    geoAccuracyM: s.geoAccuracyM,
+    geoAllowException: s.geoAllowException,
+    geoAdminExempt: s.geoAdminExempt,
+    updatedAt: new Date().toISOString(),
+  };
+  const row = await zite.settings.findOne({ id: 'general' }).catch(() => undefined);
+  if (row) await zite.settings.update({ id: 'general', record });
+  else await zite.settings.create({ record }); // "id" defaults to 'general' in SQL
+  invalidateSettings();
+  return s;
+}

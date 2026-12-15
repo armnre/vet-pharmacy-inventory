@@ -10,3 +10,9 @@ __zite__*
 dist
 node_modules
 node_modules/
+
+# local test PostgreSQL (embedded binaries + data) — never commit
+tools/local-pg/
+
+# e2e browser helper (local chromium for sandboxes where the Playwright CDN is blocked)
+tools/e2e-browser/node_modules/

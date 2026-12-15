@@ -13,14 +13,17 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppOutRouteImport } from './routes/_app/out'
 import { Route as AppReceiveRouteImport } from './routes/_app/receive'
 import { Route as AppScanRouteImport } from './routes/_app/scan'
 import { Route as AppStockRouteImport } from './routes/_app/stock'
 import { Route as AppMoreIndexRouteImport } from './routes/_app/more/index'
+import { Route as AppMoreGeofencesRouteImport } from './routes/_app/more/geofences'
 import { Route as AppMoreItemsRouteImport } from './routes/_app/more/items'
 import { Route as AppMoreLocationsRouteImport } from './routes/_app/more/locations'
 import { Route as AppMoreReportsRouteImport } from './routes/_app/more/reports'
+import { Route as AppMoreSettingsRouteImport } from './routes/_app/more/settings'
 import { Route as AppMoreUsersRouteImport } from './routes/_app/more/users'
 import { Route as ApiV1HealthRouteImport } from './routes/api/v1/health'
 
@@ -41,6 +44,11 @@ const LoginRoute = LoginRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMapRoute = AppMapRouteImport.update({
+  id: '/map',
+  path: '/map',
   getParentRoute: () => AppRoute,
 } as any)
 const AppOutRoute = AppOutRouteImport.update({
@@ -68,6 +76,11 @@ const AppMoreIndexRoute = AppMoreIndexRouteImport.update({
   path: '/more/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMoreGeofencesRoute = AppMoreGeofencesRouteImport.update({
+  id: '/more/geofences',
+  path: '/more/geofences',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMoreItemsRoute = AppMoreItemsRouteImport.update({
   id: '/more/items',
   path: '/more/items',
@@ -81,6 +94,11 @@ const AppMoreLocationsRoute = AppMoreLocationsRouteImport.update({
 const AppMoreReportsRoute = AppMoreReportsRouteImport.update({
   id: '/more/reports',
   path: '/more/reports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMoreSettingsRoute = AppMoreSettingsRouteImport.update({
+  id: '/more/settings',
+  path: '/more/settings',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMoreUsersRoute = AppMoreUsersRouteImport.update({
@@ -98,13 +116,16 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/admin': typeof AdminRoute
   '/login': typeof LoginRoute
+  '/map': typeof AppMapRoute
   '/out': typeof AppOutRoute
   '/receive': typeof AppReceiveRoute
   '/scan': typeof AppScanRoute
   '/stock': typeof AppStockRoute
+  '/more/geofences': typeof AppMoreGeofencesRoute
   '/more/items': typeof AppMoreItemsRoute
   '/more/locations': typeof AppMoreLocationsRoute
   '/more/reports': typeof AppMoreReportsRoute
+  '/more/settings': typeof AppMoreSettingsRoute
   '/more/users': typeof AppMoreUsersRoute
   '/api/v1/health': typeof ApiV1HealthRoute
   '/more/': typeof AppMoreIndexRoute
@@ -112,14 +133,17 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/login': typeof LoginRoute
+  '/map': typeof AppMapRoute
   '/out': typeof AppOutRoute
   '/receive': typeof AppReceiveRoute
   '/scan': typeof AppScanRoute
   '/stock': typeof AppStockRoute
   '/': typeof AppIndexRoute
+  '/more/geofences': typeof AppMoreGeofencesRoute
   '/more/items': typeof AppMoreItemsRoute
   '/more/locations': typeof AppMoreLocationsRoute
   '/more/reports': typeof AppMoreReportsRoute
+  '/more/settings': typeof AppMoreSettingsRoute
   '/more/users': typeof AppMoreUsersRoute
   '/api/v1/health': typeof ApiV1HealthRoute
   '/more': typeof AppMoreIndexRoute
@@ -129,14 +153,17 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/admin': typeof AdminRoute
   '/login': typeof LoginRoute
+  '/_app/map': typeof AppMapRoute
   '/_app/out': typeof AppOutRoute
   '/_app/receive': typeof AppReceiveRoute
   '/_app/scan': typeof AppScanRoute
   '/_app/stock': typeof AppStockRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/more/geofences': typeof AppMoreGeofencesRoute
   '/_app/more/items': typeof AppMoreItemsRoute
   '/_app/more/locations': typeof AppMoreLocationsRoute
   '/_app/more/reports': typeof AppMoreReportsRoute
+  '/_app/more/settings': typeof AppMoreSettingsRoute
   '/_app/more/users': typeof AppMoreUsersRoute
   '/api/v1/health': typeof ApiV1HealthRoute
   '/_app/more/': typeof AppMoreIndexRoute
@@ -147,13 +174,16 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/login'
+    | '/map'
     | '/out'
     | '/receive'
     | '/scan'
     | '/stock'
+    | '/more/geofences'
     | '/more/items'
     | '/more/locations'
     | '/more/reports'
+    | '/more/settings'
     | '/more/users'
     | '/api/v1/health'
     | '/more/'
@@ -161,14 +191,17 @@ export interface FileRouteTypes {
   to:
     | '/admin'
     | '/login'
+    | '/map'
     | '/out'
     | '/receive'
     | '/scan'
     | '/stock'
     | '/'
+    | '/more/geofences'
     | '/more/items'
     | '/more/locations'
     | '/more/reports'
+    | '/more/settings'
     | '/more/users'
     | '/api/v1/health'
     | '/more'
@@ -177,14 +210,17 @@ export interface FileRouteTypes {
     | '/_app'
     | '/admin'
     | '/login'
+    | '/_app/map'
     | '/_app/out'
     | '/_app/receive'
     | '/_app/scan'
     | '/_app/stock'
     | '/_app/'
+    | '/_app/more/geofences'
     | '/_app/more/items'
     | '/_app/more/locations'
     | '/_app/more/reports'
+    | '/_app/more/settings'
     | '/_app/more/users'
     | '/api/v1/health'
     | '/_app/more/'
@@ -227,6 +263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/map': {
+      id: '/_app/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof AppMapRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/out': {
       id: '/_app/out'
       path: '/out'
@@ -262,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMoreIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/more/geofences': {
+      id: '/_app/more/geofences'
+      path: '/more/geofences'
+      fullPath: '/more/geofences'
+      preLoaderRoute: typeof AppMoreGeofencesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/more/items': {
       id: '/_app/more/items'
       path: '/more/items'
@@ -283,6 +333,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMoreReportsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/more/settings': {
+      id: '/_app/more/settings'
+      path: '/more/settings'
+      fullPath: '/more/settings'
+      preLoaderRoute: typeof AppMoreSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/more/users': {
       id: '/_app/more/users'
       path: '/more/users'
@@ -301,27 +358,33 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppMapRoute: typeof AppMapRoute
   AppOutRoute: typeof AppOutRoute
   AppReceiveRoute: typeof AppReceiveRoute
   AppScanRoute: typeof AppScanRoute
   AppStockRoute: typeof AppStockRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppMoreGeofencesRoute: typeof AppMoreGeofencesRoute
   AppMoreItemsRoute: typeof AppMoreItemsRoute
   AppMoreLocationsRoute: typeof AppMoreLocationsRoute
   AppMoreReportsRoute: typeof AppMoreReportsRoute
+  AppMoreSettingsRoute: typeof AppMoreSettingsRoute
   AppMoreUsersRoute: typeof AppMoreUsersRoute
   AppMoreIndexRoute: typeof AppMoreIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppMapRoute: AppMapRoute,
   AppOutRoute: AppOutRoute,
   AppReceiveRoute: AppReceiveRoute,
   AppScanRoute: AppScanRoute,
   AppStockRoute: AppStockRoute,
   AppIndexRoute: AppIndexRoute,
+  AppMoreGeofencesRoute: AppMoreGeofencesRoute,
   AppMoreItemsRoute: AppMoreItemsRoute,
   AppMoreLocationsRoute: AppMoreLocationsRoute,
   AppMoreReportsRoute: AppMoreReportsRoute,
+  AppMoreSettingsRoute: AppMoreSettingsRoute,
   AppMoreUsersRoute: AppMoreUsersRoute,
   AppMoreIndexRoute: AppMoreIndexRoute,
 }
@@ -339,11 +402,10 @@ export const routeTree = rootRouteImport
   ._addFileTypes<FileRouteTypes>()
 
 import type { getRouter } from './router.tsx'
-import type { startInstance } from '../.zite/start.ts'
+import type { createStart } from '@tanstack/react-start'
 declare module '@tanstack/react-start' {
   interface Register {
     ssr: true
     router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
   }
 }

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { BarChart3, ChevronLeft, HelpCircle, LogOut, MapPin, Monitor, Moon, Pill, Sun, Users } from 'lucide-react';
+import { BarChart3, ChevronLeft, HelpCircle, LogOut, Map as MapIcon, MapPin, Monitor, Moon, Pill, Radius, SlidersHorizontal, Sun, Users } from 'lucide-react';
 import { cn } from '@project/components/lib/utils';
 import { clearToken, useSession } from '../../../lib/session';
 import { ROLE_NAMES, type Role } from '../../../lib/constants';
@@ -14,6 +14,9 @@ const LINKS: { to: string; title: string; desc: string; icon: typeof Users; role
   { to: '/more/items', title: 'کاتالوگ داروها', desc: 'حداقل موجودی، شرایط نگهداری، دوره منع مصرف', icon: Pill, roles: ['admin', 'keeper'] },
   { to: '/more/users', title: 'کاربران', desc: 'ساخت، ویرایش و غیرفعال‌سازی، نقش و محل‌ها', icon: Users, roles: ['admin'] },
   { to: '/more/locations', title: 'شعب و محل‌ها', desc: 'انبار، محل نگهداری، شعبه، مزرعه', icon: MapPin, roles: ['admin'] },
+  { to: '/more/settings', title: 'تنظیمات سیستم', desc: 'آستانهٔ انقضا، تایید معدوم‌سازی، ارزش موجودی، موقعیت مکانی', icon: SlidersHorizontal, roles: ['admin'] },
+  { to: '/more/geofences', title: 'محدوده‌ها', desc: 'نقطه و شعاع روی نقشه؛ برای سایت و نقش', icon: Radius, roles: ['admin'] },
+  { to: '/map', title: 'نقشهٔ عملیات', desc: 'مکان لحظهٔ ثبت عملیات، هیت‌مپ و رویدادهای خارج از محدوده', icon: MapIcon, roles: ['admin', 'viewer'] },
 ];
 
 const HELP = [
