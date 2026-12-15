@@ -24,7 +24,10 @@ while [ $# -gt 0 ]; do
     *) FILE="$1"; shift ;;
   esac
 done
-[ -n "$FILE" ] && [ -f "$FILE" ] || { echo "backup file not found: ${FILE:-<none>}" >&2; exit 1; }
+if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
+  echo "backup file not found: ${FILE:-<none>}" >&2
+  exit 1
+fi
 sudo -u postgres pg_restore --list "$FILE" >/dev/null
 
 if [ "$YES" -ne 1 ]; then
