@@ -15,7 +15,8 @@ rsync -a --delete \
 cd "$DEST"
 registry=()
 if [ -n "${NPM_REGISTRY:-}" ]; then registry=(--registry "$NPM_REGISTRY"); fi
-npm ci --no-audit --no-fund --ignore-scripts --include=optional "${registry[@]}"
+# NODE_ENV=production (set by sitectl) makes npm skip devDependencies, which the build needs; prune removes them after.
+npm ci --no-audit --no-fund --ignore-scripts --include=optional --include=dev "${registry[@]}"
 # npm sometimes skips the platform-native optional bindings (npm/cli#4828, or a mirror/omit=optional config).
 # Install the ones this platform needs, pinned to the locked version, if they are missing.
 ensure_native(){ # <parent-package> <binding-package>
@@ -24,7 +25,7 @@ ensure_native(){ # <parent-package> <binding-package>
   [ -d "node_modules/$bin" ] && return 0
   ver=$(node -p "require('./node_modules/$parent/package.json').version")
   echo "installing missing native binding $bin@$ver"
-  npm install --no-save --no-audit --no-fund --ignore-scripts --include=optional "${registry[@]}" "$bin@$ver"
+  npm install --no-save --no-audit --no-fund --ignore-scripts --include=optional --include=dev "${registry[@]}" "$bin@$ver"
 }
 if [ "$(uname -s)-$(uname -m)" = "Linux-x86_64" ]; then
   ensure_native rolldown @rolldown/binding-linux-x64-gnu
