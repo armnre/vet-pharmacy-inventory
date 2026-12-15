@@ -135,6 +135,8 @@ export const OP_NAMES: Record<string, string> = {
   admin: 'مدیریت',
   login_otp_demo: 'ورود با کد دمو',
   login_password: 'ورود با رمز',
+  purchase: 'خرید',
+  cold: 'زنجیرهٔ سرد',
 };
 
 /** One colour per operation type on the operations map. */

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { BarChart3, ChevronLeft, HelpCircle, LogOut, Map as MapIcon, MapPin, Monitor, Moon, Pill, Radius, SlidersHorizontal, Sun, Users } from 'lucide-react';
+import { Bell, KeyRound, ShieldAlert, ShoppingCart, Thermometer, Truck, BarChart3, ChevronLeft, HelpCircle, LogOut, Map as MapIcon, MapPin, Monitor, Moon, Pill, Radius, SlidersHorizontal, Sun, Users } from 'lucide-react';
 import { cn } from '@project/components/lib/utils';
 import { clearToken, useSession } from '../../../lib/session';
 import { ROLE_NAMES, type Role } from '../../../lib/constants';
@@ -11,11 +11,17 @@ import { ChangePassword } from '../../../components/ChangePassword';
 
 const LINKS: { to: string; title: string; desc: string; icon: typeof Users; roles: Role[] }[] = [
   { to: '/more/reports', title: 'گزارش‌ها و اکسل', desc: 'موجودی، گردش، انقضا، کمبود، جعبه‌ها، فراخوان، انبارگردانی', icon: BarChart3, roles: ['admin', 'keeper', 'viewer'] },
+  { to: '/more/notifications', title: 'اعلان‌ها', desc: 'کمبود، انقضای نزدیک، هشدار دمای یخچال', icon: Bell, roles: ['admin', 'keeper', 'branch', 'viewer'] },
+  { to: '/more/purchasing', title: 'خرید', desc: 'سفارش خرید و پیشنهاد سفارش بر اساس نقطهٔ سفارش', icon: ShoppingCart, roles: ['admin', 'keeper', 'viewer'] },
+  { to: '/more/suppliers', title: 'تامین‌کنندگان', desc: 'شرکت‌های پخش و فروشندگان', icon: Truck, roles: ['admin', 'keeper', 'viewer'] },
+  { to: '/more/controlled', title: 'داروهای تحت کنترل', desc: 'دفتر موجودی و گردش بسته‌به‌بسته', icon: ShieldAlert, roles: ['admin', 'keeper', 'viewer'] },
+  { to: '/more/cold-chain', title: 'زنجیرهٔ سرد', desc: 'ثبت دمای یخچال و هشدار خارج از ۲ تا ۸ درجه', icon: Thermometer, roles: ['admin', 'keeper', 'branch', 'viewer'] },
   { to: '/more/items', title: 'کاتالوگ داروها', desc: 'حداقل موجودی، شرایط نگهداری، دوره منع مصرف', icon: Pill, roles: ['admin', 'keeper'] },
   { to: '/more/users', title: 'کاربران', desc: 'ساخت، ویرایش و غیرفعال‌سازی، نقش و محل‌ها', icon: Users, roles: ['admin'] },
   { to: '/more/locations', title: 'شعب و محل‌ها', desc: 'انبار، محل نگهداری، شعبه، مزرعه', icon: MapPin, roles: ['admin'] },
   { to: '/more/settings', title: 'تنظیمات سیستم', desc: 'آستانهٔ انقضا، تایید معدوم‌سازی، ارزش موجودی، موقعیت مکانی', icon: SlidersHorizontal, roles: ['admin'] },
   { to: '/more/geofences', title: 'محدوده‌ها', desc: 'نقطه و شعاع روی نقشه؛ برای سایت و نقش', icon: Radius, roles: ['admin'] },
+  { to: '/more/api-keys', title: 'کلیدهای API', desc: 'اتصال حسابداری و سامانه‌های دیگر', icon: KeyRound, roles: ['admin'] },
   { to: '/map', title: 'نقشهٔ عملیات', desc: 'مکان لحظهٔ ثبت عملیات، هیت‌مپ و رویدادهای خارج از محدوده', icon: MapIcon, roles: ['admin', 'viewer'] },
 ];
 
@@ -36,7 +42,7 @@ function More() {
       <Profile />
       {links.length > 0 && (
         <Section title="مدیریت">
-          <div className="space-y-2.5">
+          <div className="grid gap-2.5 lg:grid-cols-2">
             {links.map(l => (
               <Link key={l.to} to={l.to} className="flex items-center gap-4 rounded-[18px] border bg-card p-4 shadow-sm transition active:scale-[.99]">
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-secondary text-primary">
