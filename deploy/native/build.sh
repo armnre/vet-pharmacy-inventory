@@ -15,7 +15,21 @@ rsync -a --delete \
 cd "$DEST"
 registry=()
 if [ -n "${NPM_REGISTRY:-}" ]; then registry=(--registry "$NPM_REGISTRY"); fi
-npm ci --no-audit --no-fund --ignore-scripts "${registry[@]}"
+npm ci --no-audit --no-fund --ignore-scripts --include=optional "${registry[@]}"
+# npm sometimes skips the platform-native optional bindings (npm/cli#4828, or a mirror/omit=optional config).
+# Install the ones this platform needs, pinned to the locked version, if they are missing.
+ensure_native(){ # <parent-package> <binding-package>
+  local parent=$1 bin=$2 ver
+  [ -d "node_modules/$parent" ] || return 0
+  [ -d "node_modules/$bin" ] && return 0
+  ver=$(node -p "require('./node_modules/$parent/package.json').version")
+  echo "installing missing native binding $bin@$ver"
+  npm install --no-save --no-audit --no-fund --ignore-scripts --include=optional "${registry[@]}" "$bin@$ver"
+}
+if [ "$(uname -s)-$(uname -m)" = "Linux-x86_64" ]; then
+  ensure_native rolldown @rolldown/binding-linux-x64-gnu
+  ensure_native lightningcss lightningcss-linux-x64-gnu
+fi
 npm run build:node
 test -f dist/server/server.js
 npm prune --omit=dev --no-audit --no-fund
