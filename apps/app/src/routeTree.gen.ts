@@ -23,6 +23,7 @@ import { Route as AppMoreApiKeysRouteImport } from './routes/_app/more/api-keys'
 import { Route as AppMoreColdChainRouteImport } from './routes/_app/more/cold-chain'
 import { Route as AppMoreControlledRouteImport } from './routes/_app/more/controlled'
 import { Route as AppMoreGeofencesRouteImport } from './routes/_app/more/geofences'
+import { Route as AppMoreInvoicesRouteImport } from './routes/_app/more/invoices'
 import { Route as AppMoreItemsRouteImport } from './routes/_app/more/items'
 import { Route as AppMoreLocationsRouteImport } from './routes/_app/more/locations'
 import { Route as AppMoreNotificationsRouteImport } from './routes/_app/more/notifications'
@@ -105,6 +106,11 @@ const AppMoreGeofencesRoute = AppMoreGeofencesRouteImport.update({
   path: '/more/geofences',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMoreInvoicesRoute = AppMoreInvoicesRouteImport.update({
+  id: '/more/invoices',
+  path: '/more/invoices',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMoreItemsRoute = AppMoreItemsRouteImport.update({
   id: '/more/items',
   path: '/more/items',
@@ -179,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/more/cold-chain': typeof AppMoreColdChainRoute
   '/more/controlled': typeof AppMoreControlledRoute
   '/more/geofences': typeof AppMoreGeofencesRoute
+  '/more/invoices': typeof AppMoreInvoicesRoute
   '/more/items': typeof AppMoreItemsRoute
   '/more/locations': typeof AppMoreLocationsRoute
   '/more/notifications': typeof AppMoreNotificationsRoute
@@ -206,6 +213,7 @@ export interface FileRoutesByTo {
   '/more/cold-chain': typeof AppMoreColdChainRoute
   '/more/controlled': typeof AppMoreControlledRoute
   '/more/geofences': typeof AppMoreGeofencesRoute
+  '/more/invoices': typeof AppMoreInvoicesRoute
   '/more/items': typeof AppMoreItemsRoute
   '/more/locations': typeof AppMoreLocationsRoute
   '/more/notifications': typeof AppMoreNotificationsRoute
@@ -235,6 +243,7 @@ export interface FileRoutesById {
   '/_app/more/cold-chain': typeof AppMoreColdChainRoute
   '/_app/more/controlled': typeof AppMoreControlledRoute
   '/_app/more/geofences': typeof AppMoreGeofencesRoute
+  '/_app/more/invoices': typeof AppMoreInvoicesRoute
   '/_app/more/items': typeof AppMoreItemsRoute
   '/_app/more/locations': typeof AppMoreLocationsRoute
   '/_app/more/notifications': typeof AppMoreNotificationsRoute
@@ -264,6 +273,7 @@ export interface FileRouteTypes {
     | '/more/cold-chain'
     | '/more/controlled'
     | '/more/geofences'
+    | '/more/invoices'
     | '/more/items'
     | '/more/locations'
     | '/more/notifications'
@@ -291,6 +301,7 @@ export interface FileRouteTypes {
     | '/more/cold-chain'
     | '/more/controlled'
     | '/more/geofences'
+    | '/more/invoices'
     | '/more/items'
     | '/more/locations'
     | '/more/notifications'
@@ -319,6 +330,7 @@ export interface FileRouteTypes {
     | '/_app/more/cold-chain'
     | '/_app/more/controlled'
     | '/_app/more/geofences'
+    | '/_app/more/invoices'
     | '/_app/more/items'
     | '/_app/more/locations'
     | '/_app/more/notifications'
@@ -444,6 +456,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMoreGeofencesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/more/invoices': {
+      id: '/_app/more/invoices'
+      path: '/more/invoices'
+      fullPath: '/more/invoices'
+      preLoaderRoute: typeof AppMoreInvoicesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/more/items': {
       id: '/_app/more/items'
       path: '/more/items'
@@ -542,6 +561,7 @@ interface AppRouteChildren {
   AppMoreColdChainRoute: typeof AppMoreColdChainRoute
   AppMoreControlledRoute: typeof AppMoreControlledRoute
   AppMoreGeofencesRoute: typeof AppMoreGeofencesRoute
+  AppMoreInvoicesRoute: typeof AppMoreInvoicesRoute
   AppMoreItemsRoute: typeof AppMoreItemsRoute
   AppMoreLocationsRoute: typeof AppMoreLocationsRoute
   AppMoreNotificationsRoute: typeof AppMoreNotificationsRoute
@@ -564,6 +584,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMoreColdChainRoute: AppMoreColdChainRoute,
   AppMoreControlledRoute: AppMoreControlledRoute,
   AppMoreGeofencesRoute: AppMoreGeofencesRoute,
+  AppMoreInvoicesRoute: AppMoreInvoicesRoute,
   AppMoreItemsRoute: AppMoreItemsRoute,
   AppMoreLocationsRoute: AppMoreLocationsRoute,
   AppMoreNotificationsRoute: AppMoreNotificationsRoute,

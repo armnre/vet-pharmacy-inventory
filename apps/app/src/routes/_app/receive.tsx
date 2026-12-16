@@ -14,6 +14,8 @@ import { LabelSheet } from '../../components/LabelSheet';
 import { PageHeader } from '../../components/BackHeader';
 import { PackagePlus } from 'lucide-react';
 import { RoleGate } from '../../components/RoleGate';
+import { Segmented } from '../../components/Segmented';
+import { InvoiceReceive } from '../../components/invoice/InvoiceReceive';
 
 export const Route = createFileRoute('/_app/receive')({
   component: () => (
@@ -32,7 +34,21 @@ const schema = z.object({
 });
 
 function Receive() {
-  const { q, locInfo } = useSession();
+  const { locInfo } = useSession();
+  const [mode, setMode] = useState<'invoice' | 'single'>('invoice');
+  return (
+    <div>
+      <div className="no-print">
+        <PageHeader icon={PackagePlus} title="ورود کالا" subtitle={`ثبت بسته‌های جدید در ${locInfo.name}`} />
+        <Segmented<'invoice' | 'single'> value={mode} onChange={setMode} options={[{ value: 'invoice', label: 'با فاکتور (چند قلم)' }, { value: 'single', label: 'ورود سریع تک‌قلم' }]} />
+      </div>
+      {mode === 'invoice' ? <InvoiceReceive /> : <SingleReceive />}
+    </div>
+  );
+}
+
+function SingleReceive() {
+  const { q } = useSession();
   const qc = useQueryClient();
   const catalog = useQuery({ queryKey: ['items', 'catalog'], queryFn: () => getCatalog({ data: { token: q.token } }) });
   const [itemId, setItemId] = useState('');
@@ -86,7 +102,6 @@ function Receive() {
   return (
     <div>
       <div className="no-print space-y-1.5">
-        <PageHeader icon={PackagePlus} title="ورود کالا" subtitle={`ثبت بسته‌های جدید در ${locInfo.name}`} />
         {label('دارو')}
         <select className={`${field} w-full border-input bg-card px-3`} value={itemId} onChange={e => setItemId(e.target.value)}>
           <option value="">انتخاب کنید…</option>
