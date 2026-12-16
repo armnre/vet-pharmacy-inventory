@@ -161,6 +161,10 @@ export type NotificationsRecordType = { id: string; kind?: string; severity?: st
 export type NotificationsRecordInput = { kind?: string | null; severity?: string | null; title?: string | null; body?: string | null; dedupeKey?: string | null; locationId?: string | null; read?: string | boolean | null };
 export type ApiKeysRecordType = { id: string; name?: string; prefix?: string; keyHash?: string; scopes?: string; active?: boolean; lastUsedAt?: string; createdAt?: string };
 export type ApiKeysRecordInput = { name?: string | null; prefix?: string | null; keyHash?: string | null; scopes?: string | null; active?: string | boolean | null; lastUsedAt?: string | null };
+export type InvoicesRecordType = { id: string; receiptNo?: number; invoiceNo?: string; invoiceDate?: string; supplierId?: string; supplierName?: string; locationId?: string; purchaseOrderId?: string; lines?: string; subtotal?: number; discount?: number; tax?: number; total?: number; note?: string; ocrUsed?: boolean; fileCount?: number; staffId?: string; staffName?: string; createdAt?: string };
+export type InvoicesRecordInput = { invoiceNo?: string | null; invoiceDate?: string | null; supplierId?: string | null; supplierName?: string | null; locationId?: string | null; purchaseOrderId?: string | null; lines?: string | null; subtotal?: string | number | null; discount?: string | number | null; tax?: string | number | null; total?: string | number | null; note?: string | null; ocrUsed?: string | boolean | null; fileCount?: string | number | null; staffId?: string | null; staffName?: string | null };
+export type InvoiceFilesRecordType = { id: string; invoiceId?: string; name?: string; mimeType?: string; size?: number; data?: string; createdAt?: string };
+export type InvoiceFilesRecordInput = { invoiceId?: string | null; name?: string | null; mimeType?: string | null; size?: string | number | null; data?: string | null };
 
 /** A record in the "Batches" table, as it is read back. */
 export type BatchesRecordType = {
@@ -640,7 +644,9 @@ export const TABLES = {
   "PurchaseOrders": { "poNo": "serial", "supplierId": "text", "locationId": "text", "status": "text", "lines": "text", "note": "text", "expectedDate": "text", "staffId": "text", "staffName": "text", "updatedAt": "text", "createdAt": "created" },
   "ColdReadings": { "locationId": "text", "tempC": "number", "outOfRange": "boolean", "note": "text", "staffId": "text", "staffName": "text", "createdAt": "created" },
   "Notifications": { "kind": "text", "severity": "text", "title": "text", "body": "text", "dedupeKey": "text", "locationId": "text", "read": "boolean", "createdAt": "created" },
-  "ApiKeys": { "name": "text", "prefix": "text", "keyHash": "text", "scopes": "text", "active": "boolean", "lastUsedAt": "text", "createdAt": "created" }
+  "ApiKeys": { "name": "text", "prefix": "text", "keyHash": "text", "scopes": "text", "active": "boolean", "lastUsedAt": "text", "createdAt": "created" },
+  "Invoices": { "receiptNo": "serial", "invoiceNo": "text", "invoiceDate": "text", "supplierId": "text", "supplierName": "text", "locationId": "text", "purchaseOrderId": "text", "lines": "text", "subtotal": "number", "discount": "number", "tax": "number", "total": "number", "note": "text", "ocrUsed": "boolean", "fileCount": "number", "staffId": "text", "staffName": "text", "createdAt": "created" },
+  "InvoiceFiles": { "invoiceId": "text", "name": "text", "mimeType": "text", "size": "number", "data": "text", "createdAt": "created" }
 } as const satisfies Record<string, Record<string, ColumnKind>>;
 
 export const CLIENT_TABLES = {
@@ -663,5 +669,7 @@ export const CLIENT_TABLES = {
   "purchaseOrders": "PurchaseOrders",
   "coldReadings": "ColdReadings",
   "notifications": "Notifications",
-  "apiKeys": "ApiKeys"
+  "apiKeys": "ApiKeys",
+  "invoices": "Invoices",
+  "invoiceFiles": "InvoiceFiles"
 } as const;

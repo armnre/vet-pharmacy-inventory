@@ -3,13 +3,14 @@ import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { MANAGERS, WRITERS, groupOf, locName, requireStaff, seesAll } from './auth.server';
 import { canTransition } from './package-state';
-import { newPublicId, signCode, verifyCode } from './qr.server';
-import { claimPackage, fetchAll, labelOf, findBySerial, itemsById, logEvent, nextStatus, parseBox, parseSerial, updatePackages } from './inventory.server';
+import { signCode, verifyCode } from './qr.server';
+import { claimPackage, fetchAll, findBySerial, itemsById, logEvent, nextStatus, parseBox, parseSerial, updatePackages } from './inventory.server';
 import { getSettings } from './settings.server';
+import { receiveLine } from './receive.server';
 import { enforceOperationGeo } from './geo.server';
 import type { GeoInput } from './geo';
 import { boxCodeOf, effStatus, serialOf, type AppSettings } from './constants';
-import { daysUntil, normDigits, todayIso } from './jalali';
+import { daysUntil, normDigits } from './jalali';
 
 const base = z.object({ token: z.string(), loc: z.string() });
 
@@ -134,40 +135,7 @@ export const receiveGoods = publicFn({ method: 'POST', description: 'Registers i
   )
   .handler(async ({ data }) => {
     const { staff, loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
-    const batchNumber = normDigits(data.batchNumber).toUpperCase();
-    if (data.expiryDate < todayIso()) throw new ZiteError('BAD_REQUEST', 'تاریخ انقضا گذشته است');
-    let itemId = data.itemId;
-    let itemName = '';
-    if (data.newItem) {
-      const created = await zite.items.create({ record: { ...data.newItem, active: true } });
-      itemId = created.id;
-      itemName = created.name ?? '';
-    } else {
-      const it = itemId ? await zite.items.findOne({ id: itemId }) : undefined;
-      if (!it) throw new ZiteError('BAD_REQUEST', 'دارو را انتخاب کنید');
-      if (it.active === false) throw new ZiteError('BAD_REQUEST', 'این دارو غیرفعال است');
-      itemName = it.name ?? '';
-    }
-    let batch = await zite.batches.findOne({ filters: { itemId, batchNumber } });
-    if (batch?.recalled) throw new ZiteError('CONFLICT', 'این بچ فراخوان شده و ورود آن مسدود است');
-    if (batch && batch.expiryDate !== data.expiryDate) throw new ZiteError('CONFLICT', 'این بچ قبلاً با تاریخ انقضای دیگری ثبت شده است');
-    if (!batch) batch = await zite.batches.create({ record: { itemId, batchNumber, expiryDate: data.expiryDate, supplier: data.supplier ?? '', recalled: false } });
-    const created: Awaited<ReturnType<typeof zite.packages.bulkCreate>>['records'] = [];
-    for (let i = 0; i < data.count; i += 100) {
-      const n = Math.min(100, data.count - i);
-      const r = await zite.packages.bulkCreate({
-        records: Array.from({ length: n }, () => ({ itemId, batchId: batch!.id, batchNumber, expiryDate: data.expiryDate, locationId: loc!.id, status: 'active', recallFlag: false, publicId: newPublicId() })),
-      });
-      created.push(...r.records);
-    }
-    await logEvent(staff, { type: 'in', summary: `ورود ${data.count} بسته ${itemName} (بچ ${batchNumber})`, locationId: loc!.id, packages: created, text: `ورود به ${loc!.name}` });
-    return {
-      itemName,
-      batchNumber,
-      expiryDate: data.expiryDate,
-      batchCode: await signCode(`B-${batch.id}`),
-      serials: await Promise.all([...created].sort((a, b) => (a.serialNo ?? 0) - (b.serialNo ?? 0)).map(p => labelOf(p))),
-    };
+    return receiveLine(staff, loc!, data);
   });
 
 export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a scanned package, box or batch code with its history' })

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { Bell, KeyRound, ShieldAlert, ShoppingCart, Thermometer, Truck, BarChart3, ChevronLeft, HelpCircle, LogOut, Map as MapIcon, MapPin, Monitor, Moon, Pill, Radius, SlidersHorizontal, Sun, Users } from 'lucide-react';
+import { Bell, KeyRound, Receipt, ShieldAlert, ShoppingCart, Thermometer, Truck, BarChart3, ChevronLeft, HelpCircle, LogOut, Map as MapIcon, MapPin, Monitor, Moon, Pill, Radius, SlidersHorizontal, Sun, Users } from 'lucide-react';
 import { cn } from '@project/components/lib/utils';
 import { clearToken, useSession } from '../../../lib/session';
 import { ROLE_NAMES, type Role } from '../../../lib/constants';
@@ -13,6 +13,7 @@ const LINKS: { to: string; title: string; desc: string; icon: typeof Users; role
   { to: '/more/reports', title: 'گزارش‌ها و اکسل', desc: 'موجودی، گردش، انقضا، کمبود، جعبه‌ها، فراخوان، انبارگردانی', icon: BarChart3, roles: ['admin', 'keeper', 'viewer'] },
   { to: '/more/notifications', title: 'اعلان‌ها', desc: 'کمبود، انقضای نزدیک، هشدار دمای یخچال', icon: Bell, roles: ['admin', 'keeper', 'branch', 'viewer'] },
   { to: '/more/purchasing', title: 'خرید', desc: 'سفارش خرید و پیشنهاد سفارش بر اساس نقطهٔ سفارش', icon: ShoppingCart, roles: ['admin', 'keeper', 'viewer'] },
+  { to: '/more/invoices', title: 'فاکتورهای خرید', desc: 'رسیدهای ورود با فاکتور، اقلام و تصویر فاکتور', icon: Receipt, roles: ['admin', 'keeper', 'viewer'] },
   { to: '/more/suppliers', title: 'تامین‌کنندگان', desc: 'شرکت‌های پخش و فروشندگان', icon: Truck, roles: ['admin', 'keeper', 'viewer'] },
   { to: '/more/controlled', title: 'داروهای تحت کنترل', desc: 'دفتر موجودی و گردش بسته‌به‌بسته', icon: ShieldAlert, roles: ['admin', 'keeper', 'viewer'] },
   { to: '/more/cold-chain', title: 'زنجیرهٔ سرد', desc: 'ثبت دمای یخچال و هشدار خارج از ۲ تا ۸ درجه', icon: Thermometer, roles: ['admin', 'keeper', 'branch', 'viewer'] },
