@@ -28,7 +28,7 @@ export function InvoiceFiles({ files, onChange, onScan, scanning, ocr }: { files
     <div className="rounded-2xl border-[1.5px] border-dashed border-input bg-card p-3">
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" className="h-11 flex-1 rounded-xl" disabled={busy || files.length >= 5} onClick={() => cam.current?.click()}><Camera className="h-4 w-4" /> عکس از فاکتور</Button>
-        <Button type="button" variant="outline" className="h-11 flex-1 rounded-xl" disabled={busy || files.length >= 5} onClick={() => any.current?.click()}><Paperclip className="h-4 w-4" /> الصاق فایل</Button>
+        <Button type="button" variant="outline" className="h-11 flex-1 rounded-xl" disabled={busy || files.length >= 5} onClick={() => any.current?.click()}><Paperclip className="h-4 w-4" /> پیوست فایل</Button>
       </div>
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={e => add(e.target.files)} />
       <input ref={any} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden onChange={e => add(e.target.files)} />
