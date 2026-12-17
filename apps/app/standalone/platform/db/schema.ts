@@ -44,6 +44,7 @@ export type LocationsRecordInput = {
 
 /** A record in the "Staff" table, as it is read back. */
 export type StaffRecordType = {
+  customRoleId?: string;
   id: string;
   /** Primary field. "Name" */
   name?: string;
@@ -58,6 +59,7 @@ export type StaffRecordType = {
 
 /** What you may write when creating or updating a record in the "Staff" table. */
 export type StaffRecordInput = {
+  customRoleId?: string | null;
   name: string | null;
   phone: string | null;
   role: "admin" | "keeper" | "branch" | "viewer" | string | null;
@@ -114,6 +116,7 @@ export type OtpCodesRecordInput = {
 
 /** A record in the "Items" table, as it is read back. */
 export type ItemsRecordType = {
+  manufacturerId?: string;
   id: string;
   /** Primary field. "Name" */
   name?: string;
@@ -137,6 +140,7 @@ export type ItemsRecordType = {
 
 /** What you may write when creating or updating a record in the "Items" table. */
 export type ItemsRecordInput = {
+  manufacturerId?: string | null;
   name: string | null;
   category: string | null;
   unit: string | null;
@@ -301,6 +305,7 @@ export type PackageEventsRecordInput = {
 
 /** A record in the "Settings" table (one row, id = "general"), as it is read back. */
 export type SettingsRecordType = {
+  key?: string; labelWidthMm?: number; labelHeightMm?: number; labelColumns?: number; labelShowManufacturer?: boolean; videoMaxSec?: number; videoKeepDays?: number; archiveAfterDays?: number;
   id: string;
   nearDays?: number;
   criticalDays?: number;
@@ -319,6 +324,7 @@ export type SettingsRecordType = {
 
 /** What you may write when creating or updating a record in the "Settings" table. */
 export type SettingsRecordInput = {
+  key?: string | null; labelWidthMm?: string | number | null; labelHeightMm?: string | number | null; labelColumns?: string | number | null; labelShowManufacturer?: string | boolean | null; videoMaxSec?: string | number | null; videoKeepDays?: string | number | null; archiveAfterDays?: string | number | null;
   nearDays: string | number | null;
   criticalDays: string | number | null;
   unconfirmedBoxDays: string | number | null;
@@ -514,6 +520,20 @@ export interface ZiteAuthUser {
 export type ColumnKind = 'text' | 'number' | 'boolean' | 'serial' | 'created';
 
 /** Table name (Zite SDK name) → column → kind. Every table also has id uuid. */
+
+export type ManufacturersRecordType = { id: string; name?: string; country?: string; phone?: string; notes?: string; active?: boolean; createdAt?: string };
+export type ManufacturersRecordInput = { name?: string | null; country?: string | null; phone?: string | null; notes?: string | null; active?: string | boolean | null };
+export type RolesRecordType = { id: string; name?: string; baseRole?: string; geoRequired?: boolean; canRequest?: boolean; canConsume?: boolean; description?: string; active?: boolean; createdAt?: string };
+export type RolesRecordInput = { name?: string | null; baseRole?: string | null; geoRequired?: string | boolean | null; canRequest?: string | boolean | null; canConsume?: string | boolean | null; description?: string | null; active?: string | boolean | null };
+export type UsagesRecordType = { id: string; summary?: string; locationId?: string; staffId?: string; staffName?: string; roleTitle?: string; consumer?: string; reason?: string; usedFor?: string; packageCount?: number; packageIds?: string; note?: string; hasVideo?: boolean; insideFlag?: boolean; auditLogId?: string; createdAt?: string };
+export type UsagesRecordInput = { summary?: string | null; locationId?: string | null; staffId?: string | null; staffName?: string | null; roleTitle?: string | null; consumer?: string | null; reason?: string | null; usedFor?: string | null; packageCount?: string | number | null; packageIds?: string | null; note?: string | null; hasVideo?: string | boolean | null; insideFlag?: string | boolean | null; auditLogId?: string | null };
+export type UsageVideosRecordType = { id: string; usageId?: string; name?: string; mimeType?: string; size?: number; durationSec?: number; data?: string; createdAt?: string };
+export type UsageVideosRecordInput = { usageId?: string | null; name?: string | null; mimeType?: string | null; size?: string | number | null; durationSec?: string | number | null; data?: string | null };
+export type AuditLogArchiveRecordType = { id: string; originalId?: string; summary?: string; type?: string; locationId?: string; toLocationId?: string; staffId?: string; staffName?: string; packageCount?: number; originalCreatedAt?: string; archivedAt?: string };
+export type AuditLogArchiveRecordInput = { originalId?: string | null; summary?: string | null; type?: string | null; locationId?: string | null; toLocationId?: string | null; staffId?: string | null; staffName?: string | null; packageCount?: string | number | null; originalCreatedAt?: string | null };
+export type PackageEventsArchiveRecordType = { id: string; originalId?: string; text?: string; packageId?: string; type?: string; locationId?: string; staffName?: string; originalCreatedAt?: string; archivedAt?: string };
+export type PackageEventsArchiveRecordInput = { originalId?: string | null; text?: string | null; packageId?: string | null; type?: string | null; locationId?: string | null; staffName?: string | null; originalCreatedAt?: string | null };
+
 export const TABLES = {
   "Locations": {
     "name": "text",
@@ -523,6 +543,7 @@ export const TABLES = {
     "active": "boolean"
   },
   "Staff": {
+    "customRoleId": "text",
     "name": "text",
     "phone": "text",
     "role": "text",
@@ -547,6 +568,7 @@ export const TABLES = {
     "createdAt": "created"
   },
   "Items": {
+    "manufacturerId": "text",
     "name": "text",
     "category": "text",
     "unit": "text",
@@ -663,6 +685,7 @@ export const TABLES = {
     "createdAt": "created"
   },
   "Settings": {
+    "key": "text", "labelWidthMm": "number", "labelHeightMm": "number", "labelColumns": "number", "labelShowManufacturer": "boolean", "videoMaxSec": "number", "videoKeepDays": "number", "archiveAfterDays": "number",
     "nearDays": "number",
     "criticalDays": "number",
     "unconfirmedBoxDays": "number",
@@ -693,7 +716,13 @@ export const TABLES = {
   "ApiKeys": { "name": "text", "prefix": "text", "keyHash": "text", "scopes": "text", "active": "boolean", "lastUsedAt": "text", "createdAt": "created" },
   "Invoices": { "receiptNo": "serial", "invoiceNo": "text", "invoiceDate": "text", "supplierId": "text", "supplierName": "text", "locationId": "text", "purchaseOrderId": "text", "lines": "text", "subtotal": "number", "discount": "number", "tax": "number", "total": "number", "note": "text", "ocrUsed": "boolean", "fileCount": "number", "staffId": "text", "staffName": "text", "createdAt": "created" },
   "InvoiceFiles": { "invoiceId": "text", "name": "text", "mimeType": "text", "size": "number", "data": "text", "createdAt": "created" },
-  "RequestFiles": { "requestId": "text", "name": "text", "mimeType": "text", "size": "number", "data": "text", "createdAt": "created" }
+  "RequestFiles": { "requestId": "text", "name": "text", "mimeType": "text", "size": "number", "data": "text", "createdAt": "created" },
+  "Manufacturers": { "name": "text", "country": "text", "phone": "text", "notes": "text", "active": "boolean", "createdAt": "created" },
+  "Roles": { "name": "text", "baseRole": "text", "geoRequired": "boolean", "canRequest": "boolean", "canConsume": "boolean", "description": "text", "active": "boolean", "createdAt": "created" },
+  "Usages": { "summary": "text", "locationId": "text", "staffId": "text", "staffName": "text", "roleTitle": "text", "consumer": "text", "reason": "text", "usedFor": "text", "packageCount": "number", "packageIds": "text", "note": "text", "hasVideo": "boolean", "insideFlag": "boolean", "auditLogId": "text", "createdAt": "created" },
+  "UsageVideos": { "usageId": "text", "name": "text", "mimeType": "text", "size": "number", "durationSec": "number", "data": "text", "createdAt": "created" },
+  "AuditLogArchive": { "originalId": "text", "summary": "text", "type": "text", "locationId": "text", "toLocationId": "text", "staffId": "text", "staffName": "text", "packageCount": "number", "originalCreatedAt": "text", "archivedAt": "created" },
+  "PackageEventsArchive": { "originalId": "text", "text": "text", "packageId": "text", "type": "text", "locationId": "text", "staffName": "text", "originalCreatedAt": "text", "archivedAt": "created" }
 } as const satisfies Record<string, Record<string, ColumnKind>>;
 
 export const CLIENT_TABLES = {
@@ -719,5 +748,11 @@ export const CLIENT_TABLES = {
   "apiKeys": "ApiKeys",
   "invoices": "Invoices",
   "invoiceFiles": "InvoiceFiles",
-  "requestFiles": "RequestFiles"
+  "requestFiles": "RequestFiles",
+  "manufacturers": "Manufacturers",
+  "roles": "Roles",
+  "usages": "Usages",
+  "usageVideos": "UsageVideos",
+  "auditLogArchive": "AuditLogArchive",
+  "packageEventsArchive": "PackageEventsArchive"
 } as const;

@@ -2,7 +2,9 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Save, SlidersHorizontal } from 'lucide-react';
+import { Archive, Save, SlidersHorizontal } from 'lucide-react';
+import { runArchive } from '../../../lib/archive.functions';
+import { useConfirm } from '../../../components/useConfirm';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Switch } from '@project/components/ui/switch';
@@ -91,6 +93,12 @@ function SettingsPage() {
         </Section>
 
         <Section title="موقعیت مکانی (Geofence)">
+          <div className="flex flex-wrap gap-2 rounded-[18px] border bg-card p-4">
+            <span className="w-full text-sm font-semibold">حالت آماده</span>
+            <Button type="button" variant="outline" className="rounded-xl" onClick={() => setForm({ ...form, geoRecord: true, geoEnforce: false })}>ملایم: فقط ثبت و علامت</Button>
+            <Button type="button" variant="outline" className="rounded-xl" onClick={() => setForm({ ...form, geoRecord: true, geoEnforce: true, geoOps: form.geoOps.includes('use') ? form.geoOps : [...form.geoOps, 'use'] })}>متوسط: مصرف خارج از محدوده رد شود</Button>
+            <span className="w-full text-xs leading-6 text-muted-foreground">الزام فقط برای نقش‌هایی اعمال می‌شود که در «نقش‌ها» تیک «ملزم به محدوده» دارند (کاربران بدون نقش سفارشی، طبق همین تنظیم).</span>
+          </div>
           {toggle('geoRecord', 'ثبت موقعیت مکانی هنگام عملیات', 'مختصات، دقت و زمانِ لحظهٔ عملیات کنار رکورد عملیات ذخیره می‌شود؛ ردیابی دائمی نیست.')}
           {toggle('geoEnforce', 'الزام انجام عملیات داخل محدوده', 'خارج از محدوده، ثبت عملیات رد می‌شود؛ مشاهده آزاد می‌ماند.')}
           <div className="rounded-[18px] border bg-card p-4">
@@ -120,6 +128,20 @@ function SettingsPage() {
           {toggle('geoAdminExempt', 'معافیت نقش مدیر از الزام', 'روشن باشد مدیر از الزام داخل محدوده معاف است (ثبت موقعیت در صورت وجود انجام می‌شود).')}
         </Section>
 
+        <Section title="برچسب QR">
+          {num('labelWidthMm', 'عرض برچسب (میلی‌متر)', 'برای چاپگر برچسب. پیش‌فرض ۵۰.')}
+          {num('labelHeightMm', 'ارتفاع برچسب (میلی‌متر)', 'پیش‌فرض ۳۰.')}
+          {num('labelColumns', 'تعداد ستون در چاپ A4', 'پیش‌فرض ۴.')}
+          {toggle('labelShowManufacturer', 'نمایش شرکت سازنده روی برچسب', 'نام برند دارو زیر نام دارو چاپ می‌شود.')}
+        </Section>
+
+        <Section title="فیلم مصرف و آرشیو">
+          {num('videoMaxSec', 'حداکثر طول فیلم مصرف (ثانیه)', 'فیلم اختیاری است. کوتاه نگه دارید تا فضای سرور پر نشود. پیش‌فرض ۳۰.')}
+          {num('videoKeepDays', 'مدت نگهداری فیلم‌ها (روز)', 'فیلم‌های قدیمی‌تر هنگام آرشیو پاک می‌شوند؛ خود رکورد مصرف می‌ماند. پیش‌فرض ۹۰.')}
+          {num('archiveAfterDays', 'آرشیو رویدادهای قدیمی‌تر از (روز)', 'لاگ و رویدادهای بسته‌های مصرف‌شده/معدوم به جدول آرشیو منتقل می‌شوند تا جدول‌های اصلی سبک بمانند. پیش‌فرض ۳۶۵.')}
+          <ArchiveNow />
+        </Section>
+
         <Button
           onClick={() => save.mutate(form)}
           disabled={save.isPending || invalid || !query.data}
@@ -131,6 +153,26 @@ function SettingsPage() {
           <SlidersHorizontal className="h-3.5 w-3.5" /> تغییرات در لاگ ممیزی ثبت می‌شود · {fa(form.nearDays)}/{fa(form.criticalDays)} روز انقضا
         </p>
       </div>
+    </div>
+  );
+}
+
+function ArchiveNow() {
+  const { q } = useSession();
+  const [dialog, ask] = useConfirm();
+  const run = useMutation({
+    mutationFn: () => runArchive({ data: { token: q.token } }),
+    onSuccess: r => toast.success(`آرشیو شد: ${fa(r.events)} رویداد، ${fa(r.logs)} لاگ؛ ${fa(r.videos)} فیلم قدیمی پاک شد`),
+    onError: e => toast.error(e.message),
+  });
+  return (
+    <div className="rounded-[18px] border bg-card p-4">
+      <span className="text-sm font-semibold">اجرای آرشیو</span>
+      <span className="mt-0.5 block text-xs leading-6 text-muted-foreground">ابتدا تنظیمات را ذخیره کنید. داده حذف نمی‌شود، فقط به آرشیو منتقل می‌شود (به‌جز فیلم‌های منقضی).</span>
+      <Button type="button" variant="outline" className="mt-2 h-11 rounded-xl" disabled={run.isPending} onClick={() => ask({ title: 'اجرای آرشیو', body: 'رویدادهای قدیمی به آرشیو منتقل و فیلم‌های منقضی پاک می‌شوند. ادامه می‌دهید؟', confirm: 'اجرا', onConfirm: () => run.mutate() })}>
+        <Archive className="h-4 w-4" /> {run.isPending ? 'در حال آرشیو…' : 'آرشیو الان'}
+      </Button>
+      {dialog}
     </div>
   );
 }

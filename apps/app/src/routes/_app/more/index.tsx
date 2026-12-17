@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { Bell, KeyRound, Receipt, ShieldAlert, ShoppingCart, Thermometer, Truck, BarChart3, ChevronLeft, HelpCircle, LogOut, Map as MapIcon, MapPin, Monitor, Moon, Pill, Radius, SlidersHorizontal, Sun, Users } from 'lucide-react';
+import { Factory, Printer, UserCog, Bell, KeyRound, Receipt, ShieldAlert, ShoppingCart, Thermometer, Truck, BarChart3, ChevronLeft, HelpCircle, LogOut, Map as MapIcon, MapPin, Monitor, Moon, Pill, Radius, SlidersHorizontal, Sun, Users } from 'lucide-react';
 import { cn } from '@project/components/lib/utils';
 import { clearToken, useSession } from '../../../lib/session';
 import { ROLE_NAMES, type Role } from '../../../lib/constants';
@@ -14,11 +14,14 @@ const LINKS: { to: string; title: string; desc: string; icon: typeof Users; role
   { to: '/more/notifications', title: 'اعلان‌ها', desc: 'کمبود، انقضای نزدیک، هشدار دمای یخچال', icon: Bell, roles: ['admin', 'keeper', 'branch', 'viewer'] },
   { to: '/more/purchasing', title: 'خرید', desc: 'سفارش خرید و پیشنهاد سفارش بر اساس نقطهٔ سفارش', icon: ShoppingCart, roles: ['admin', 'keeper', 'viewer'] },
   { to: '/more/invoices', title: 'فاکتورهای خرید', desc: 'رسیدهای ورود با فاکتور، اقلام و تصویر فاکتور', icon: Receipt, roles: ['admin', 'keeper', 'viewer'] },
-  { to: '/more/suppliers', title: 'تامین‌کنندگان', desc: 'شرکت‌های پخش و فروشندگان', icon: Truck, roles: ['admin', 'keeper', 'viewer'] },
+  { to: '/more/manufacturers', title: 'شرکت‌های سازنده', desc: 'برند دارو، مثلاً رویان‌دارو', icon: Factory, roles: ['admin', 'keeper', 'viewer'] },
+  { to: '/more/suppliers', title: 'تامین‌کنندگان / فروشندگان', desc: 'شرکت‌های پخش و فروشندگان؛ روی هر بچ', icon: Truck, roles: ['admin', 'keeper', 'viewer'] },
   { to: '/more/controlled', title: 'داروهای تحت کنترل', desc: 'دفتر موجودی و گردش بسته‌به‌بسته', icon: ShieldAlert, roles: ['admin', 'keeper', 'viewer'] },
   { to: '/more/cold-chain', title: 'زنجیرهٔ سرد', desc: 'ثبت دمای یخچال و هشدار خارج از ۲ تا ۸ درجه', icon: Thermometer, roles: ['admin', 'keeper', 'branch', 'viewer'] },
+  { to: '/more/labels', title: 'چاپ مجدد برچسب QR', desc: 'تکی با سریال یا گروهی برای یک بچ', icon: Printer, roles: ['admin', 'keeper'] },
   { to: '/more/items', title: 'کاتالوگ داروها', desc: 'حداقل موجودی، شرایط نگهداری، دوره منع مصرف', icon: Pill, roles: ['admin', 'keeper'] },
   { to: '/more/users', title: 'کاربران', desc: 'ساخت، ویرایش و غیرفعال‌سازی، نقش و محل‌ها', icon: Users, roles: ['admin'] },
+  { to: '/more/roles', title: 'نقش‌ها', desc: 'دامپزشک، کارگر، مدیر مزرعه؛ مجوزها و تیک محدوده', icon: UserCog, roles: ['admin'] },
   { to: '/more/locations', title: 'شعب و محل‌ها', desc: 'انبار، محل نگهداری، شعبه، مزرعه', icon: MapPin, roles: ['admin'] },
   { to: '/more/settings', title: 'تنظیمات سیستم', desc: 'آستانهٔ انقضا، تایید معدوم‌سازی، ارزش موجودی، موقعیت مکانی', icon: SlidersHorizontal, roles: ['admin'] },
   { to: '/more/geofences', title: 'محدوده‌ها', desc: 'نقطه و شعاع روی نقشه؛ برای سایت و نقش', icon: Radius, roles: ['admin'] },
@@ -88,7 +91,7 @@ function Profile() {
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary-foreground/15 text-2xl font-extrabold">{me.name.trim().charAt(0)}</span>
         <div className="min-w-0 flex-1">
           <b className="block truncate text-lg">{me.name}</b>
-          <span className="text-sm opacity-85">{ROLE_NAMES[me.role]} · {me.allowed.length.toLocaleString('fa-IR')} محل مجاز</span>
+          <span className="text-sm opacity-85">{me.roleTitle ?? ROLE_NAMES[me.role]} · {me.allowed.length.toLocaleString('fa-IR')} محل مجاز</span>
         </div>
       </div>
       <button onClick={logout} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary-foreground/15 text-sm font-semibold transition active:scale-[.98]">

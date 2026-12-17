@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@project/compo
 import { listLocationsAdmin, saveLocation } from '../../../lib/admin.functions';
 import { useSession } from '../../../lib/session';
 import { KIND_NAMES } from '../../../lib/constants';
+import { LocationsGuide } from '../../../components/LocationsGuide';
 import { BackHeader } from '../../../components/BackHeader';
 import { RoleGate, ListSkeleton } from '../../../components/RoleGate';
 import { Card, Tag } from '../../../components/ui-bits';
@@ -45,6 +46,7 @@ function Locations() {
   return (
     <div>
       <BackHeader title="شعب و محل‌ها" subtitle="انبارها، محل‌های نگهداری، شعب و مزارع" action={<Button className="h-11 rounded-xl" onClick={() => setForm({ name: '', kind: 'branch', parentId: '', isCentral: false, active: true })}><Plus className="h-4 w-4" /> محل جدید</Button>} />
+      <LocationsGuide />
       {!locs.data ? (
         <ListSkeleton />
       ) : (

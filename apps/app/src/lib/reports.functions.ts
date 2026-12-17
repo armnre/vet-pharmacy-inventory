@@ -18,7 +18,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
   .validator(
     z.object({
       token: z.string(),
-      kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system']),
+      kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system', 'outflow', 'usage']),
       from: z.string().optional(),
       to: z.string().optional(),
       locationId: z.string().optional(),
@@ -83,6 +83,29 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
       rows = log
         .filter(l => !GOODS_TYPES[l.type ?? ''] && inRange(l.createdAt))
         .map(l => [dateTimeFa(l.createdAt), LABELS[l.type ?? ''] ?? (String(l.type ?? '').includes('login') || String(l.type ?? '').includes('otp') ? 'ورود کاربر' : l.type ?? ''), l.summary ?? '', l.staffName ?? '']);
+    } else if (data.kind === 'outflow' || data.kind === 'usage') {
+      const range = `($2::text IS NULL OR "createdAt" >= ($2::date)::timestamp AT TIME ZONE 'Asia/Tehran') AND ($3::text IS NULL OR "createdAt" < ($3::date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')`;
+      const params = [locIds, data.from || null, data.to || null];
+      if (data.kind === 'outflow') {
+        columns = ['زمان', 'نوع خروج', 'دارو', 'بچ', 'سریال', 'محل', 'کاربر', 'شرح'];
+        const OUT: Record<string, string> = { use: 'مصرف', send: 'ارسال جعبه', dispose: 'معدوم‌سازی' };
+        const { rows: r } = await zite.sql({
+          query: `SELECT e."createdAt", e."type", e."locationId", e."staffName", e."text", p."itemId", p."batchNumber", p."serialNo" FROM "PackageEvents" e JOIN "Packages" p ON p."id" = e."packageId" WHERE e."type" IN ('use', 'send', 'dispose') AND e."locationId" = ANY($1) AND ${range.replaceAll('"createdAt"', 'e."createdAt"')} ORDER BY e."createdAt" DESC LIMIT 5000`,
+          params,
+        });
+        rows = (r as { createdAt: string; type: string; locationId: string; staffName: string | null; text: string | null; itemId: string | null; batchNumber: string | null; serialNo: number | null }[])
+          .filter(x => itemOk(x.itemId ?? undefined))
+          .map(x => [dateTimeFa(String(x.createdAt)), OUT[x.type] ?? x.type, name(x.itemId ?? undefined), x.batchNumber ?? '', serialOf(x.serialNo ?? undefined), L(x.locationId), x.staffName ?? '', x.text ?? '']);
+      } else {
+        columns = ['زمان', 'محل', 'داروها', 'تعداد بسته', 'مصرف‌کننده', 'علت', 'محل/دام مصرف', 'ثبت‌کننده', 'نقش', 'موقعیت', 'فیلم', 'توضیح'];
+        const { rows: r } = await zite.sql({
+          query: `SELECT "createdAt", "locationId", "summary", "packageCount", "consumer", "reason", "usedFor", "staffName", "roleTitle", "insideFlag", "hasVideo", "note" FROM "Usages" WHERE "locationId" = ANY($1) AND ${range} ORDER BY "createdAt" DESC LIMIT 5000`,
+          params,
+        });
+        rows = (r as { createdAt: string; locationId: string; summary: string | null; packageCount: number | null; consumer: string | null; reason: string | null; usedFor: string | null; staffName: string | null; roleTitle: string | null; insideFlag: boolean | null; hasVideo: boolean | null; note: string | null }[])
+          .filter(x => !data.itemId || (x.summary ?? '').includes(name(data.itemId)))
+          .map(x => [dateTimeFa(String(x.createdAt)), L(x.locationId), x.summary ?? '', x.packageCount ?? 0, x.consumer ?? '', x.reason ?? '', x.usedFor ?? '', x.staffName ?? '', x.roleTitle ?? '', x.insideFlag === false ? 'خارج از محدوده' : x.insideFlag ? 'داخل' : '—', x.hasVideo ? 'دارد' : '', x.note ?? '']);
+      }
     } else if (data.kind === 'movements') {
       columns = ['زمان', 'نوع', 'شرح', 'محل', 'مقصد', 'کاربر', 'تعداد بسته'];
       const log = await fetchAll(offset => zite.auditLog.findAll({ sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset }));

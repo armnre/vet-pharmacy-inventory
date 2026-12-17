@@ -53,6 +53,7 @@ export async function logEvent(
       })),
     });
   }
+  return row;
 }
 
 /** Updates many packages in parallel batches. */

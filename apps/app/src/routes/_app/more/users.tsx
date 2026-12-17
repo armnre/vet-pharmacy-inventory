@@ -7,7 +7,7 @@ import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Switch } from '@project/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@project/components/ui/dialog';
-import { listStaff, resetStaffPassword, saveStaff, setStaffActive } from '../../../lib/admin.functions';
+import { listRoles, listStaff, resetStaffPassword, saveStaff, setStaffActive } from '../../../lib/admin.functions';
 import { useSession } from '../../../lib/session';
 import { ROLE_NAMES, type Role } from '../../../lib/constants';
 import { BackHeader } from '../../../components/BackHeader';
@@ -22,18 +22,20 @@ export const Route = createFileRoute('/_app/more/users')({
   ),
 });
 
-type Form = { id?: string; name: string; phone: string; role: Role; locationIds: string[] };
-const empty: Form = { name: '', phone: '', role: 'branch', locationIds: [] };
+type Form = { id?: string; name: string; phone: string; role: Role; customRoleId: string; locationIds: string[] };
+const empty: Form = { name: '', phone: '', role: 'branch', customRoleId: '', locationIds: [] };
 
 function Users() {
   const { q, me } = useSession();
   const qc = useQueryClient();
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => listStaff({ data: { token: q.token } }) });
+  const roles = useQuery({ queryKey: ['roles'], queryFn: () => listRoles({ data: { token: q.token } }) });
+  const roleName = (s: { role: string; customRoleId: string }) => roles.data?.find(r => r.id === s.customRoleId)?.name ?? ROLE_NAMES[s.role as Role];
   const [form, setForm] = useState<Form | null>(null);
   const [err, setErr] = useState('');
   const name = (id: string) => me.locations.find(l => l.id === id)?.name ?? '';
   const save = useMutation({
-    mutationFn: (f: Form) => saveStaff({ data: { token: q.token, id: f.id, staff: { name: f.name, phone: f.phone, role: f.role, locationIds: f.locationIds } } }),
+    mutationFn: (f: Form) => saveStaff({ data: { token: q.token, id: f.id, staff: { name: f.name, phone: f.phone, role: f.role, customRoleId: f.customRoleId || undefined, locationIds: f.locationIds } } }),
     onSuccess: () => {
       toast.success('ذخیره شد');
       setForm(null);
@@ -71,10 +73,10 @@ function Users() {
           {staff.data.map(s => (
             <Card key={s.id} className={s.active ? '' : 'opacity-60'}>
               <div className="flex flex-wrap items-center gap-2">
-                <button className="min-w-0 flex-1 text-right font-bold" onClick={() => { setErr(''); setForm({ id: s.id, name: s.name, phone: s.phone, role: s.role as Role, locationIds: s.locationIds }); }}>
+                <button className="min-w-0 flex-1 text-right font-bold" onClick={() => { setErr(''); setForm({ id: s.id, name: s.name, phone: s.phone, role: s.role as Role, customRoleId: s.customRoleId, locationIds: s.locationIds }); }}>
                   {s.name}
                 </button>
-                <Tag tone="info">{ROLE_NAMES[s.role as Role]}</Tag>
+                <Tag tone="info">{roleName(s)}</Tag>
                 {s.id !== me.id && <Button variant="outline" className="h-10 rounded-xl px-3 text-xs" disabled={reset.isPending} onClick={() => reset.mutate({ id: s.id, name: s.name })}><KeyRound className="h-4 w-4" /> رمز موقت</Button>}
                 {s.id !== me.id && <Switch checked={s.active} onCheckedChange={v => toggle.mutate({ id: s.id, active: v })} aria-label="فعال" />}
               </div>
@@ -107,8 +109,21 @@ function Users() {
             <div className="space-y-2">
               <Input className="h-[52px] rounded-2xl" placeholder="نام و نام خانوادگی" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
               <Input className="h-[52px] rounded-2xl" dir="ltr" inputMode="tel" placeholder="09xxxxxxxxx" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
-              <select className="h-[52px] w-full rounded-2xl border border-input bg-card px-3" value={form.role} disabled={form.id === me.id} onChange={e => setForm({ ...form, role: e.target.value as Role })}>
-                {Object.entries(ROLE_NAMES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+              <select
+                aria-label="نقش"
+                className="h-[52px] w-full rounded-2xl border border-input bg-card px-3"
+                value={form.customRoleId ? `c:${form.customRoleId}` : form.role}
+                disabled={form.id === me.id}
+                onChange={e => {
+                  const v = e.target.value;
+                  if (v.startsWith('c:')) {
+                    const r = roles.data?.find(x => x.id === v.slice(2));
+                    setForm({ ...form, customRoleId: v.slice(2), role: (r?.baseRole ?? 'branch') as Role });
+                  } else setForm({ ...form, customRoleId: '', role: v as Role });
+                }}
+              >
+                <optgroup label="نقش‌های پایه">{Object.entries(ROLE_NAMES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</optgroup>
+                {Boolean(roles.data?.length) && <optgroup label="نقش‌های سفارشی">{roles.data!.filter(r => r.active || r.id === form.customRoleId).map(r => <option key={r.id} value={`c:${r.id}`}>{r.name} (دسترسی {ROLE_NAMES[r.baseRole]})</option>)}</optgroup>}
               </select>
               {(form.role === 'keeper' || form.role === 'branch') && (
                 <div className="grid gap-2">

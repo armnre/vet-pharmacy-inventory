@@ -14,13 +14,14 @@ export const listStaff = publicFn({ method: 'GET', description: 'Lists staff acc
   .handler(async ({ data }) => {
     await admin(data.token);
     const { records } = await zite.staff.findAll({ sort: [{ field: 'name', direction: 'asc' }], limit: 500 });
-    return records.map(s => ({ id: s.id, name: s.name ?? '', phone: s.phone ?? '', role: s.role ?? 'viewer', locationIds: parseIds(s.locationIds), active: s.active !== false }));
+    return records.map(s => ({ id: s.id, name: s.name ?? '', phone: s.phone ?? '', role: s.role ?? 'viewer', customRoleId: s.customRoleId ?? '', locationIds: parseIds(s.locationIds), active: s.active !== false }));
   });
 
 const staffInput = z.object({
   name: z.string().min(2),
   phone: z.string().min(10),
   role: z.enum(['admin', 'keeper', 'branch', 'viewer']),
+  customRoleId: z.string().optional(),
   locationIds: z.array(z.string()),
 });
 
@@ -28,13 +29,18 @@ export const saveStaff = publicFn({ method: 'POST', description: 'Creates or upd
   .validator(tok.extend({ id: z.string().optional(), staff: staffInput }))
   .handler(async ({ data }) => {
     const { staff: me } = await admin(data.token);
-    const s = data.staff;
+    const s = { ...data.staff };
+    if (s.customRoleId) {
+      const r = await zite.roles.findOne({ id: s.customRoleId });
+      if (!r || r.active === false) throw new ZiteError('BAD_REQUEST', 'نقش انتخاب‌شده معتبر نیست');
+      s.role = (r.baseRole ?? 'branch') as typeof s.role;
+    }
     const phone = normDigits(s.phone).replace(/\D/g, '');
     if ((s.role === 'keeper' || s.role === 'branch') && !s.locationIds.length) throw new ZiteError('BAD_REQUEST', 'حداقل یک محل انتخاب کنید');
     const dup = await zite.staff.findOne({ filters: { phone } });
     if (dup && dup.id !== data.id) throw new ZiteError('CONFLICT', 'این شماره برای کاربر دیگری ثبت شده است');
     if (data.id === me.id && s.role !== 'admin') throw new ZiteError('BAD_REQUEST', 'نقش خودتان را نمی‌توانید تغییر دهید');
-    const record = { name: s.name.trim(), phone, role: s.role, locationIds: JSON.stringify(s.role === 'admin' || s.role === 'viewer' ? [] : s.locationIds) };
+    const record = { name: s.name.trim(), phone, role: s.role, customRoleId: s.customRoleId || null, locationIds: JSON.stringify(s.role === 'admin' || s.role === 'viewer' ? [] : s.locationIds) };
     if (data.id) await zite.staff.update({ id: data.id, record });
     else await zite.staff.create({ record: { ...record, active: true } });
     await logEvent(me, { type: 'admin', summary: `${data.id ? 'ویرایش' : 'ساخت'} کاربر ${s.name}` });
@@ -139,6 +145,7 @@ export const saveItem = publicFn({ method: 'POST', description: 'Creates or upda
       controlled: z.boolean().optional(),
       coldChain: z.boolean().optional(),
       supplierId: z.string().optional(),
+      manufacturerId: z.string().optional(),
       active: z.boolean(),
     }),
   )
@@ -154,5 +161,51 @@ export const saveItem = publicFn({ method: 'POST', description: 'Creates or upda
     if (id) await zite.items.update({ id, record });
     else await zite.items.create({ record });
     await logEvent(staff, { type: 'admin', summary: `${id ? 'ویرایش' : 'تعریف'} دارو ${record.name} · منع مصرف ${record.withdrawalDays} روز${record.unitPrice ? ` · قیمت واحد ${record.unitPrice}` : ''}` });
+    return { ok: true };
+  });
+
+const BASE_ROLES = ['admin', 'keeper', 'branch', 'viewer'] as const;
+
+export const listRoles = publicFn({ method: 'GET', description: 'Lists custom roles (vet, worker, farm manager…) with how many users have each' })
+  .validator(tok)
+  .handler(async ({ data }) => {
+    await requireStaff(data.token);
+    const [{ records }, { rows }] = await Promise.all([
+      zite.roles.findAll({ sort: [{ field: 'name', direction: 'asc' }], limit: 500 }),
+      zite.sql({ query: `SELECT "customRoleId" AS id, count(*)::int AS n FROM "Staff" WHERE "customRoleId" IS NOT NULL AND "customRoleId" <> '' GROUP BY 1` }),
+    ]);
+    const counts = new Map((rows as { id: string; n: number }[]).map(r => [r.id, r.n]));
+    return records.map(r => ({ id: r.id, name: r.name ?? '', baseRole: (r.baseRole ?? 'branch') as (typeof BASE_ROLES)[number], geoRequired: r.geoRequired === true, canRequest: r.canRequest !== false, canConsume: r.canConsume !== false, description: r.description ?? '', active: r.active !== false, users: counts.get(r.id) ?? 0 }));
+  });
+
+export const saveRole = publicFn({ method: 'POST', description: 'Creates or updates a custom role and its permissions' })
+  .validator(tok.extend({ id: z.string().optional(), name: z.string().trim().min(2).max(60), baseRole: z.enum(BASE_ROLES), geoRequired: z.boolean(), canRequest: z.boolean(), canConsume: z.boolean(), description: z.string().max(500), active: z.boolean() }))
+  .handler(async ({ data }) => {
+    const { staff: me } = await admin(data.token);
+    const { token, id, ...record } = data;
+    void token;
+    const dup = await zite.roles.findOne({ filters: { name: record.name } });
+    if (dup && dup.id !== id) throw new ZiteError('CONFLICT', 'نقشی با این نام وجود دارد');
+    if (id) {
+      await zite.roles.update({ id, record });
+      // keep the users' permission level in step with the role
+      const { records } = await zite.staff.findAll({ filters: { customRoleId: id }, limit: 2000, fields: ['role'] });
+      const stale = records.filter(s => s.role !== record.baseRole);
+      await Promise.all(stale.map(s => zite.staff.update({ id: s.id, record: { role: record.baseRole } })));
+    } else await zite.roles.create({ record });
+    await logEvent(me, { type: 'admin', summary: `${id ? 'ویرایش' : 'ساخت'} نقش ${record.name}${record.geoRequired ? ' · ملزم به محدوده' : ''}` });
+    return { ok: true };
+  });
+
+export const deleteRole = publicFn({ method: 'POST', description: 'Deletes a custom role that no user has' })
+  .validator(tok.extend({ id: z.string() }))
+  .handler(async ({ data }) => {
+    const { staff: me } = await admin(data.token);
+    const r = await zite.roles.findOne({ id: data.id });
+    if (!r) throw new ZiteError('NOT_FOUND', 'نقش پیدا نشد');
+    const used = await zite.staff.findOne({ filters: { customRoleId: data.id } });
+    if (used) throw new ZiteError('CONFLICT', 'این نقش به کاربرانی داده شده؛ اول نقش آن‌ها را عوض کنید یا نقش را غیرفعال کنید');
+    await zite.roles.delete({ id: data.id });
+    await logEvent(me, { type: 'admin', summary: `حذف نقش ${r.name ?? ''}` });
     return { ok: true };
   });

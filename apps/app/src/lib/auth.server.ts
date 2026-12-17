@@ -1,9 +1,35 @@
 import { zite } from 'zitejs/db';
 import { ZiteError } from 'zitejs/start';
-import type { Role } from './constants';
+import { ROLE_NAMES, type Role } from './constants';
 import { sha256 } from './crypto.server';
 
-export type Staff = { id: string; name: string; phone: string; role: Role; locationIds: string[]; mustChangePassword: boolean };
+export type Staff = {
+  id: string;
+  name: string;
+  phone: string;
+  /** Permission level (one of the four built-in ones). A custom role maps onto one of these. */
+  role: Role;
+  locationIds: string[];
+  mustChangePassword: boolean;
+  /** Custom role (e.g. دامپزشک، کارگر) or '' for a built-in one. */
+  customRoleId: string;
+  roleTitle: string;
+  geoRequired: boolean;
+  canConsume: boolean;
+  canRequest: boolean;
+};
+
+/** Resolves a staff row's custom role into the effective permissions. */
+export async function resolveRole(s: { role?: string; customRoleId?: string }) {
+  const base = ((s.role as Role) ?? 'viewer') as Role;
+  const custom = s.customRoleId ? await zite.roles.findOne({ id: s.customRoleId }) : undefined;
+  if (custom && custom.active !== false) {
+    const role = (['admin', 'keeper', 'branch', 'viewer'].includes(custom.baseRole ?? '') ? custom.baseRole : base) as Role;
+    const writer = role !== 'viewer';
+    return { role, customRoleId: custom.id, roleTitle: custom.name ?? ROLE_NAMES[role], geoRequired: custom.geoRequired === true, canConsume: writer && custom.canConsume !== false, canRequest: writer && custom.canRequest !== false };
+  }
+  return { role: base, customRoleId: '', roleTitle: ROLE_NAMES[base] ?? base, geoRequired: true, canConsume: base !== 'viewer', canRequest: base !== 'viewer' };
+}
 export type Loc = { id: string; name: string; kind: string; parentId: string; isCentral: boolean; active: boolean };
 
 export const parseIds = (s?: string): string[] => {
@@ -37,7 +63,7 @@ export async function requireStaff(token: string, opts: { roles?: Role[]; loc?: 
   }
   const [s, locs] = await Promise.all([zite.staff.findOne({ id: session.staffId }), allLocations()]);
   if (!s || s.active === false) throw new ZiteError('UNAUTHORIZED', 'حساب کاربری غیرفعال است');
-  const staff: Staff = { id: s.id, name: s.name ?? '', phone: s.phone ?? '', role: (s.role as Role) ?? 'viewer', locationIds: parseIds(s.locationIds), mustChangePassword: Boolean(s.mustChangePassword) };
+  const staff: Staff = { id: s.id, name: s.name ?? '', phone: s.phone ?? '', locationIds: parseIds(s.locationIds), mustChangePassword: Boolean(s.mustChangePassword), ...(await resolveRole(s)) };
   if (staff.mustChangePassword && !opts.allowPendingPassword) throw new ZiteError('FORBIDDEN', 'ابتدا رمز موقت خود را عوض کنید');
   const active = locs.filter(l => l.active);
   const allowed =

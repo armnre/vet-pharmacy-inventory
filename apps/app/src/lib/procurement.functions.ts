@@ -28,6 +28,26 @@ export const saveSupplier = publicFn({ method: 'POST', description: 'Creates or 
     return { ok: true };
   });
 
+export const listManufacturers = publicFn({ method: 'GET', description: 'Lists drug manufacturers (brands)' })
+  .validator(tok)
+  .handler(async ({ data }) => {
+    await requireStaff(data.token);
+    const { records } = await zite.manufacturers.findAll({ sort: [{ field: 'name', direction: 'asc' }], limit: 1000 });
+    return records.map(m => ({ id: m.id, name: m.name ?? '', country: m.country ?? '', phone: m.phone ?? '', notes: m.notes ?? '', active: m.active !== false }));
+  });
+
+export const saveManufacturer = publicFn({ method: 'POST', description: 'Creates or updates a drug manufacturer (brand)' })
+  .validator(tok.extend({ id: z.string().optional(), name: z.string().trim().min(2), country: z.string().max(60), phone: z.string().max(30), notes: z.string().max(1000), active: z.boolean() }))
+  .handler(async ({ data }) => {
+    const { staff } = await requireStaff(data.token, { roles: MANAGERS });
+    const { token, id, ...record } = data;
+    void token;
+    if (id) await zite.manufacturers.update({ id, record });
+    else await zite.manufacturers.create({ record });
+    await logEvent(staff, { type: 'admin', summary: `${id ? 'ویرایش' : 'تعریف'} شرکت سازنده ${record.name}` });
+    return { ok: true };
+  });
+
 export const listPurchaseOrders = publicFn({ method: 'GET', description: 'Lists purchase orders, newest first' })
   .validator(tok.extend({ status: z.enum(PO_STATUS).optional() }))
   .handler(async ({ data }) => {

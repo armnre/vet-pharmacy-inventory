@@ -11,7 +11,7 @@ export const saveToken = (t: string) => localStorage.setItem(TOKEN_KEY, t);
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
 
 type LocInfo = { id: string; name: string; kind: string; isCentral: boolean; parentId: string };
-export type Me = { id: string; name: string; role: Role; mustChangePassword?: boolean; allowed: LocInfo[]; locations: LocInfo[] };
+export type Me = { id: string; name: string; role: Role; roleTitle?: string; canConsume?: boolean; canRequest?: boolean; geoRequired?: boolean; mustChangePassword?: boolean; allowed: LocInfo[]; locations: LocInfo[] };
 
 type Session = {
   token: string;

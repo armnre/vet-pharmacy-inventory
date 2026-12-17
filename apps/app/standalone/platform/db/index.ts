@@ -37,5 +37,11 @@ export const zite = {
   invoices: createTableClient<S.InvoicesRecordType, S.InvoicesRecordInput>('Invoices'),
   invoiceFiles: createTableClient<S.InvoiceFilesRecordType, S.InvoiceFilesRecordInput>('InvoiceFiles'),
   requestFiles: createTableClient<S.RequestFilesRecordType, S.RequestFilesRecordInput>('RequestFiles'),
+  manufacturers: createTableClient<S.ManufacturersRecordType, S.ManufacturersRecordInput>('Manufacturers'),
+  roles: createTableClient<S.RolesRecordType, S.RolesRecordInput>('Roles'),
+  usages: createTableClient<S.UsagesRecordType, S.UsagesRecordInput>('Usages'),
+  usageVideos: createTableClient<S.UsageVideosRecordType, S.UsageVideosRecordInput>('UsageVideos'),
+  auditLogArchive: createTableClient<S.AuditLogArchiveRecordType, S.AuditLogArchiveRecordInput>('AuditLogArchive'),
+  packageEventsArchive: createTableClient<S.PackageEventsArchiveRecordType, S.PackageEventsArchiveRecordInput>('PackageEventsArchive'),
   sql: createSqlClient(),
 };

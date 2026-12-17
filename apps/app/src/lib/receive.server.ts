@@ -4,6 +4,7 @@ import type { Loc, Staff } from './auth.server';
 import { labelOf, logEvent, type Pkg } from './inventory.server';
 import { newPublicId, signCode } from './qr.server';
 import { normDigits, todayIso } from './jalali';
+import { labelMeta } from './labels.server';
 
 export type NewItem = { name: string; category: string; unit: string; minStock: number; withdrawalDays: number; storage: string };
 export type ReceiveLine = { itemId?: string; newItem?: NewItem; batchNumber: string; expiryDate: string; supplier?: string; count: number };
@@ -51,6 +52,7 @@ export async function receiveLine(staff: Staff, loc: Loc, l: ReceiveLine, note =
     batchNumber,
     expiryDate: l.expiryDate,
     batchCode: await signCode(`B-${batch.id}`),
+    ...(await labelMeta(itemId, batch.supplier)),
     serials: await Promise.all([...created].sort((a, b) => (a.serialNo ?? 0) - (b.serialNo ?? 0)).map(p => labelOf(p))),
   };
 }
