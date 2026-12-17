@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -16,10 +16,14 @@ import { PackagePlus } from 'lucide-react';
 import { RoleGate } from '../../components/RoleGate';
 import { Segmented } from '../../components/Segmented';
 import { InvoiceReceive } from '../../components/invoice/InvoiceReceive';
+import { InboundTab } from '../../components/out/InboundTab';
+
+type Mode = 'invoice' | 'single' | 'box';
 
 export const Route = createFileRoute('/_app/receive')({
+  validateSearch: z.object({ mode: z.enum(['invoice', 'single', 'box']).optional() }),
   component: () => (
-    <RoleGate roles={['admin', 'keeper']}>
+    <RoleGate roles={['admin', 'keeper', 'branch']}>
       <Receive />
     </RoleGate>
   ),
@@ -34,15 +38,21 @@ const schema = z.object({
 });
 
 function Receive() {
-  const { locInfo } = useSession();
-  const [mode, setMode] = useState<'invoice' | 'single'>('invoice');
+  const { locInfo, can } = useSession();
+  const canStock = can('admin', 'keeper');
+  const search = Route.useSearch();
+  const nav = useNavigate({ from: '/receive' });
+  const mode: Mode = canStock ? (search.mode ?? 'invoice') : 'box';
+  const options: { value: Mode; label: string }[] = canStock
+    ? [{ value: 'invoice', label: 'با فاکتور' }, { value: 'single', label: 'تک‌قلم' }, { value: 'box', label: 'دریافت جعبه' }]
+    : [{ value: 'box', label: 'دریافت جعبه' }];
   return (
     <div>
       <div className="no-print">
-        <PageHeader icon={PackagePlus} title="ورود کالا" subtitle={`ثبت بسته‌های جدید در ${locInfo.name}`} />
-        <Segmented<'invoice' | 'single'> value={mode} onChange={setMode} options={[{ value: 'invoice', label: 'با فاکتور (چند قلم)' }, { value: 'single', label: 'ورود سریع تک‌قلم' }]} />
+        <PageHeader icon={PackagePlus} title="ورود کالا" subtitle={mode === 'box' ? `دریافت جعبه‌های ارسالی به ${locInfo.name}` : `ثبت بسته‌های جدید در ${locInfo.name}`} />
+        {options.length > 1 && <Segmented<Mode> value={mode} onChange={m => nav({ search: { mode: m } })} options={options} />}
       </div>
-      {mode === 'invoice' ? <InvoiceReceive /> : <SingleReceive />}
+      {mode === 'invoice' ? <InvoiceReceive /> : mode === 'single' ? <SingleReceive /> : <InboundTab />}
     </div>
   );
 }

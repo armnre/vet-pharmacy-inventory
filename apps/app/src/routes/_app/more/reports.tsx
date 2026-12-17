@@ -24,12 +24,13 @@ const KINDS = {
   counts: 'نتایج انبارگردانی',
   purchases: 'سفارش‌های خرید',
   cold: 'زنجیرهٔ سرد',
+  system: 'لاگ سیستم (ورود کاربران و تغییرات مدیریتی)',
 } as const;
 type Kind = keyof typeof KINDS;
-const DATED: Kind[] = ['movements', 'shipments', 'recalls', 'counts', 'purchases', 'cold'];
+const DATED: Kind[] = ['movements', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system'];
 
 export const Route = createFileRoute('/_app/more/reports')({
-  validateSearch: z.object({ kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold']).optional() }),
+  validateSearch: z.object({ kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system']).optional() }),
   component: () => (
     <RoleGate roles={['admin', 'keeper', 'viewer']}>
       <Reports />

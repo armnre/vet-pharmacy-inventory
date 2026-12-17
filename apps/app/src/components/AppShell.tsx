@@ -12,7 +12,7 @@ import { InstallPrompt, OfflineBanner } from './PwaBits';
 const TABS: { to: string; label: string; icon: typeof Home; roles: Role[] }[] = [
   { to: '/', label: 'خانه', icon: Home, roles: ['admin', 'keeper', 'branch', 'viewer'] },
   { to: '/stock', label: 'موجودی', icon: Boxes, roles: ['admin', 'keeper', 'branch', 'viewer'] },
-  { to: '/receive', label: 'ورود', icon: PackagePlus, roles: ['admin', 'keeper'] },
+  { to: '/receive', label: 'ورود', icon: PackagePlus, roles: ['admin', 'keeper', 'branch'] },
   { to: '/out', label: 'خروج', icon: PackageMinus, roles: ['admin', 'keeper', 'branch'] },
   { to: '/scan', label: 'اسکن', icon: ScanLine, roles: ['admin', 'keeper', 'branch', 'viewer'] },
   { to: '/more', label: 'بیشتر', icon: Menu, roles: ['admin', 'keeper', 'viewer', 'branch'] },

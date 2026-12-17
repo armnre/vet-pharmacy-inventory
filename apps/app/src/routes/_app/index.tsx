@@ -17,7 +17,7 @@ export const Route = createFileRoute('/_app/')({ component: Home });
 type Action = { to: string; search?: Record<string, string>; label: string; icon: typeof Inbox; roles: Role[] };
 const ACTIONS: Action[] = [
   { to: '/scan', label: 'اسکن QR', icon: ScanLine, roles: ['admin', 'keeper', 'branch', 'viewer'] },
-  { to: '/receive', label: 'ورود کالا', icon: PackagePlus, roles: ['admin', 'keeper'] },
+  { to: '/receive', label: 'ورود کالا', icon: PackagePlus, roles: ['admin', 'keeper', 'branch'] },
   { to: '/out', search: { tab: 'use' }, label: 'مصرف داخلی', icon: Syringe, roles: ['admin', 'keeper', 'branch'] },
   { to: '/out', search: { tab: 'send' }, label: 'ارسال جعبه', icon: Send, roles: ['admin', 'keeper'] },
   { to: '/out', search: { tab: 'receive' }, label: 'دریافت جعبه', icon: PackageCheck, roles: ['admin', 'keeper', 'branch'] },

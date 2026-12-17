@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { publicFn } from 'zitejs/start';
+import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { locName, requireStaff } from './auth.server';
 import { fetchAll, itemsById } from './inventory.server';
@@ -8,6 +8,9 @@ import { getSettings } from './settings.server';
 import { parseLines } from './procurement.server';
 import { dateTimeFa, daysUntil, fa, isoToJalali } from './jalali';
 
+/** Audit types that move goods; everything else (sign-ins, admin edits, settings) is the system log. */
+const GOODS_TYPES: Record<string, string> = { in: 'ورود', use: 'مصرف', send: 'ارسال', receive: 'دریافت', move: 'انتقال', dispose: 'معدوم‌سازی', count: 'انبارگردانی', recall: 'فراخوان', missing: 'مفقودی', box: 'جعبه' };
+
 type Row = (string | number)[];
 
 
@@ -15,7 +18,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
   .validator(
     z.object({
       token: z.string(),
-      kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold']),
+      kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system']),
       from: z.string().optional(),
       to: z.string().optional(),
       locationId: z.string().optional(),
@@ -24,7 +27,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
     }),
   )
   .handler(async ({ data }) => {
-    const { allowed, locs } = await requireStaff(data.token, { roles: ['admin', 'keeper', 'viewer'] });
+    const { allowed, locs, staff: me } = await requireStaff(data.token, { roles: ['admin', 'keeper', 'viewer'] });
     const st = await getSettings();
     const allowedIds = allowed.map(l => l.id);
     const locIds = data.locationId ? allowedIds.filter(id => id === data.locationId) : allowedIds;
@@ -72,14 +75,22 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
           }
         }
       }
-    } else if (data.kind === 'movements') {
-      columns = ['زمان', 'نوع', 'شرح', 'محل', 'مقصد', 'کاربر', 'تعداد بسته'];
-      const TYPES: Record<string, string> = { in: 'ورود', use: 'مصرف', send: 'ارسال', receive: 'دریافت', move: 'انتقال', dispose: 'معدوم‌سازی', count: 'انبارگردانی', recall: 'فراخوان', missing: 'مفقودی', request: 'درخواست', box: 'جعبه', admin: 'مدیریت' };
+    } else if (data.kind === 'system') {
+      if (me.role !== 'admin') throw new ZiteError('FORBIDDEN', 'لاگ سیستم فقط برای مدیر است');
+      columns = ['زمان', 'نوع', 'شرح', 'کاربر'];
+      const LABELS: Record<string, string> = { admin: 'مدیریت', request: 'درخواست', purchase: 'خرید', cold: 'زنجیرهٔ سرد' };
       const log = await fetchAll(offset => zite.auditLog.findAll({ sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset }));
       rows = log
+        .filter(l => !GOODS_TYPES[l.type ?? ''] && inRange(l.createdAt))
+        .map(l => [dateTimeFa(l.createdAt), LABELS[l.type ?? ''] ?? (String(l.type ?? '').includes('login') || String(l.type ?? '').includes('otp') ? 'ورود کاربر' : l.type ?? ''), l.summary ?? '', l.staffName ?? '']);
+    } else if (data.kind === 'movements') {
+      columns = ['زمان', 'نوع', 'شرح', 'محل', 'مقصد', 'کاربر', 'تعداد بسته'];
+      const log = await fetchAll(offset => zite.auditLog.findAll({ sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset }));
+      rows = log
+        .filter(l => !!GOODS_TYPES[l.type ?? ''])
         .filter(l => inRange(l.createdAt) && (!l.locationId || locIds.includes(l.locationId) || locIds.includes(l.toLocationId ?? '')))
         .filter(l => !data.locationId || l.locationId === data.locationId || l.toLocationId === data.locationId)
-        .map(l => [dateTimeFa(l.createdAt), TYPES[l.type ?? ''] ?? l.type ?? '', l.summary ?? '', L(l.locationId), l.toLocationId ? L(l.toLocationId) : '', l.staffName ?? '', l.packageCount ?? 0]);
+        .map(l => [dateTimeFa(l.createdAt), GOODS_TYPES[l.type ?? ''] ?? l.type ?? '', l.summary ?? '', L(l.locationId), l.toLocationId ? L(l.toLocationId) : '', l.staffName ?? '', l.packageCount ?? 0]);
     } else if (data.kind === 'shipments') {
       columns = ['جعبه', 'مبدا', 'مقصد', 'وضعیت', 'ارسال', 'دریافت', 'نوع دریافت', 'بسته‌ها', 'مفقود'];
       const [ships, pk] = await Promise.all([
