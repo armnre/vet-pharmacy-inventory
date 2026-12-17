@@ -19,7 +19,7 @@ export function PackageCard({ data }: { data: Data }) {
   const { pkg: p, history } = data;
   const { q, can, loc } = useSession();
   const qc = useQueryClient();
-  const [dialog, ask] = useConfirm();
+  const [dialog] = useConfirm();
   const [form, setForm] = useState<null | 'dispose' | 'recall'>(null);
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');

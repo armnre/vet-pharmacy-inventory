@@ -117,7 +117,7 @@ export async function findBySerial(raw: string) {
 }
 
 export async function itemsById() {
-  const { records } = await zite.items.findAll({ limit: 2000 });
+  const records = await fetchAll(offset => zite.items.findAll({ limit: 2000, offset }));
   return new Map(records.map(i => [i.id, i]));
 }
 
@@ -134,7 +134,7 @@ export function nextStatus(p: PkgFacts & { serialNo?: unknown }, action: PkgActi
 /** Reads every page (B7): never silently stops at 2000 rows. */
 export async function fetchAll<T>(fn: (offset: number) => Promise<{ records: T[]; hasMore: boolean }>) {
   const out: T[] = [];
-  for (let offset = 0; offset < 20000; offset += 2000) {
+  for (let offset = 0; ; offset += 2000) {
     const r = await fn(offset);
     out.push(...r.records);
     if (!r.hasMore) break;

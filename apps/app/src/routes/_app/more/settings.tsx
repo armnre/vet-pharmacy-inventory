@@ -2,8 +2,8 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Archive, Save, SlidersHorizontal } from 'lucide-react';
-import { runArchive } from '../../../lib/archive.functions';
+import { Archive, KeyRound, Save, SlidersHorizontal } from 'lucide-react';
+import { cleanupSessions, runArchive } from '../../../lib/archive.functions';
 import { useConfirm } from '../../../components/useConfirm';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
@@ -140,6 +140,7 @@ function SettingsPage() {
           {num('videoKeepDays', 'مدت نگهداری فیلم‌ها (روز)', 'فیلم‌های قدیمی‌تر هنگام آرشیو پاک می‌شوند؛ خود رکورد مصرف می‌ماند. پیش‌فرض ۹۰.')}
           {num('archiveAfterDays', 'آرشیو رویدادهای قدیمی‌تر از (روز)', 'لاگ و رویدادهای بسته‌های مصرف‌شده/معدوم به جدول آرشیو منتقل می‌شوند تا جدول‌های اصلی سبک بمانند. پیش‌فرض ۳۶۵.')}
           <ArchiveNow />
+          <CleanupSessions />
         </Section>
 
         <Button
@@ -173,6 +174,24 @@ function ArchiveNow() {
         <Archive className="h-4 w-4" /> {run.isPending ? 'در حال آرشیو…' : 'آرشیو الان'}
       </Button>
       {dialog}
+    </div>
+  );
+}
+
+function CleanupSessions() {
+  const { q } = useSession();
+  const run = useMutation({
+    mutationFn: () => cleanupSessions({ data: { token: q.token } }),
+    onSuccess: r => toast.success(`پاک شد: ${fa(r.sessions)} نشست، ${fa(r.codes)} کد ورود و ${fa(r.attempts)} سابقهٔ تلاش ورود`),
+    onError: e => toast.error(e.message),
+  });
+  return (
+    <div className="rounded-[18px] border bg-card p-4">
+      <span className="text-sm font-semibold">پاک‌سازی نشست‌ها</span>
+      <span className="mt-0.5 block text-xs leading-6 text-muted-foreground">نشست‌ها و کدهای ورودی که بیش از ۷ روز از انقضایشان گذشته پاک می‌شوند. کسی از حساب خارج نمی‌شود. این کار بعد از هر ورود موفق هم، حداکثر ساعتی یک بار، خودکار انجام می‌شود.</span>
+      <Button type="button" variant="outline" className="mt-2 h-11 rounded-xl" disabled={run.isPending} onClick={() => run.mutate()}>
+        <KeyRound className="h-4 w-4" /> {run.isPending ? 'در حال پاک‌سازی…' : 'پاک‌سازی نشست‌ها'}
+      </Button>
     </div>
   );
 }

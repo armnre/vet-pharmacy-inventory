@@ -191,9 +191,9 @@ docker compose -f deploy/docker/docker-compose.yml up -d --build
 | `DATABASE_URL` | — | اتصال PostgreSQL |
 | `DB_DRIVER` | `postgres` | `zite` فقط داخل پلتفرم Zite معنا دارد |
 | `PORT` / `HOST` | `3000` / `127.0.0.1` | |
-| `QR_SECRET` | — | امضای برچسب‌های QR؛ تغییرش برچسب‌های چاپ‌شده را باطل می‌کند |
+| `QR_SECRET` | — (اجباری) | امضای برچسب‌های QR؛ تغییرش برچسب‌های چاپ‌شده را باطل می‌کند. در `NODE_ENV=production` اگر خالی یا کوتاه‌تر از ۳۲ کاراکتر باشد، برنامه بالا نمی‌آید |
 | `QR_REQUIRE_SIGNED` | `false` | با `true` کد تایپ‌شده‌ی بدون امضا پذیرفته نمی‌شود |
-| `SMS_PROVIDER` | `demo` | `demo` یا `kavenegar` |
+| `SMS_PROVIDER` | — (اجباری در تولید) | `demo` یا `kavenegar`. در `NODE_ENV=production` اگر تنظیم نشده باشد برنامه بالا نمی‌آید |
 | `NPM_REGISTRY` | خالی | mirror برای npm |
 
 ## امنیت حالت دمو OTP (بخش ۱۳)

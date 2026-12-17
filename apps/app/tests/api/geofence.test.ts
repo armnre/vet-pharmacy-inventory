@@ -51,7 +51,7 @@ describe.skipIf(!enabled)('settings + geofences + geofenced operations (Phase A)
   };
   const reset = () => save({ ...SETTINGS_DEFAULTS });
 
-  const consume = (data: Record<string, unknown>) => (ops.consumePackages as Call)({ data: { token: tok.keeper, loc: siteA, confirmWithdrawal: true, usedFor: 'سالن تست', ...data } });
+  const consume = (data: Record<string, unknown>) => (ops.consumePackages as Call)({ data: { token: tok.keeper, loc: siteA, confirmWithdrawal: true, usedFor: 'سالن تست', consumer: 'دکتر تست', reason: 'درمان', ...data } });
 
   const newPackage = async (which: 1 | 2 = 1, loc = siteA) =>
     (

@@ -4,6 +4,7 @@
  * Tables and columns use the Zite SDK names ("Packages"."serialNo"), so SQL written
  * against zite.sql() runs unchanged here.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
 import { TABLES, type ColumnKind } from './schema';
 
@@ -21,6 +22,31 @@ export function getPool() {
   }
   return pool;
 }
+/** The client of the transaction this async call chain runs in, if any. */
+const txStore = new AsyncLocalStorage<pg.PoolClient>();
+const db = (): Pick<pg.PoolClient, 'query'> => txStore.getStore() ?? getPool();
+
+/**
+ * Runs fn in one PostgreSQL transaction: every table-client call made inside it (also from
+ * nested helpers) uses the same connection, so it all commits or all rolls back.
+ * Nested calls join the outer transaction.
+ */
+export async function transaction<R>(fn: () => Promise<R>): Promise<R> {
+  if (txStore.getStore()) return fn();
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    const out = await txStore.run(client, fn);
+    await client.query('COMMIT');
+    return out;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
 export async function closePool() {
   await pool?.end();
   pool = undefined;
@@ -130,7 +156,7 @@ export function createTableClient<T, I>(table: string) {
       order.push('"id" ASC');
       params.push(limit + 1, opts.offset ?? 0);
       const sql = `SELECT ${select(opts.fields, cols)} FROM ${q(table)} ${w} ORDER BY ${order.join(', ')} LIMIT $${params.length - 1} OFFSET $${params.length}`;
-      const { rows } = await getPool().query(sql, params);
+      const { rows } = await db().query(sql, params);
       return { records: rows.slice(0, limit).map(r => toRecord(r, cols)) as T[], hasMore: rows.length > limit };
     },
 
@@ -140,7 +166,7 @@ export function createTableClient<T, I>(table: string) {
       if (opts.id === undefined && !Object.keys(opts.filters ?? {}).length) return undefined;
       const params: unknown[] = [];
       const w = where(opts.filters, cols, params, opts.id);
-      const { rows } = await getPool().query(`SELECT ${select(opts.fields, cols)} FROM ${q(table)} ${w} ORDER BY "id" LIMIT 1`, params);
+      const { rows } = await db().query(`SELECT ${select(opts.fields, cols)} FROM ${q(table)} ${w} ORDER BY "id" LIMIT 1`, params);
       return rows[0] ? (toRecord(rows[0], cols) as T) : undefined;
     },
 
@@ -149,7 +175,7 @@ export function createTableClient<T, I>(table: string) {
       const sql = keys.length
         ? `INSERT INTO ${q(table)} (${keys.map(q).join(', ')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING *`
         : `INSERT INTO ${q(table)} DEFAULT VALUES RETURNING *`;
-      const { rows } = await getPool().query(sql, vals);
+      const { rows } = await db().query(sql, vals);
       return toRecord(rows[0], cols) as T;
     },
 
@@ -157,7 +183,7 @@ export function createTableClient<T, I>(table: string) {
       const { keys, vals } = writeRow(opts.record);
       if (!keys.length) return { id: opts.id, fields: {} as Partial<T> };
       vals.push(opts.id);
-      const { rows } = await getPool().query(
+      const { rows } = await db().query(
         `UPDATE ${q(table)} SET ${keys.map((k, i) => `${q(k)} = $${i + 1}`).join(', ')} WHERE "id" = $${vals.length} RETURNING *`,
         vals,
       );
@@ -173,20 +199,19 @@ export function createTableClient<T, I>(table: string) {
       const { keys, vals } = writeRow(opts.record);
       const params: unknown[] = [...vals];
       const w = where(opts.expect, cols, params, opts.id);
-      const res = await getPool().query(`UPDATE ${q(table)} SET ${keys.map((k, i) => `${q(k)} = $${i + 1}`).join(', ')} ${w}`, params);
+      const res = await db().query(`UPDATE ${q(table)} SET ${keys.map((k, i) => `${q(k)} = $${i + 1}`).join(', ')} ${w}`, params);
       return (res.rowCount ?? 0) === 1;
     },
 
     async delete(opts: { id: string }) {
-      await getPool().query(`DELETE FROM ${q(table)} WHERE "id" = $1`, [opts.id]);
+      await db().query(`DELETE FROM ${q(table)} WHERE "id" = $1`, [opts.id]);
       return { success: true as const, id: opts.id };
     },
 
     async bulkCreate(opts: { records: Partial<I>[]; matchOn?: string[] }) {
       if (opts.records.length > 100) throw new DbError('bulkCreate accepts at most 100 records');
-      const client = await getPool().connect();
-      try {
-        await client.query('BEGIN');
+      return transaction(async () => {
+        const client = db();
         const out: T[] = [];
         for (const record of opts.records) {
           if (opts.matchOn?.length) {
@@ -214,14 +239,8 @@ export function createTableClient<T, I>(table: string) {
           );
           out.push(toRecord(rows[0], cols) as T);
         }
-        await client.query('COMMIT');
         return { success: true, records: out };
-      } catch (e) {
-        await client.query('ROLLBACK');
-        throw e;
-      } finally {
-        client.release();
-      }
+      });
     },
   };
 }
@@ -230,18 +249,19 @@ export function createTableClient<T, I>(table: string) {
 export function createSqlClient() {
   return async ({ query, params = [] }: { query: string; params?: unknown[] }) => {
     if (!/^\s*(select|with)\b/i.test(query)) throw new DbError('Only SELECT statements are allowed');
+    const shape = (res: pg.QueryResult) => {
+      const rows = res.rows.slice(0, MAX_LIMIT);
+      return { rows, columns: res.fields.map(f => ({ name: f.name, originalName: f.name })), rowCount: rows.length, truncated: res.rows.length > MAX_LIMIT };
+    };
+    // Inside a transaction, read through it (sees its own writes, needs no second connection).
+    const tx = txStore.getStore();
+    if (tx) return shape(await tx.query(query, params));
     const client = await getPool().connect();
     try {
       await client.query("BEGIN READ ONLY; SET LOCAL statement_timeout = '10s'");
       const res = await client.query(query, params);
       await client.query('COMMIT');
-      const rows = res.rows.slice(0, MAX_LIMIT);
-      return {
-        rows,
-        columns: res.fields.map(f => ({ name: f.name, originalName: f.name })),
-        rowCount: rows.length,
-        truncated: res.rows.length > MAX_LIMIT,
-      };
+      return shape(res);
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});
       throw e;

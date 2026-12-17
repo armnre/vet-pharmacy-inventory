@@ -81,6 +81,12 @@ export function dateTimeFa(ts?: string | null) {
 /** Today's ISO date in Tehran. */
 export const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
 
+/** Tehran's ISO date n days from today. */
+export function isoPlusDays(n: number) {
+  const t = Date.parse(`${todayIso()}T00:00:00Z`) + Math.round(n) * 864e5;
+  return new Date(t).toISOString().slice(0, 10);
+}
+
 /** Days from today (Tehran) until the given ISO date. */
 export function daysUntil(iso?: string | null) {
   if (!iso) return 99999;

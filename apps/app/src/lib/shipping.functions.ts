@@ -4,6 +4,7 @@ import { zite } from 'zitejs/db';
 import { MANAGERS, WRITERS, groupOf, locName, parseIds, requireStaff, resolveRole } from './auth.server';
 import { newPublicId, signCode, verifyCode } from './qr.server';
 import { claimPackage, fetchAll, findBySerial, itemsById, logEvent, nextStatus, parseBox, updatePackages } from './inventory.server';
+import { inTransaction } from './tx.server';
 import { canTransition, transition } from './package-state';
 import { ROLE_NAMES, boxCodeOf, effStatus, serialOf } from './constants';
 import type { Role } from './constants';
@@ -55,7 +56,13 @@ export const getShipping = publicFn({ method: 'GET', description: 'Open box, inc
     const destinations = locs.filter(l => l.active && !groupOf(loc!, locs).some(g => g.id === l.id)).map(l => ({ id: l.id, name: l.name }));
     const [staffRows, roleRows] = await Promise.all([fetchAll(offset => zite.staff.findAll({ filters: { active: true }, limit: 2000, offset, fields: ['name', 'role', 'locationIds', 'customRoleId'] })), zite.roles.findAll({ limit: 500 })]);
     const roleTitle = (s: { role?: string; customRoleId?: string }) => roleRows.records.find(r => r.id === s.customRoleId)?.name ?? ROLE_NAMES[s.role as Role] ?? s.role ?? '';
-    const people = staffRows.map(s => ({ id: s.id, name: s.name ?? '', role: roleTitle(s), locationIds: parseIds(s.locationIds), everywhere: s.role === 'admin' }));
+    // Possible recipients per destination: name and role only, and only for this location's destinations.
+    const people: Record<string, { id: string; name: string; role: string }[]> = {};
+    for (const d of destinations) people[d.id] = [];
+    for (const s of staffRows) {
+      const at = s.role === 'admin' ? destinations.map(d => d.id) : parseIds(s.locationIds).filter(id => id in people);
+      for (const id of at) people[id].push({ id: s.id, name: s.name ?? '', role: roleTitle(s) });
+    }
     return {
       open: open ? { ...view(open), qr: await signCode(boxCodeOf(open.boxNo)), packages: await boxPackages(open.id) } : null,
       incoming: await Promise.all(incoming.records.map(async b => ({ ...view(b), packages: await boxPackages(b.id) }))),
@@ -166,14 +173,19 @@ export const sendShipment = publicFn({ method: 'POST', description: 'Closes a bo
     if (!records.length) throw new ZiteError('BAD_REQUEST', 'جعبه خالی است');
     const blocked = records.filter(p => !canTransition(p, 'send'));
     if (blocked.length) throw new ZiteError('CONFLICT', `بسته‌های ${blocked.map(p => serialOf(p.serialNo)).join('، ')} فراخوان‌شده یا منقضی‌اند؛ آن‌ها را خارج کنید`);
-    await updatePackages(records.map(p => p.id), { status: 'transit' }, 'boxed');
-    await zite.shipments.update({
-      id: b.id,
-      record: { status: 'sent', sentAt: new Date().toISOString(), toLocationId: data.to, labelCode, note: data.note?.trim() || null, recipientStaffId: data.recipientStaffId || null, recipientName: recipientName || null, senderName: staff.name ?? '', senderRole: staff.roleTitle },
-    });
-    if (b.requestId) await zite.requests.update({ id: b.requestId, record: { status: 'sent' } });
     const dest = locName(locs, data.to);
-    await logEvent(staff, { type: 'send', summary: `ارسال ${boxCodeOf(b.boxNo)} به ${dest} (${records.length} بسته)${recipientName ? ` · تحویل‌گیرنده: ${recipientName}` : ''}`, locationId: loc!.id, toLocationId: data.to, packages: records, text: `ارسال با ${boxCodeOf(b.boxNo)} به ${dest}` });
+    const boxRecord = { status: 'sent', sentAt: new Date().toISOString(), toLocationId: data.to, labelCode, note: data.note?.trim() || null, recipientStaffId: data.recipientStaffId || null, recipientName: recipientName || null, senderName: staff.name ?? '', senderRole: staff.roleTitle };
+    // One transaction (PostgreSQL): the box is sent and every package goes in transit, or nothing changes.
+    await inTransaction(async () => {
+      // Compare-and-set on the box first, so the same box can't be sent twice at once.
+      const cas = (zite.shipments as unknown as { updateIf?: (o: { id: string; expect: Record<string, unknown>; record: typeof boxRecord }) => Promise<boolean> }).updateIf;
+      if (cas) {
+        if (!(await cas({ id: b.id, expect: { status: 'pack' }, record: boxRecord }))) throw new ZiteError('CONFLICT', 'این جعبه همین حالا ارسال شد');
+      } else await zite.shipments.update({ id: b.id, record: boxRecord });
+      await updatePackages(records.map(p => p.id), { status: 'transit' }, 'boxed');
+      if (b.requestId) await zite.requests.update({ id: b.requestId, record: { status: 'sent' } });
+      await logEvent(staff, { type: 'send', summary: `ارسال ${boxCodeOf(b.boxNo)} به ${dest} (${records.length} بسته)${recipientName ? ` · تحویل‌گیرنده: ${recipientName}` : ''}`, locationId: loc!.id, toLocationId: data.to, packages: records, text: `ارسال با ${boxCodeOf(b.boxNo)} به ${dest}` });
+    });
     return { ok: true };
   });
 

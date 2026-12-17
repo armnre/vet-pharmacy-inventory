@@ -4,6 +4,7 @@ import { zite } from 'zitejs/db';
 import { requireStaff } from './auth.server';
 import { logEvent } from './inventory.server';
 import { getSettings } from './settings.server';
+import { cleanupExpiredAuth } from './sessions.server';
 
 const BATCH = 100;
 const ROUNDS = 20; // up to 2000 rows per table per run, so one request stays short; run again for more
@@ -57,4 +58,12 @@ export const runArchive = publicFn({ method: 'POST', description: 'Archives old 
 
     await logEvent(staff, { type: 'admin', summary: `آرشیو داده: ${events} رویداد بسته، ${logs} لاگ، حذف ${videos} فیلم منقضی` });
     return { events, logs, videos };
+  });
+
+/** Deletes sessions and sign-in codes that expired over 7 days ago, and old sign-in attempts (admin only). */
+export const cleanupSessions = publicFn({ method: 'POST', description: 'Removes long-expired sessions, sign-in codes and sign-in attempts (admin only)' })
+  .validator(z.object({ token: z.string() }))
+  .handler(async ({ data }) => {
+    await requireStaff(data.token, { roles: ['admin'] });
+    return cleanupExpiredAuth();
   });
