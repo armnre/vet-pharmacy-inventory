@@ -9,7 +9,7 @@ import { Switch } from '@project/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@project/components/ui/dialog';
 import { saveItem } from '../../../lib/admin.functions';
 import { getCatalog } from '../../../lib/ops.functions';
-import { listSuppliers } from '../../../lib/procurement.functions';
+import { listManufacturers, listSuppliers } from '../../../lib/procurement.functions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@project/components/ui/select';
 import { useSession } from '../../../lib/session';
 import { fa, normDigits } from '../../../lib/jalali';
@@ -25,8 +25,8 @@ export const Route = createFileRoute('/_app/more/items')({
   ),
 });
 
-type Form = { id?: string; name: string; category: string; unit: string; minStock: string; storage: string; withdrawalDays: string; unitPrice: string; reorderPoint: string; reorderQty: string; maxStock: string; controlled: boolean; coldChain: boolean; supplierId: string; active: boolean };
-const EMPTY: Form = { name: '', category: '', unit: '', minStock: '0', storage: '', withdrawalDays: '0', unitPrice: '0', reorderPoint: '0', reorderQty: '0', maxStock: '0', controlled: false, coldChain: false, supplierId: '', active: true };
+type Form = { id?: string; name: string; category: string; unit: string; minStock: string; storage: string; withdrawalDays: string; unitPrice: string; reorderPoint: string; reorderQty: string; maxStock: string; controlled: boolean; coldChain: boolean; supplierId: string; manufacturerId: string; active: boolean };
+const EMPTY: Form = { name: '', category: '', unit: '', minStock: '0', storage: '', withdrawalDays: '0', unitPrice: '0', reorderPoint: '0', reorderQty: '0', maxStock: '0', controlled: false, coldChain: false, supplierId: '', manufacturerId: '', active: true };
 const n = (s: string) => Number(normDigits(s) || 0);
 
 function Items() {
@@ -34,10 +34,12 @@ function Items() {
   const qc = useQueryClient();
   const items = useQuery({ queryKey: ['items', 'catalog'], queryFn: () => getCatalog({ data: { token: q.token } }) });
   const suppliers = useQuery({ queryKey: ['suppliers'], queryFn: () => listSuppliers({ data: { token: q.token } }) });
+  const makers = useQuery({ queryKey: ['manufacturers'], queryFn: () => listManufacturers({ data: { token: q.token } }) });
+  const makerName = (id: string) => makers.data?.find(m => m.id === id)?.name;
   const [form, setForm] = useState<Form | null>(null);
   const [search, setSearch] = useState('');
   const save = useMutation({
-    mutationFn: (f: Form) => saveItem({ data: { token: q.token, id: f.id, name: f.name.trim(), category: f.category, unit: f.unit, storage: f.storage, minStock: n(f.minStock), withdrawalDays: n(f.withdrawalDays), unitPrice: n(f.unitPrice), reorderPoint: n(f.reorderPoint), reorderQty: n(f.reorderQty), maxStock: n(f.maxStock), controlled: f.controlled, coldChain: f.coldChain, supplierId: f.supplierId || undefined, active: f.active } }),
+    mutationFn: (f: Form) => saveItem({ data: { token: q.token, id: f.id, name: f.name.trim(), category: f.category, unit: f.unit, storage: f.storage, minStock: n(f.minStock), withdrawalDays: n(f.withdrawalDays), unitPrice: n(f.unitPrice), reorderPoint: n(f.reorderPoint), reorderQty: n(f.reorderQty), maxStock: n(f.maxStock), controlled: f.controlled, coldChain: f.coldChain, supplierId: f.supplierId || undefined, manufacturerId: f.manufacturerId || undefined, active: f.active } }),
     onSuccess: () => {
       toast.success('ذخیره شد');
       setForm(null);
@@ -66,7 +68,7 @@ function Items() {
       ) : list.length ? (
         <div className="space-y-2">
           {list.map(i => (
-            <Card key={i.id} onClick={() => setForm({ id: i.id, name: i.name, category: i.category, unit: i.unit, storage: i.storage, minStock: String(i.minStock), withdrawalDays: String(i.withdrawalDays), unitPrice: String(i.unitPrice ?? 0), reorderPoint: String(i.reorderPoint), reorderQty: String(i.reorderQty), maxStock: String(i.maxStock), controlled: i.controlled, coldChain: i.coldChain, supplierId: i.supplierId, active: i.active })} className={i.active ? '' : 'opacity-60'}>
+            <Card key={i.id} onClick={() => setForm({ id: i.id, name: i.name, category: i.category, unit: i.unit, storage: i.storage, minStock: String(i.minStock), withdrawalDays: String(i.withdrawalDays), unitPrice: String(i.unitPrice ?? 0), reorderPoint: String(i.reorderPoint), reorderQty: String(i.reorderQty), maxStock: String(i.maxStock), controlled: i.controlled, coldChain: i.coldChain, supplierId: i.supplierId, manufacturerId: i.manufacturerId, active: i.active })} className={i.active ? '' : 'opacity-60'}>
               <div className="flex flex-wrap items-center gap-2">
                 <b className="min-w-0 flex-1">{i.name}</b>
                 {i.withdrawalDays > 0 && <Tag tone="warn">منع مصرف {fa(i.withdrawalDays)} روز</Tag>}
@@ -75,7 +77,7 @@ function Items() {
                 {!i.active && <Tag tone="muted">غیرفعال</Tag>}
               </div>
               <div className="mt-1 text-xs text-muted-foreground">
-                {[i.category, i.unit, i.storage].filter(Boolean).join(' · ')} · حداقل {fa(i.minStock)}
+                {[makerName(i.manufacturerId), i.category, i.unit, i.storage].filter(Boolean).join(' · ')} · حداقل {fa(i.minStock)}
               </div>
             </Card>
           ))}
@@ -99,8 +101,12 @@ function Items() {
                 {field('reorderQty', 'مقدار سفارش', true)}
                 {field('maxStock', 'حداکثر موجودی', true)}
               </div>
+              <Select value={form.manufacturerId || undefined} onValueChange={v => setForm({ ...form, manufacturerId: v })}>
+                <SelectTrigger className="h-[52px] rounded-2xl"><SelectValue placeholder="شرکت سازنده / برند" /></SelectTrigger>
+                <SelectContent dir="rtl">{(makers.data ?? []).filter(m => m.active || m.id === form.manufacturerId).map(m => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}</SelectContent>
+              </Select>
               <Select value={form.supplierId || undefined} onValueChange={v => setForm({ ...form, supplierId: v })}>
-                <SelectTrigger className="h-[52px] rounded-2xl"><SelectValue placeholder="تامین‌کنندهٔ پیش‌فرض" /></SelectTrigger>
+                <SelectTrigger className="h-[52px] rounded-2xl"><SelectValue placeholder="تامین‌کننده/فروشندهٔ پیش‌فرض" /></SelectTrigger>
                 <SelectContent dir="rtl">{(suppliers.data ?? []).map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
               </Select>
               <label className="flex min-h-12 items-center justify-between rounded-2xl border px-3">تحت کنترل (فقط مدیر) <Switch checked={form.controlled} disabled={!can('admin')} onCheckedChange={v => setForm({ ...form, controlled: v })} /></label>

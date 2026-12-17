@@ -30,13 +30,20 @@ function fromRow(row: { [k: string]: unknown }): AppSettings {
     geoAccuracyM: num(row.geoAccuracyM, SETTINGS_DEFAULTS.geoAccuracyM),
     geoAllowException: row.geoAllowException === true,
     geoAdminExempt: row.geoAdminExempt === true,
+    labelWidthMm: num(row.labelWidthMm, SETTINGS_DEFAULTS.labelWidthMm),
+    labelHeightMm: num(row.labelHeightMm, SETTINGS_DEFAULTS.labelHeightMm),
+    labelColumns: num(row.labelColumns, SETTINGS_DEFAULTS.labelColumns),
+    labelShowManufacturer: row.labelShowManufacturer !== false,
+    videoMaxSec: num(row.videoMaxSec, SETTINGS_DEFAULTS.videoMaxSec),
+    videoKeepDays: num(row.videoKeepDays, SETTINGS_DEFAULTS.videoKeepDays),
+    archiveAfterDays: num(row.archiveAfterDays, SETTINGS_DEFAULTS.archiveAfterDays),
   };
 }
 
 /** Reads the single settings row (5 s cache so a request never hammers the table). */
 export async function getSettings(): Promise<AppSettings> {
   if (cache && Date.now() - cache.at < TTL_MS) return cache.value;
-  const row = await zite.settings.findOne({ id: 'general' }).catch(() => undefined);
+  const row = await zite.settings.findOne({ filters: { key: 'general' } }).catch(() => undefined);
   const value = row ? fromRow(row as unknown as Record<string, unknown>) : { ...SETTINGS_DEFAULTS };
   cache = { at: Date.now(), value };
   return value;
@@ -60,11 +67,16 @@ export async function saveSettings(s: AppSettings) {
     geoAccuracyM: s.geoAccuracyM,
     geoAllowException: s.geoAllowException,
     geoAdminExempt: s.geoAdminExempt,
+    labelWidthMm: s.labelWidthMm,
+    labelHeightMm: s.labelHeightMm,
+    labelColumns: s.labelColumns,
+    labelShowManufacturer: s.labelShowManufacturer,
+    videoMaxSec: s.videoMaxSec,
+    videoKeepDays: s.videoKeepDays,
+    archiveAfterDays: s.archiveAfterDays,
     updatedAt: new Date().toISOString(),
   };
-  const row = await zite.settings.findOne({ id: 'general' }).catch(() => undefined);
-  if (row) await zite.settings.update({ id: 'general', record });
-  else await zite.settings.create({ record }); // "id" defaults to 'general' in SQL
+  await zite.settings.bulkCreate({ records: [{ key: 'general', ...record }], matchOn: ['key'] });
   invalidateSettings();
   return s;
 }

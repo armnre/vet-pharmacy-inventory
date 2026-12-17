@@ -11,6 +11,7 @@ import { listLocationsAdmin } from '../../../lib/admin.functions';
 import { getMapMeta } from '../../../lib/map.functions';
 import { createMap } from '../../../lib/mapLeaflet';
 import { ROLE_NAMES, type Role } from '../../../lib/constants';
+import { listRoles } from '../../../lib/admin.functions';
 import { useSession } from '../../../lib/session';
 import { fa } from '../../../lib/jalali';
 import { BackHeader } from '../../../components/BackHeader';
@@ -33,6 +34,7 @@ const sel = 'h-[52px] w-full rounded-2xl border-[1.5px] border-input bg-card px-
 function GeofencesPage() {
   const { q } = useSession();
   const qc = useQueryClient();
+  const customRoles = useQuery({ queryKey: ['roles'], queryFn: () => listRoles({ data: { token: q.token } }) });
   const fences = useQuery({ queryKey: ['geofences'], queryFn: () => listGeofences({ data: { token: q.token } }) });
   const locs = useQuery({ queryKey: ['locations', 'admin'], queryFn: () => listLocationsAdmin({ data: { token: q.token } }) });
   const meta = useQuery({ queryKey: ['map-meta'], queryFn: () => getMapMeta({ data: { token: q.token } }) });
@@ -126,6 +128,11 @@ function GeofencesPage() {
                     {ROLES.map(r => (
                       <option key={r} value={r}>
                         {ROLE_NAMES[r]}
+                      </option>
+                    ))}
+                    {(customRoles.data ?? []).map(r => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
                       </option>
                     ))}
                   </select>

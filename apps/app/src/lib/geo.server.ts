@@ -56,6 +56,9 @@ const exceptionOnly = (reason: string): GeoResult => ({
 export async function enforceOperationGeo(opts: {
   settings: AppSettings;
   role: string;
+  /** Custom role id: its own fences come first, and `geoRequired` false turns enforcement into record-only. */
+  customRoleId?: string;
+  geoRequired?: boolean;
   op: string;
   locationId: string;
   input?: GeoInput | null;
@@ -68,13 +71,13 @@ export async function enforceOperationGeo(opts: {
 
   const pos = validPosition(opts.input, now);
   const exceptionReason = opts.input?.exceptionReason?.trim() || null;
-  const exempt = settings.geoEnforce && settings.geoAdminExempt && role === 'admin';
+  const exempt = (settings.geoEnforce && settings.geoAdminExempt && role === 'admin') || opts.geoRequired === false;
   const wantException = Boolean(settings.geoAllowException && exceptionReason);
 
   // fences are only needed when we actually have a position to test
   const allFences: Fence[] = pos ? await loadFences() : [];
   const withFences = () => {
-    const { fences, source } = effectiveFences(role, locationId, allFences);
+    const { fences, source } = effectiveFences(opts.customRoleId ? [opts.customRoleId, role] : role, locationId, allFences);
     const m = pos ? measure(pos, fences) : { inside: false, distanceM: null as number | null, fence: null as Fence | null };
     return { source, m };
   };

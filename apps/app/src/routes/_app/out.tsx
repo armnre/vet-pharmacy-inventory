@@ -11,13 +11,13 @@ import { PackageMinus } from 'lucide-react';
 import { RequestsTab } from '../../components/out/RequestsTab';
 
 const TABS = [
-  { k: 'use', label: 'مصرف داخلی', icon: Syringe },
+  { k: 'use', label: 'ثبت مصرف', icon: Syringe },
   { k: 'send', label: 'ارسال جعبه', icon: Send },
-  { k: 'requests', label: 'درخواست', icon: ClipboardList },
+  { k: 'requests', label: 'درخواست دارو', icon: ClipboardList },
 ] as const;
 
 export const Route = createFileRoute('/_app/out')({
-  validateSearch: z.object({ tab: z.enum(['use', 'send', 'receive', 'requests']).optional() }),
+  validateSearch: z.object({ tab: z.enum(['use', 'send', 'receive', 'requests']).optional(), code: z.string().optional() }),
   component: () => (
     <RoleGate roles={['admin', 'keeper', 'branch']}>
       <Out />
@@ -27,14 +27,14 @@ export const Route = createFileRoute('/_app/out')({
 
 function Out() {
   const { can } = useSession();
-  const { tab = 'use' } = Route.useSearch();
+  const { tab = 'use', code } = Route.useSearch();
   const nav = useNavigate({ from: '/out' });
   if (tab === 'receive') return <Navigate to="/receive" search={{ mode: 'box' }} replace />;
   const tabs = TABS.filter(t => t.k !== 'send' || can('admin', 'keeper'));
   const cur = tabs.some(t => t.k === tab) ? tab : 'use';
   return (
     <div>
-      <PageHeader icon={PackageMinus} title="خروج و جابه‌جایی" subtitle="مصرف، ارسال جعبه و درخواست دارو" />
+      <PageHeader icon={PackageMinus} title="خروج و جابه‌جایی" subtitle="ثبت مصرف، ارسال جعبه و درخواست دارو از انبار" />
       <div className="mb-4 grid grid-cols-4 gap-1.5 rounded-2xl bg-muted p-1.5" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
         {tabs.map(t => (
           <button
@@ -47,7 +47,7 @@ function Out() {
           </button>
         ))}
       </div>
-      {cur === 'use' && <UseTab />}
+      {cur === 'use' && <UseTab initialCode={code} />}
       {cur === 'send' && <SendTab />}
       {cur === 'requests' && <RequestsTab />}
     </div>

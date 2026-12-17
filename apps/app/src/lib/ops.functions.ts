@@ -48,6 +48,7 @@ export const getCatalog = publicFn({ method: 'GET', description: 'Lists active d
       controlled: Boolean(i.controlled),
       coldChain: Boolean(i.coldChain),
       supplierId: i.supplierId ?? '',
+      manufacturerId: i.manufacturerId ?? '',
       active: i.active !== false,
     }));
   });
@@ -201,28 +202,48 @@ export const checkForUse = publicFn({ method: 'GET', description: 'Validates tha
     return pkgView(p, await itemsById(), st);
   });
 
-export const consumePackages = publicFn({ method: 'POST', description: 'Records internal consumption of whole packages' })
+const geoShape = z
+  .object({
+    lat: z.number().nullable().optional(),
+    lng: z.number().nullable().optional(),
+    accuracy: z.number().nullable().optional(),
+    at: z.string().nullable().optional(),
+    exceptionReason: z.string().max(300).nullable().optional(),
+  })
+  .optional();
+
+/** Step 1 of «ثبت مصرف»: tells the operator up front whether consumption is open where they stand. Writes nothing. */
+export const checkUseGeo = publicFn({ method: 'POST', description: 'Checks whether consumption is allowed at the current position before scanning' })
+  .validator(base.extend({ geo: geoShape }))
+  .handler(async ({ data }) => {
+    const { staff, loc } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
+    if (!staff.canConsume) return { ok: false, message: `نقش «${staff.roleTitle}» اجازهٔ ثبت مصرف ندارد` };
+    try {
+      const g = await enforceOperationGeo({ settings: await getSettings(), role: staff.role, customRoleId: staff.customRoleId, geoRequired: staff.geoRequired, op: 'use', locationId: loc!.id, input: data.geo as GeoInput | undefined });
+      return { ok: true, message: g?.insideFlag === false ? 'خارج از محدوده هستید؛ مصرف ثبت و علامت‌گذاری می‌شود' : 'مصرف در این محل باز است' };
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : 'خطا در بررسی موقعیت' };
+    }
+  });
+
+export const consumePackages = publicFn({ method: 'POST', description: 'Records consumption of whole packages: where, by whom, why' })
   .validator(
     base.extend({
       packageIds: z.array(z.string()).min(1).max(200),
       confirmWithdrawal: z.boolean(),
-      usedFor: z.string().trim().min(2, { error: 'مقصد مصرف را بنویسید' }).max(120),
-      geo: z
-        .object({
-          lat: z.number().nullable().optional(),
-          lng: z.number().nullable().optional(),
-          accuracy: z.number().nullable().optional(),
-          at: z.string().nullable().optional(),
-          exceptionReason: z.string().max(300).nullable().optional(),
-        })
-        .optional(),
+      usedFor: z.string().trim().min(2, { error: 'محل/دام مصرف را بنویسید' }).max(120),
+      consumer: z.string().trim().min(2, { error: 'مصرف‌کننده را مشخص کنید' }).max(120),
+      reason: z.string().trim().min(2, { error: 'علت مصرف را بنویسید' }).max(120),
+      note: z.string().trim().max(500).optional(),
+      geo: geoShape,
     }),
   )
   .handler(async ({ data }) => {
     const { staff, loc } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
+    if (!staff.canConsume) throw new ZiteError('FORBIDDEN', `نقش «${staff.roleTitle}» اجازهٔ ثبت مصرف ندارد`);
     const st = await getSettings();
     // Geofence first: a rejected operation must leave no trace on the packages.
-    const geo = await enforceOperationGeo({ settings: st, role: staff.role, op: 'use', locationId: loc!.id, input: data.geo as GeoInput | undefined });
+    const geo = await enforceOperationGeo({ settings: st, role: staff.role, customRoleId: staff.customRoleId, geoRequired: staff.geoRequired, op: 'use', locationId: loc!.id, input: data.geo as GeoInput | undefined });
     const ids = [...new Set(data.packageIds)];
     const [found, items] = await Promise.all([Promise.all(ids.map(id => zite.packages.findOne({ id }))), itemsById()]);
     const records = found.filter((p): p is NonNullable<typeof p> => Boolean(p));
@@ -235,15 +256,96 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
     if (w.length && !data.confirmWithdrawal) throw new ZiteError('BAD_REQUEST', 'تایید دوره منع مصرف لازم است');
     // Claim each package (atomic on PostgreSQL) so one package can't be consumed twice by two people.
     for (const p of records) await claimPackage(p.id, 'active', { status: 'used', usedFor: data.usedFor });
-    await logEvent(staff, {
+    const names = [...new Set(records.map(p => items.get(p.itemId ?? '')?.name ?? '—'))].join('، ');
+    const who = `${data.consumer} · علت: ${data.reason}`;
+    const log = await logEvent(staff, {
       type: 'use',
-      summary: `مصرف داخلی ${records.length} بسته در ${loc!.name} برای «${data.usedFor}»${w.length ? ` · منع مصرف: ${w.join('، ')}` : ''}`,
+      summary: `ثبت مصرف ${records.length} بسته (${names}) در ${loc!.name} برای «${data.usedFor}» · ${who}${w.length ? ` · منع مصرف: ${w.join('، ')}` : ''}`,
       locationId: loc!.id,
       packages: records,
-      text: `مصرف داخلی در ${loc!.name} برای «${data.usedFor}»${w.length ? ` · دوره منع مصرف تایید شد` : ''}`,
+      text: `مصرف در ${loc!.name} برای «${data.usedFor}» · ${who}${w.length ? ' · دوره منع مصرف تایید شد' : ''}`,
       geo,
     });
-    return { count: records.length };
+    const usage = await zite.usages.create({
+      record: {
+        summary: `${records.length} بسته ${names}`,
+        locationId: loc!.id,
+        staffId: staff.id,
+        staffName: staff.name,
+        roleTitle: staff.roleTitle,
+        consumer: data.consumer,
+        reason: data.reason,
+        usedFor: data.usedFor,
+        packageCount: records.length,
+        packageIds: JSON.stringify(records.map(p => p.id)),
+        note: data.note || null,
+        hasVideo: false,
+        insideFlag: geo?.insideFlag ?? null,
+        auditLogId: log.id,
+      },
+    });
+    return { count: records.length, usageId: usage.id };
+  });
+
+const VIDEO_RE = /^data:(video\/(?:webm|mp4|quicktime))(?:;[^,]*)?;base64,/;
+const MAX_VIDEO_BYTES = 12 * 1024 * 1024;
+
+/** Optional short video of opening / pouring / giving the drug, attached to a consumption record by its author. */
+export const attachUsageVideo = publicFn({ method: 'POST', description: 'Attaches an optional short video to a consumption record' })
+  .validator(base.extend({ usageId: z.string(), name: z.string().max(200), data: z.string().max(17_000_000), durationSec: z.number().min(0).max(120) }))
+  .handler(async ({ data }) => {
+    const { staff } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
+    const st = await getSettings();
+    const u = await zite.usages.findOne({ id: data.usageId });
+    if (!u || u.staffId !== staff.id) throw new ZiteError('NOT_FOUND', 'رکورد مصرف پیدا نشد');
+    const m = data.data.match(VIDEO_RE);
+    if (!m) throw new ZiteError('BAD_REQUEST', 'فرمت فیلم پشتیبانی نمی‌شود');
+    const size = Math.floor(((data.data.length - m[0].length) * 3) / 4);
+    if (size > MAX_VIDEO_BYTES) throw new ZiteError('BAD_REQUEST', 'حجم فیلم زیاد است؛ کوتاه‌تر ضبط کنید');
+    if (data.durationSec > st.videoMaxSec + 2) throw new ZiteError('BAD_REQUEST', `فیلم حداکثر ${st.videoMaxSec} ثانیه مجاز است`);
+    await zite.usageVideos.create({ record: { usageId: u.id, name: data.name, mimeType: m[1], size, durationSec: Math.round(data.durationSec), data: data.data } });
+    await zite.usages.update({ id: u.id, record: { hasVideo: true } });
+    return { ok: true };
+  });
+
+/** Consumption records for reports: where, who, why, and whether a video exists. */
+export const listUsages = publicFn({ method: 'GET', description: 'Lists consumption records with consumer, reason and video flag' })
+  .validator(z.object({ token: z.string(), loc: z.string().optional(), from: z.string().optional(), to: z.string().optional() }))
+  .handler(async ({ data }) => {
+    const { allowed, locs } = await requireStaff(data.token);
+    const ids = data.loc ? allowed.filter(l => l.id === data.loc).map(l => l.id) : allowed.map(l => l.id);
+    if (!ids.length) return [];
+    const { rows } = await zite.sql({
+      query: `SELECT "id", "summary", "locationId", "staffName", "roleTitle", "consumer", "reason", "usedFor", "packageCount", "note", "hasVideo", "insideFlag", "createdAt" FROM "Usages" WHERE "locationId" = ANY($1) AND ($2::text IS NULL OR "createdAt" >= $2::timestamptz) AND ($3::text IS NULL OR "createdAt" < ($3::date + 1)) ORDER BY "createdAt" DESC LIMIT 1000`,
+      params: [ids, data.from || null, data.to || null],
+    });
+    return (rows as { id: string; summary: string | null; locationId: string; staffName: string | null; roleTitle: string | null; consumer: string | null; reason: string | null; usedFor: string | null; packageCount: number | null; note: string | null; hasVideo: boolean | null; insideFlag: boolean | null; createdAt: string }[]).map(r => ({
+      id: r.id,
+      summary: r.summary ?? '',
+      location: locName(locs, r.locationId),
+      staffName: r.staffName ?? '',
+      roleTitle: r.roleTitle ?? '',
+      consumer: r.consumer ?? '',
+      reason: r.reason ?? '',
+      usedFor: r.usedFor ?? '',
+      packageCount: r.packageCount ?? 0,
+      note: r.note ?? '',
+      hasVideo: Boolean(r.hasVideo),
+      outside: r.insideFlag === false,
+      createdAt: String(r.createdAt),
+    }));
+  });
+
+/** Streams back a consumption video to people who can see that location. */
+export const getUsageVideo = publicFn({ method: 'GET', description: 'Returns the video of a consumption record' })
+  .validator(z.object({ token: z.string(), usageId: z.string() }))
+  .handler(async ({ data }) => {
+    const { allowed } = await requireStaff(data.token);
+    const u = await zite.usages.findOne({ id: data.usageId });
+    if (!u || !allowed.some(l => l.id === u.locationId)) throw new ZiteError('NOT_FOUND', 'فیلم پیدا نشد');
+    const v = await zite.usageVideos.findOne({ filters: { usageId: u.id } });
+    if (!v) throw new ZiteError('NOT_FOUND', 'فیلم پیدا نشد یا پس از مدت نگهداری پاک شده');
+    return { name: v.name ?? 'video', mimeType: v.mimeType ?? 'video/webm', data: v.data ?? '' };
   });
 
 export const disposePackage = publicFn({ method: 'POST', description: 'Disposes an expired or damaged package with a reason' })

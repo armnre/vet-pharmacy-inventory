@@ -1,0 +1,21 @@
+-- Phase I: manufacturers, dynamic roles, consumption records (+ optional video), label settings, archive.
+CREATE TABLE IF NOT EXISTS "Manufacturers" ("id" text PRIMARY KEY DEFAULT gen_random_uuid()::text, "name" text, "country" text, "phone" text, "notes" text, "active" boolean, "createdAt" timestamptz NOT NULL DEFAULT now());
+ALTER TABLE "Items" ADD COLUMN IF NOT EXISTS "manufacturerId" text;
+CREATE TABLE IF NOT EXISTS "Roles" ("id" text PRIMARY KEY DEFAULT gen_random_uuid()::text, "name" text, "baseRole" text, "geoRequired" boolean, "canRequest" boolean, "canConsume" boolean, "description" text, "active" boolean, "createdAt" timestamptz NOT NULL DEFAULT now());
+ALTER TABLE "Staff" ADD COLUMN IF NOT EXISTS "customRoleId" text;
+CREATE TABLE IF NOT EXISTS "Usages" ("id" text PRIMARY KEY DEFAULT gen_random_uuid()::text, "summary" text, "locationId" text, "staffId" text, "staffName" text, "roleTitle" text, "consumer" text, "reason" text, "usedFor" text, "packageCount" double precision, "packageIds" text, "note" text, "hasVideo" boolean, "insideFlag" boolean, "auditLogId" text, "createdAt" timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS "Usages_loc_createdAt_idx" ON "Usages" ("locationId", "createdAt" DESC);
+CREATE TABLE IF NOT EXISTS "UsageVideos" ("id" text PRIMARY KEY DEFAULT gen_random_uuid()::text, "usageId" text, "name" text, "mimeType" text, "size" double precision, "durationSec" double precision, "data" text, "createdAt" timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS "UsageVideos_usage_idx" ON "UsageVideos" ("usageId");
+ALTER TABLE "Settings" ADD COLUMN IF NOT EXISTS "key" text;
+UPDATE "Settings" SET "key" = 'general' WHERE "key" IS NULL;
+ALTER TABLE "Settings" ADD COLUMN IF NOT EXISTS "labelWidthMm" double precision;
+ALTER TABLE "Settings" ADD COLUMN IF NOT EXISTS "labelHeightMm" double precision;
+ALTER TABLE "Settings" ADD COLUMN IF NOT EXISTS "labelColumns" double precision;
+ALTER TABLE "Settings" ADD COLUMN IF NOT EXISTS "labelShowManufacturer" boolean;
+ALTER TABLE "Settings" ADD COLUMN IF NOT EXISTS "videoMaxSec" double precision;
+ALTER TABLE "Settings" ADD COLUMN IF NOT EXISTS "videoKeepDays" double precision;
+ALTER TABLE "Settings" ADD COLUMN IF NOT EXISTS "archiveAfterDays" double precision;
+CREATE TABLE IF NOT EXISTS "AuditLogArchive" ("id" text PRIMARY KEY DEFAULT gen_random_uuid()::text, "originalId" text, "summary" text, "type" text, "locationId" text, "toLocationId" text, "staffId" text, "staffName" text, "packageCount" double precision, "originalCreatedAt" text, "archivedAt" timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS "PackageEventsArchive" ("id" text PRIMARY KEY DEFAULT gen_random_uuid()::text, "originalId" text, "text" text, "packageId" text, "type" text, "locationId" text, "staffName" text, "originalCreatedAt" text, "archivedAt" timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS "PackageEventsArchive_pkg_idx" ON "PackageEventsArchive" ("packageId");

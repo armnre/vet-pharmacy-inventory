@@ -33,9 +33,9 @@ export type FenceSource = 'role' | 'site' | 'none';
  * a fence for the user's role wins; otherwise the site (operation location) fences;
  * with none of them the operation is unrestricted.
  */
-export function effectiveFences(role: string, locationId: string, all: Fence[]): { fences: Fence[]; source: FenceSource } {
+export function effectiveFences(role: string | string[], locationId: string, all: Fence[]): { fences: Fence[]; source: FenceSource } {
   const active = all.filter(f => f.active !== false && Number.isFinite(f.lat) && Number.isFinite(f.lng) && f.radiusM > 0);
-  const roleFences = active.filter(f => f.scopeType === 'role' && f.scopeId === role);
+  const roleFences = active.filter(f => f.scopeType === 'role' && (Array.isArray(role) ? role : [role]).includes(f.scopeId));
   if (roleFences.length) return { fences: roleFences, source: 'role' };
   const siteFences = active.filter(f => f.scopeType === 'site' && f.scopeId === locationId);
   if (siteFences.length) return { fences: siteFences, source: 'site' };

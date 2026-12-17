@@ -46,6 +46,13 @@ export type AppSettings = {
   geoAccuracyM: number;
   geoAllowException: boolean;
   geoAdminExempt: boolean;
+  labelWidthMm: number;
+  labelHeightMm: number;
+  labelColumns: number;
+  labelShowManufacturer: boolean;
+  videoMaxSec: number;
+  videoKeepDays: number;
+  archiveAfterDays: number;
 };
 
 export const SETTINGS_DEFAULTS: AppSettings = {
@@ -60,6 +67,13 @@ export const SETTINGS_DEFAULTS: AppSettings = {
   geoAccuracyM: 150,
   geoAllowException: false,
   geoAdminExempt: true,
+  labelWidthMm: 50,
+  labelHeightMm: 30,
+  labelColumns: 4,
+  labelShowManufacturer: true,
+  videoMaxSec: 30,
+  videoKeepDays: 90,
+  archiveAfterDays: 365,
 };
 
 export type EffStatus = 'active' | 'near' | 'expired' | 'boxed' | 'transit' | 'used' | 'disposed' | 'recalled' | 'missing';

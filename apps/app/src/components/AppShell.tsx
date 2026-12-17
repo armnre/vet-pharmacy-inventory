@@ -48,7 +48,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="min-w-0">
             <b className="block truncate text-[17px] font-extrabold">انبار دارویی</b>
             <small className="block truncate text-xs text-muted-foreground">
-              {me.name} · {ROLE_NAMES[me.role]}
+              {me.name} · {me.roleTitle ?? ROLE_NAMES[me.role]}
             </small>
           </div>
           </div>

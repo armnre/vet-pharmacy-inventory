@@ -80,6 +80,7 @@ export const createRequest = publicFn({ method: 'POST', description: 'Sends a dr
   .validator(base.extend({ toLocationId: z.string().min(1, { error: 'مقصد درخواست را انتخاب کنید' }), itemId: z.string().min(1, { error: 'دارو را انتخاب کنید' }), quantity: qty, note: z.string().max(1000).optional(), files: z.array(file).max(3).default([]) }))
   .handler(async ({ data }) => {
     const { staff, loc, locs } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
+    if (!staff.canRequest) throw new ZiteError('FORBIDDEN', `نقش «${staff.roleTitle}» اجازهٔ ثبت درخواست دارو ندارد`);
     if (loc!.isCentral) throw new ZiteError('BAD_REQUEST', 'انبار مرکزی درخواست ثبت نمی‌کند');
     const to = sourcesFor(locs, loc!).find(l => l.id === data.toLocationId);
     if (!to) throw new ZiteError('BAD_REQUEST', 'از این محل نمی‌توان درخواست کرد');

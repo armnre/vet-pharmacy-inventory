@@ -13,10 +13,13 @@ import { BackHeader } from '../../../components/BackHeader';
 import { RoleGate, ListSkeleton } from '../../../components/RoleGate';
 import { Empty } from '../../../components/ui-bits';
 import { JalaliPicker } from '../../../components/JalaliPicker';
+import { UsageVideos } from '../../../components/UsageVideos';
 
 const KINDS = {
   stock: 'موجودی فعلی',
   movements: 'گردش کالا',
+  outflow: 'خروج کالا (مصرف، ارسال، معدوم)',
+  usage: 'ثبت‌های مصرف (مصرف‌کننده، علت، فیلم)',
   expiry: 'نزدیک انقضا و منقضی',
   low: 'کمبود موجودی',
   shipments: 'جعبه‌ها و مغایرت‌ها',
@@ -27,10 +30,10 @@ const KINDS = {
   system: 'لاگ سیستم (ورود کاربران و تغییرات مدیریتی)',
 } as const;
 type Kind = keyof typeof KINDS;
-const DATED: Kind[] = ['movements', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system'];
+const DATED: Kind[] = ['movements', 'outflow', 'usage', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system'];
 
 export const Route = createFileRoute('/_app/more/reports')({
-  validateSearch: z.object({ kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system']).optional() }),
+  validateSearch: z.object({ kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system', 'outflow', 'usage']).optional() }),
   component: () => (
     <RoleGate roles={['admin', 'keeper', 'viewer']}>
       <Reports />
@@ -111,6 +114,7 @@ function Reports() {
           )}
         </div>
       )}
+      {kind === 'usage' && <UsageVideos locationId={locationId || undefined} />}
       <div className="mt-4">
         {!rep.data ? (
           <ListSkeleton />
