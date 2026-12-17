@@ -41,16 +41,39 @@ export const saveStaff = publicFn({ method: 'POST', description: 'Creates or upd
     return { ok: true };
   });
 
+/** Readable temporary password: no look-alike characters. */
+function tempPassword() {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+  return Array.from(crypto.getRandomValues(new Uint8Array(10)), b => abc[b % abc.length]).join('');
+}
+
+export const resetStaffPassword = publicFn({ method: 'POST', description: 'Gives a staff member a temporary password they must change at next sign-in' })
+  .validator(tok.extend({ id: z.string() }))
+  .handler(async ({ data }) => {
+    const { staff: me } = await admin(data.token);
+    const s = await zite.staff.findOne({ id: data.id });
+    if (!s) throw new ZiteError('NOT_FOUND', 'کاربر پیدا نشد');
+    let username = s.username || (s.phone ?? '').replace(/\D/g, '');
+    const dup = username ? await zite.staff.findOne({ filters: { username } }) : undefined;
+    if (!username || (dup && dup.id !== s.id)) username = `u${(s.phone ?? '').replace(/\D/g, '').slice(-6) || s.id.slice(0, 6)}`;
+    const password = tempPassword();
+    await zite.staff.update({ id: s.id, record: { username, passwordHash: await hashPassword(password), mustChangePassword: true } });
+    const { records: sessions } = await zite.sessions.findAll({ filters: { staffId: s.id }, limit: 500 });
+    await Promise.all(sessions.map(r => zite.sessions.delete({ id: r.id })));
+    await logEvent(me, { type: 'admin', summary: `رمز موقت برای ${s.name ?? ''}` });
+    return { username, password };
+  });
+
 export const changeMyPassword = publicFn({ method: 'POST', description: 'Changes the signed-in staff member\'s username and password' })
   .validator(tok.extend({ current: z.string().max(200), username: z.string().min(3).max(50), password: z.string().min(8, { error: 'رمز حداقل ۸ کاراکتر باشد' }).max(200) }))
   .handler(async ({ data }) => {
-    const { staff: me } = await requireStaff(data.token);
+    const { staff: me } = await requireStaff(data.token, { allowPendingPassword: true });
     const rec = await zite.staff.findOne({ id: me.id });
     if (rec?.passwordHash && !(await verifyPassword(data.current, rec.passwordHash))) throw new ZiteError('UNAUTHORIZED', 'رمز فعلی نادرست است');
     const username = data.username.trim().toLowerCase();
     const dup = await zite.staff.findOne({ filters: { username } });
     if (dup && dup.id !== me.id) throw new ZiteError('CONFLICT', 'این نام کاربری گرفته شده است');
-    await zite.staff.update({ id: me.id, record: { username, passwordHash: await hashPassword(data.password) } });
+    await zite.staff.update({ id: me.id, record: { username, passwordHash: await hashPassword(data.password), mustChangePassword: false } });
     await logEvent(me, { type: 'admin', summary: 'تغییر نام کاربری/رمز عبور' });
     return { ok: true };
   });

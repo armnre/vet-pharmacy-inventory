@@ -7,6 +7,7 @@ import { clearToken, useSession } from '../lib/session';
 import { ROLE_NAMES, type Role } from '../lib/constants';
 import { signOut } from '../lib/auth.functions';
 import { useConfirm } from './useConfirm';
+import { ChangePassword } from './ChangePassword';
 import { InstallPrompt, OfflineBanner } from './PwaBits';
 
 const TABS: { to: string; label: string; icon: typeof Home; roles: Role[] }[] = [
@@ -70,6 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      {me.mustChangePassword && <ChangePassword forced />}
       <main className="print-area mx-auto max-w-2xl px-4 pb-32 pt-4 lg:max-w-6xl lg:px-8">{children}</main>
       <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto flex max-w-2xl gap-1 p-1.5 lg:max-w-3xl">

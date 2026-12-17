@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { CheckCircle2, ChevronLeft } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
-import { checkInbound, getShipping, receiveShipment } from '../../lib/shipping.functions';
+import { checkInbound, findInboundBox, getShipping, receiveShipment } from '../../lib/shipping.functions';
 import { useSession } from '../../lib/session';
 import { dateTimeFa, fa } from '../../lib/jalali';
 import { Card, Empty, Row, Serial } from '../ui-bits';
@@ -33,6 +33,8 @@ export function InboundTab() {
     onError: onErr,
   });
 
+  const find = useMutation({ mutationFn: (code: string) => findInboundBox({ data: { ...q, code } }), onSuccess: r => setBoxId(r.id), onError: onErr });
+
   if (!data.data) return <ListSkeleton />;
   const box = data.data.incoming.find(b => b.id === boxId);
 
@@ -40,21 +42,19 @@ export function InboundTab() {
     return (
       <div className="space-y-3">
         <ScanInput
-          placeholder="QR جعبه را اسکن کنید (BOX-…)"
+          placeholder="برچسب جعبه را اسکن کنید یا از فهرست زیر انتخاب کنید"
           label="باز کردن"
-          onCode={c => {
-            const code = c.toUpperCase().replace(/\s/g, '');
-            const b = data.data!.incoming.find(x => x.code === code || x.code === code.replace(/^BOX(\d)/, 'BOX-$1'));
-            if (b) setBoxId(b.id);
-            else toast.error('این جعبه در انتظار دریافت در این محل نیست');
-          }}
+          busy={find.isPending}
+          onCode={c => find.mutateAsync(c).catch(() => {})}
         />
         {data.data.incoming.length ? (
           data.data.incoming.map(b => (
             <Card key={b.id} onClick={() => setBoxId(b.id)} className="flex items-center justify-between gap-2">
               <div>
                 <Serial>{b.code}</Serial> از {b.from}
-                <div className="text-xs text-muted-foreground">{fa(b.packages.length)} بسته · ارسال {dateTimeFa(b.sentAt)}</div>
+                <div className="text-xs text-muted-foreground">{fa(b.packages.length)} بسته · ارسال {dateTimeFa(b.sentAt)}{b.sender && <> · فرستنده: {b.sender}</>}</div>
+                {b.recipient && <div className="text-xs text-muted-foreground">تحویل‌گیرنده: {b.recipient}</div>}
+                {b.note && <div className="text-xs text-muted-foreground">توضیح: {b.note}</div>}
               </div>
               <ChevronLeft className="h-5 w-5 text-muted-foreground" />
             </Card>
@@ -78,6 +78,9 @@ export function InboundTab() {
     <div className="space-y-3">
       <Card>
         <Serial>{box.code}</Serial> از {box.from}
+        {box.sender && <div className="text-sm">فرستنده: {box.sender}</div>}
+        {box.recipient && <div className="text-sm">تحویل‌گیرنده: {box.recipient}</div>}
+        {box.note && <div className="text-sm">توضیح: {box.note}</div>}
         <div className="text-sm text-muted-foreground">محتویات را با جعبه فیزیکی مقایسه کنید.</div>
       </Card>
       <Card className="py-1">

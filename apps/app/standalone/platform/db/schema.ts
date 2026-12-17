@@ -53,6 +53,7 @@ export type StaffRecordType = {
   active?: boolean;
   username?: string;
   passwordHash?: string;
+  mustChangePassword?: boolean;
 };
 
 /** What you may write when creating or updating a record in the "Staff" table. */
@@ -64,6 +65,7 @@ export type StaffRecordInput = {
   active: string | boolean | null;
   username: string | null;
   passwordHash: string | null;
+  mustChangePassword?: string | boolean | null;
 };
 
 /** A record in the "Sessions" table, as it is read back. */
@@ -370,6 +372,14 @@ export type ShipmentsRecordType = {
   sentAt?: string;
   /** "Received At". Date+time field (ISO 8601 timestamp), null when unset, date: "local" format, time: 12h */
   receivedAt?: string;
+  labelCode?: string;
+  note?: string;
+  recipientStaffId?: string;
+  recipientName?: string;
+  senderName?: string;
+  senderRole?: string;
+  receiverName?: string;
+  receiverRole?: string;
   /** Read-only. "Created At". Auto-set when record was created (ISO 8601) */
   createdAt?: string;
 };
@@ -384,6 +394,14 @@ export type ShipmentsRecordInput = {
   checkedIds: string | null;
   sentAt: string | Date | null;
   receivedAt: string | Date | null;
+  labelCode?: string | null;
+  note?: string | null;
+  recipientStaffId?: string | null;
+  recipientName?: string | null;
+  senderName?: string | null;
+  senderRole?: string | null;
+  receiverName?: string | null;
+  receiverRole?: string | null;
 };
 
 /** A record in the "Requests" table, as it is read back. */
@@ -492,7 +510,8 @@ export const TABLES = {
     "locationIds": "text",
     "active": "boolean",
     "username": "text",
-    "passwordHash": "text"
+    "passwordHash": "text",
+    "mustChangePassword": "boolean"
   },
   "Sessions": {
     "token": "text",
@@ -585,6 +604,14 @@ export const TABLES = {
     "checkedIds": "text",
     "sentAt": "text",
     "receivedAt": "text",
+    "labelCode": "text",
+    "note": "text",
+    "recipientStaffId": "text",
+    "recipientName": "text",
+    "senderName": "text",
+    "senderRole": "text",
+    "receiverName": "text",
+    "receiverRole": "text",
     "createdAt": "created"
   },
   "Requests": {

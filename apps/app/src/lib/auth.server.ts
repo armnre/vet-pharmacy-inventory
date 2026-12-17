@@ -3,7 +3,7 @@ import { ZiteError } from 'zitejs/start';
 import type { Role } from './constants';
 import { sha256 } from './crypto.server';
 
-export type Staff = { id: string; name: string; phone: string; role: Role; locationIds: string[] };
+export type Staff = { id: string; name: string; phone: string; role: Role; locationIds: string[]; mustChangePassword: boolean };
 export type Loc = { id: string; name: string; kind: string; parentId: string; isCentral: boolean; active: boolean };
 
 export const parseIds = (s?: string): string[] => {
@@ -30,14 +30,15 @@ export async function allLocations(): Promise<Loc[]> {
 export type Ctx = { staff: Staff; locs: Loc[]; allowed: Loc[]; loc?: Loc };
 
 /** Resolves the session token to a staff member, enforcing role and location access. */
-export async function requireStaff(token: string, opts: { roles?: Role[]; loc?: string } = {}): Promise<Ctx> {
+export async function requireStaff(token: string, opts: { roles?: Role[]; loc?: string; allowPendingPassword?: boolean } = {}): Promise<Ctx> {
   const session = token ? await zite.sessions.findOne({ filters: { token: await sha256(token) } }) : undefined;
   if (!session || !session.expiresAt || Date.parse(session.expiresAt) < Date.now()) {
     throw new ZiteError('UNAUTHORIZED', 'نشست شما منقضی شده؛ دوباره وارد شوید');
   }
   const [s, locs] = await Promise.all([zite.staff.findOne({ id: session.staffId }), allLocations()]);
   if (!s || s.active === false) throw new ZiteError('UNAUTHORIZED', 'حساب کاربری غیرفعال است');
-  const staff: Staff = { id: s.id, name: s.name ?? '', phone: s.phone ?? '', role: (s.role as Role) ?? 'viewer', locationIds: parseIds(s.locationIds) };
+  const staff: Staff = { id: s.id, name: s.name ?? '', phone: s.phone ?? '', role: (s.role as Role) ?? 'viewer', locationIds: parseIds(s.locationIds), mustChangePassword: Boolean(s.mustChangePassword) };
+  if (staff.mustChangePassword && !opts.allowPendingPassword) throw new ZiteError('FORBIDDEN', 'ابتدا رمز موقت خود را عوض کنید');
   const active = locs.filter(l => l.active);
   const allowed =
     staff.role === 'admin' || staff.role === 'viewer'

@@ -2,12 +2,12 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Plus } from 'lucide-react';
+import { KeyRound, Plus } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Switch } from '@project/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@project/components/ui/dialog';
-import { listStaff, saveStaff, setStaffActive } from '../../../lib/admin.functions';
+import { listStaff, resetStaffPassword, saveStaff, setStaffActive } from '../../../lib/admin.functions';
 import { useSession } from '../../../lib/session';
 import { ROLE_NAMES, type Role } from '../../../lib/constants';
 import { BackHeader } from '../../../components/BackHeader';
@@ -41,6 +41,12 @@ function Users() {
     },
     onError: e => setErr(e.message),
   });
+  const [temp, setTemp] = useState<{ name: string; username: string; password: string } | null>(null);
+  const reset = useMutation({
+    mutationFn: async (v: { id: string; name: string }) => ({ name: v.name, ...(await resetStaffPassword({ data: { token: q.token, id: v.id } })) }),
+    onSuccess: setTemp,
+    onError: e => toast.error(e.message),
+  });
   const toggle = useMutation({
     mutationFn: (v: { id: string; active: boolean }) => setStaffActive({ data: { token: q.token, ...v } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['staff'] }),
@@ -69,6 +75,7 @@ function Users() {
                   {s.name}
                 </button>
                 <Tag tone="info">{ROLE_NAMES[s.role as Role]}</Tag>
+                {s.id !== me.id && <Button variant="outline" className="h-10 rounded-xl px-3 text-xs" disabled={reset.isPending} onClick={() => reset.mutate({ id: s.id, name: s.name })}><KeyRound className="h-4 w-4" /> رمز موقت</Button>}
                 {s.id !== me.id && <Switch checked={s.active} onCheckedChange={v => toggle.mutate({ id: s.id, active: v })} aria-label="فعال" />}
               </div>
               <div className="mt-1 text-xs text-muted-foreground">
@@ -78,6 +85,21 @@ function Users() {
           ))}
         </div>
       )}
+      <Dialog open={Boolean(temp)} onOpenChange={v => !v && setTemp(null)}>
+        <DialogContent dir="rtl" className="w-[94%] max-w-sm rounded-3xl">
+          <DialogHeader className="text-right sm:text-right"><DialogTitle>رمز موقت {temp?.name}</DialogTitle></DialogHeader>
+          {temp && (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">این اطلاعات را به کاربر بدهید. بار اول که وارد شود باید رمز را عوض کند. این رمز دوباره نشان داده نمی‌شود.</p>
+              <div className="space-y-1 rounded-2xl bg-secondary p-3 font-mono text-base" dir="ltr">
+                <div>username: <b>{temp.username}</b></div>
+                <div>password: <b>{temp.password}</b></div>
+              </div>
+              <Button className="h-12 w-full rounded-xl" onClick={() => navigator.clipboard?.writeText(`نام کاربری: ${temp.username}\nرمز موقت: ${temp.password}`).then(() => toast.success('کپی شد'))}>کپی</Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog open={Boolean(form)} onOpenChange={v => !v && setForm(null)}>
         <DialogContent dir="rtl" className="max-h-[90dvh] w-[94%] max-w-md overflow-y-auto rounded-3xl">
           <DialogHeader className="text-right sm:text-right"><DialogTitle>{form?.id ? 'ویرایش کاربر' : 'کاربر جدید'}</DialogTitle></DialogHeader>
