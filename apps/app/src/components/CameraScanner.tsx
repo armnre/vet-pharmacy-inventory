@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
+import { createQrDetector } from './qr-detector';
 
 /** Full-screen camera that reads QR codes. In continuous mode it keeps scanning (ignoring repeats). */
 export function CameraScanner({ onCode, onClose, continuous }: { onCode: (code: string) => void; onClose: () => void; continuous?: boolean }) {
@@ -18,9 +19,19 @@ export function CameraScanner({ onCode, onClose, continuous }: { onCode: (code: 
     let lastAt = 0;
     (async () => {
       try {
-        const { BarcodeDetector } = await import('barcode-detector/pure');
-        const detector = new BarcodeDetector({ formats: ['qr_code'] });
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (!navigator.mediaDevices?.getUserMedia) {
+          toast.error('این مرورگر به دوربین دسترسی ندارد. سایت را با Chrome یا Safari باز کنید (نه داخل تلگرام/ایتا/بله)');
+          close.current();
+          return;
+        }
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      } catch {
+        toast.error('اجازه دوربین داده نشد؛ از تنظیمات مرورگر اجازه دوربین را بدهید یا سریال را تایپ کنید');
+        close.current();
+        return;
+      }
+      try {
+        const detector = await createQrDetector();
         if (!video.current) return;
         video.current.srcObject = stream;
         await video.current.play();
@@ -42,10 +53,11 @@ export function CameraScanner({ onCode, onClose, continuous }: { onCode: (code: 
           } catch {
             /* frame not ready */
           }
-          await new Promise(r => setTimeout(r, 200));
+          await new Promise(r => setTimeout(r, 150));
         }
-      } catch {
-        toast.error('دسترسی به دوربین ممکن نشد؛ سریال را تایپ کنید');
+      } catch (e) {
+        console.error('QR reader failed to start', e);
+        toast.error('خواننده QR بالا نیامد؛ صفحه را یک بار تازه کنید یا سریال را تایپ کنید');
         close.current();
       }
     })();
