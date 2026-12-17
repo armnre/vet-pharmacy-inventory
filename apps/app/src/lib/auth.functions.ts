@@ -112,11 +112,12 @@ export const verifyOtp = publicFn({ method: 'POST', description: 'Checks a demo 
 export const getMe = publicFn({ method: 'GET', description: 'Returns the signed-in staff member, their role and allowed locations' })
   .validator(tok)
   .handler(async ({ data }) => {
-    const { staff, allowed, locs } = await requireStaff(data.token);
+    const { staff, allowed, locs } = await requireStaff(data.token, { allowPendingPassword: true });
     return {
       id: staff.id,
       name: staff.name,
       role: staff.role,
+      mustChangePassword: Boolean(staff.mustChangePassword),
       allowed: allowed.map(l => ({ id: l.id, name: l.name, kind: l.kind, isCentral: l.isCentral, parentId: l.parentId })),
       locations: locs.filter(l => l.active).map(l => ({ id: l.id, name: l.name, kind: l.kind, isCentral: l.isCentral, parentId: l.parentId })),
     };

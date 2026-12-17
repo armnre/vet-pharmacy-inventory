@@ -97,9 +97,19 @@ describe.skipIf(!enabled)('server functions under concurrency (B8/B9)', async ()
     const serial = (await zite.packages.findOne({ id }))!.serialNo;
     await add({ data: { token, loc, shipmentId: box.id, code: `P-${serial}` } });
     const b = await zite.shipments.findOne({ id: box.id });
-    const r = await settle(10, () => send({ data: { token, loc, shipmentId: box.id, boxCode: `BOX-${b!.boxNo}` } }));
+    expect(b?.status).toBe('pack');
+    const labels = (await (ship.generateBoxLabels as unknown as Call)({ data: { token, count: 1 } })) as { code: string; qr: string }[];
+    const r = await settle(10, () => send({ data: { token, loc, shipmentId: box.id, to: dest, labelCode: labels[0].qr, note: 'تست' } }));
     console.log(`send x10 → ok=${r.ok} rejected=${r.failed.length} (${String(r.failed[0]?.reason?.message ?? '')})`);
     expect(r.ok).toBe(1);
     expect((await zite.packages.findOne({ id }))?.status).toBe('transit');
+    const sent = await zite.shipments.findOne({ id: box.id });
+    expect(sent?.labelCode).toBe(labels[0].code);
+    expect(sent?.toLocationId).toBe(dest);
+    expect(sent?.senderName).toBeTruthy();
+    // the same raw label can't go on a second box
+    const box2 = (await create({ data: { token, loc } })) as { id: string };
+    await add({ data: { token, loc, shipmentId: box2.id, code: `P-${(await zite.packages.findOne({ id: await newPackage() }))!.serialNo}` } });
+    await expect(send({ data: { token, loc, shipmentId: box2.id, to: dest, labelCode: labels[0].qr } })).rejects.toThrow();
   });
 });
