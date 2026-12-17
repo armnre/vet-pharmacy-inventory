@@ -61,7 +61,7 @@ export const getDashboard = publicFn({ method: 'GET', description: 'KPIs, alerts
       zite.packages.findAll({ filters: { locationId: loc!.id, status: { in: ['active', 'recalled', 'boxed'] } }, limit: 2000 }),
       zite.items.findAll({ filters: { active: true }, limit: 2000 }),
       zite.shipments.findAll({ filters: { status: 'sent' }, limit: 500 }),
-      loc!.isCentral && staff.role !== 'viewer' ? zite.requests.findAll({ filters: { status: 'new' }, limit: 500 }) : Promise.resolve({ records: [] }),
+      staff.role !== 'viewer' ? zite.sql({ query: `SELECT count(*)::int AS n FROM "Requests" WHERE "status" IN ('new', 'ok') AND ("toLocationId" = $1 OR ("toLocationId" IS NULL AND $2))`, params: [loc!.id, loc!.isCentral] }) : Promise.resolve({ rows: [{ n: 0 }] }),
       zite.auditLog.findAll({ filters: { locationId: loc!.id }, sort: [{ field: 'createdAt', direction: 'desc' }], limit: 8 }),
     ]);
     const active = pk.records.filter(p => p.status === 'active');
@@ -88,7 +88,7 @@ export const getDashboard = publicFn({ method: 'GET', description: 'KPIs, alerts
       low,
       incoming,
       stale,
-      pendingRequests: reqs.records.length,
+      pendingRequests: Number((reqs.rows[0] as { n?: number } | undefined)?.n ?? 0),
       boxed: pk.records.filter(p => p.status === 'boxed').length,
       recent: log.records.map(l => ({ id: l.id, type: l.type ?? '', summary: l.summary ?? '', staffName: l.staffName ?? '', createdAt: l.createdAt ?? '', to: locName(locs, l.toLocationId) })),
     };

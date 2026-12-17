@@ -416,6 +416,14 @@ export type RequestsRecordType = {
   status?: "new" | "prep" | "sent" | "done" | "rej" | string;
   note?: string;
   staffId?: string;
+  toLocationId?: string;
+  approvedQty?: number;
+  staffName?: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  decisionNote?: string;
+  fileCount?: number;
+  updatedAt?: string;
   /** Read-only. "Created At". Auto-set when record was created (ISO 8601) */
   createdAt?: string;
 };
@@ -428,7 +436,18 @@ export type RequestsRecordInput = {
   status: "new" | "prep" | "sent" | "done" | "rej" | string | null;
   note: string | null;
   staffId: string | null;
+  toLocationId?: string | null;
+  approvedQty?: string | number | null;
+  staffName?: string | null;
+  decidedBy?: string | null;
+  decidedAt?: string | null;
+  decisionNote?: string | null;
+  fileCount?: string | number | null;
+  updatedAt?: string | null;
 };
+
+export type RequestFilesRecordType = { id: string; requestId?: string; name?: string; mimeType?: string; size?: number; data?: string; createdAt?: string };
+export type RequestFilesRecordInput = { requestId?: string | null; name?: string | null; mimeType?: string | null; size?: string | number | null; data?: string | null };
 
 /** A record in the "Recalls" table, as it is read back. */
 export type RecallsRecordType = {
@@ -621,7 +640,7 @@ export const TABLES = {
     "quantity": "number",
     "status": "text",
     "note": "text",
-    "staffId": "text",
+    "staffId": "text", "toLocationId": "text", "approvedQty": "number", "staffName": "text", "decidedBy": "text", "decidedAt": "text", "decisionNote": "text", "fileCount": "number", "updatedAt": "text",
     "createdAt": "created"
   },
   "Recalls": {
@@ -673,7 +692,8 @@ export const TABLES = {
   "Notifications": { "kind": "text", "severity": "text", "title": "text", "body": "text", "dedupeKey": "text", "locationId": "text", "read": "boolean", "createdAt": "created" },
   "ApiKeys": { "name": "text", "prefix": "text", "keyHash": "text", "scopes": "text", "active": "boolean", "lastUsedAt": "text", "createdAt": "created" },
   "Invoices": { "receiptNo": "serial", "invoiceNo": "text", "invoiceDate": "text", "supplierId": "text", "supplierName": "text", "locationId": "text", "purchaseOrderId": "text", "lines": "text", "subtotal": "number", "discount": "number", "tax": "number", "total": "number", "note": "text", "ocrUsed": "boolean", "fileCount": "number", "staffId": "text", "staffName": "text", "createdAt": "created" },
-  "InvoiceFiles": { "invoiceId": "text", "name": "text", "mimeType": "text", "size": "number", "data": "text", "createdAt": "created" }
+  "InvoiceFiles": { "invoiceId": "text", "name": "text", "mimeType": "text", "size": "number", "data": "text", "createdAt": "created" },
+  "RequestFiles": { "requestId": "text", "name": "text", "mimeType": "text", "size": "number", "data": "text", "createdAt": "created" }
 } as const satisfies Record<string, Record<string, ColumnKind>>;
 
 export const CLIENT_TABLES = {
@@ -698,5 +718,6 @@ export const CLIENT_TABLES = {
   "notifications": "Notifications",
   "apiKeys": "ApiKeys",
   "invoices": "Invoices",
-  "invoiceFiles": "InvoiceFiles"
+  "invoiceFiles": "InvoiceFiles",
+  "requestFiles": "RequestFiles"
 } as const;
