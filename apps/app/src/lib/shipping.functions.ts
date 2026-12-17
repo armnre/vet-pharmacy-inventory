@@ -122,7 +122,7 @@ export const cancelShipment = publicFn({ method: 'POST', description: 'Deletes a
     const { records } = await zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 1 });
     if (records.length) throw new ZiteError('CONFLICT', 'ابتدا بسته‌ها را از جعبه خارج کنید');
     await zite.shipments.delete({ id: b.id });
-    if (b.requestId) await zite.requests.update({ id: b.requestId, record: { status: 'new' } });
+    if (b.requestId) await zite.requests.update({ id: b.requestId, record: { status: 'ok' } });
     return { ok: true };
   });
 
@@ -214,67 +214,4 @@ export const receiveShipment = publicFn({ method: 'POST', description: 'Confirms
     await logEvent(staff, { type: 'receive', summary: `دریافت ${code} از ${locName(locs, b.fromLocationId)}${miss.length ? ` (${miss.length} مغایرت)` : ''}`, locationId: loc!.id, packages: got, text: `دریافت در ${loc!.name}` });
     if (miss.length) await logEvent(staff, { type: 'missing', summary: `مفقودی ${miss.length} بسته در دریافت ${code}`, locationId: loc!.id, packages: miss, text: `مفقود در دریافت ${code}` });
     return { missing: miss.length };
-  });
-
-/* ---------- Requests ---------- */
-
-export const getRequests = publicFn({ method: 'GET', description: 'Drug requests for a location, plus incoming ones for central warehouses' })
-  .validator(base)
-  .handler(async ({ data }) => {
-    const { loc, locs, staff } = await requireStaff(data.token, { loc: data.loc });
-    const [mine, incoming, items] = await Promise.all([
-      zite.requests.findAll({ filters: { locationId: loc!.id }, sort: [{ field: 'createdAt', direction: 'desc' }], limit: 50 }),
-      loc!.isCentral && staff.role !== 'viewer' ? zite.requests.findAll({ filters: { status: { in: ['new', 'prep'] } }, sort: [{ field: 'createdAt', direction: 'asc' }], limit: 200 }) : Promise.resolve({ records: [] }),
-      itemsById(),
-    ]);
-    const view = (r: (typeof mine.records)[number]) => ({
-      id: r.id,
-      no: r.requestNo ?? 0,
-      location: locName(locs, r.locationId),
-      itemName: items.get(r.itemId ?? '')?.name ?? '—',
-      quantity: r.quantity ?? 0,
-      status: r.status ?? 'new',
-      note: r.note ?? '',
-      createdAt: r.createdAt ?? '',
-    });
-    return { mine: mine.records.map(view), incoming: incoming.records.map(view), canRequest: !loc!.isCentral && staff.role !== 'viewer' };
-  });
-
-export const createRequest = publicFn({ method: 'POST', description: 'Sends a drug request from a branch or farm to the central warehouse' })
-  .validator(base.extend({ itemId: z.string(), quantity: z.number().int().min(1).max(1000), note: z.string().optional() }))
-  .handler(async ({ data }) => {
-    const { staff, loc } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
-    if (loc!.isCentral) throw new ZiteError('BAD_REQUEST', 'انبار مرکزی درخواست ثبت نمی‌کند');
-    const item = await zite.items.findOne({ id: data.itemId });
-    if (!item) throw new ZiteError('NOT_FOUND', 'دارو پیدا نشد');
-    await zite.requests.create({ record: { locationId: loc!.id, itemId: item.id, quantity: data.quantity, status: 'new', note: data.note ?? '', staffId: staff.id } });
-    await logEvent(staff, { type: 'request', summary: `درخواست ${data.quantity} بسته ${item.name} از ${loc!.name}`, locationId: loc!.id });
-    return { ok: true };
-  });
-
-export const prepareRequest = publicFn({ method: 'POST', description: 'Starts preparing a branch request by opening a box for it' })
-  .validator(base.extend({ requestId: z.string() }))
-  .handler(async ({ data }) => {
-    const { staff, loc, locs } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
-    if (!loc!.isCentral) throw new ZiteError('FORBIDDEN', 'فقط انبار مرکزی درخواست‌ها را آماده می‌کند');
-    const r = await zite.requests.findOne({ id: data.requestId });
-    if (!r || r.status !== 'new') throw new ZiteError('CONFLICT', 'این درخواست در انتظار نیست');
-    const open = await zite.shipments.findOne({ filters: { fromLocationId: loc!.id, status: 'pack' } });
-    if (open) throw new ZiteError('CONFLICT', 'ابتدا جعبه باز فعلی را ارسال کنید');
-    const b = await zite.shipments.create({ record: { fromLocationId: loc!.id, toLocationId: r.locationId, status: 'pack', checkedIds: '[]', requestId: r.id } });
-    await zite.requests.update({ id: r.id, record: { status: 'prep' } });
-    await logEvent(staff, { type: 'box', summary: `آماده‌سازی درخواست #${r.requestNo} با ${boxCodeOf(b.boxNo)} برای ${locName(locs, r.locationId)}`, locationId: loc!.id, toLocationId: r.locationId });
-    return { ok: true };
-  });
-
-export const rejectRequest = publicFn({ method: 'POST', description: 'Rejects a pending branch request' })
-  .validator(base.extend({ requestId: z.string(), note: z.string().optional() }))
-  .handler(async ({ data }) => {
-    const { staff, loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
-    if (!loc!.isCentral) throw new ZiteError('FORBIDDEN', 'فقط انبار مرکزی');
-    const r = await zite.requests.findOne({ id: data.requestId });
-    if (!r || r.status !== 'new') throw new ZiteError('CONFLICT', 'این درخواست در انتظار نیست');
-    await zite.requests.update({ id: r.id, record: { status: 'rej', note: data.note || r.note || '' } });
-    await logEvent(staff, { type: 'request', summary: `رد درخواست #${r.requestNo}`, locationId: loc!.id });
-    return { ok: true };
   });

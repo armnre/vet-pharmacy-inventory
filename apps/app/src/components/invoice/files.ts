@@ -24,3 +24,12 @@ export async function pickFile(f: File): Promise<PickedFile> {
   bmp.close();
   return { name: f.name.replace(/\.[^.]+$/, '') + '.jpg', data: c.toDataURL('image/jpeg', 0.85), isImage: true };
 }
+
+export function openDataUrl(dataUrl: string) {
+  const [head, b64] = dataUrl.split(',');
+  const mime = /data:([^;]+)/.exec(head)?.[1] ?? 'application/octet-stream';
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  window.open(URL.createObjectURL(new Blob([bytes], { type: mime })), '_blank', 'noopener');
+}

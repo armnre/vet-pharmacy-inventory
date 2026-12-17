@@ -427,6 +427,14 @@ export type RequestsRecordType = {
   status?: "new" | "prep" | "sent" | "done" | "rej" | string;
   note?: string;
   staffId?: string;
+  toLocationId?: string;
+  approvedQty?: number;
+  staffName?: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  decisionNote?: string;
+  fileCount?: number;
+  updatedAt?: string;
   /** Read-only. "Created At". Auto-set when record was created (ISO 8601) */
   createdAt?: string;
 };
@@ -439,7 +447,18 @@ export type RequestsRecordInput = {
   status: "new" | "prep" | "sent" | "done" | "rej" | string | null;
   note: string | null;
   staffId: string | null;
+  toLocationId?: string | null;
+  approvedQty?: string | number | null;
+  staffName?: string | null;
+  decidedBy?: string | null;
+  decidedAt?: string | null;
+  decisionNote?: string | null;
+  fileCount?: string | number | null;
+  updatedAt?: string | null;
 };
+
+export type RequestFilesRecordType = { id: string; requestId?: string; name?: string; mimeType?: string; size?: number; data?: string; createdAt?: string };
+export type RequestFilesRecordInput = { requestId?: string | null; name?: string | null; mimeType?: string | null; size?: string | number | null; data?: string | null };
 
 /** A record in the "Recalls" table, as it is read back. */
 export type RecallsRecordType = {
@@ -514,6 +533,7 @@ export const zite = {
   packageEvents: createTableClient<PackageEventsRecordType, PackageEventsRecordInput>('PackageEvents'), // "Package Events"
   shipments: createTableClient<ShipmentsRecordType, ShipmentsRecordInput>('Shipments'), // "Shipments"
   requests: createTableClient<RequestsRecordType, RequestsRecordInput>('Requests'), // "Requests"
+  requestFiles: createTableClient<RequestFilesRecordType, RequestFilesRecordInput>('RequestFiles'),
   recalls: createTableClient<RecallsRecordType, RecallsRecordInput>('Recalls'), // "Recalls"
   stockCounts: createTableClient<StockCountsRecordType, StockCountsRecordInput>('StockCounts'), // "Stock Counts"
   settings: createTableClient<SettingsRecordType, SettingsRecordInput>('Settings'), // "Settings"

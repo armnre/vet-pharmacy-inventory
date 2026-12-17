@@ -36,5 +36,6 @@ export const zite = {
   apiKeys: createTableClient<S.ApiKeysRecordType, S.ApiKeysRecordInput>('ApiKeys'),
   invoices: createTableClient<S.InvoicesRecordType, S.InvoicesRecordInput>('Invoices'),
   invoiceFiles: createTableClient<S.InvoiceFilesRecordType, S.InvoiceFilesRecordInput>('InvoiceFiles'),
+  requestFiles: createTableClient<S.RequestFilesRecordType, S.RequestFilesRecordInput>('RequestFiles'),
   sql: createSqlClient(),
 };

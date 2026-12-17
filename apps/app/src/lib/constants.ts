@@ -110,11 +110,13 @@ export const SHIP_STATUS: Record<string, string> = {
 };
 
 export const REQ_STATUS: Record<string, string> = {
-  new: 'در انتظار',
-  prep: 'آماده‌سازی',
+  new: 'در انتظار بررسی',
+  ok: 'تاییدشده',
+  prep: 'در حال آماده‌سازی',
   sent: 'ارسال‌شده',
   done: 'دریافت‌شده',
   rej: 'ردشده',
+  cancel: 'لغو توسط درخواست‌کننده',
 };
 
 export const DISPOSE_REASONS = ['انقضا', 'آسیب فیزیکی', 'شکست زنجیره سرد', 'فراخوان', 'سایر'];

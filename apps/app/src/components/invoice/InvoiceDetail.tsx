@@ -1,3 +1,4 @@
+import { openDataUrl } from './files';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { FileText, Image as ImageIcon } from 'lucide-react';
@@ -8,15 +9,6 @@ import { dateTimeFa, fa, isoToJalali } from '../../lib/jalali';
 
 export const money = (n: number) => fa(Math.round(n).toLocaleString('en-US'));
 type Inv = Awaited<ReturnType<typeof listInvoices>>[number];
-
-function openDataUrl(dataUrl: string) {
-  const [head, b64] = dataUrl.split(',');
-  const mime = /data:([^;]+)/.exec(head)?.[1] ?? 'application/octet-stream';
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  window.open(URL.createObjectURL(new Blob([bytes], { type: mime })), '_blank', 'noopener');
-}
 
 export function InvoiceDetail({ inv, onClose }: { inv: Inv | null; onClose: () => void }) {
   const { q } = useSession();
