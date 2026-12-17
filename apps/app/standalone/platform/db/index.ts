@@ -4,7 +4,7 @@
  *  - zite: only inside the Zite platform build, where `zitejs/db` is the platform's own module;
  *    the standalone server has no Zite credentials, so it refuses to start with it.
  */
-import { createSqlClient, createTableClient } from './postgres';
+import { createSqlClient, createTableClient, transaction } from './postgres';
 import type * as S from './schema';
 export * from './schema';
 
@@ -17,6 +17,7 @@ export const zite = {
   locations: createTableClient<S.LocationsRecordType, S.LocationsRecordInput>('Locations'),
   staff: createTableClient<S.StaffRecordType, S.StaffRecordInput>('Staff'),
   sessions: createTableClient<S.SessionsRecordType, S.SessionsRecordInput>('Sessions'),
+  loginAttempts: createTableClient<S.LoginAttemptsRecordType, S.LoginAttemptsRecordInput>('LoginAttempts'),
   otpCodes: createTableClient<S.OtpCodesRecordType, S.OtpCodesRecordInput>('OtpCodes'),
   items: createTableClient<S.ItemsRecordType, S.ItemsRecordInput>('Items'),
   batches: createTableClient<S.BatchesRecordType, S.BatchesRecordInput>('Batches'),
@@ -44,4 +45,6 @@ export const zite = {
   auditLogArchive: createTableClient<S.AuditLogArchiveRecordType, S.AuditLogArchiveRecordInput>('AuditLogArchive'),
   packageEventsArchive: createTableClient<S.PackageEventsArchiveRecordType, S.PackageEventsArchiveRecordInput>('PackageEventsArchive'),
   sql: createSqlClient(),
+  /** Standalone only: all-or-nothing writes. The Zite platform client has no transaction. */
+  transaction,
 };

@@ -10,7 +10,8 @@ import { receiveLine } from './receive.server';
 import { enforceOperationGeo } from './geo.server';
 import type { GeoInput } from './geo';
 import { boxCodeOf, effStatus, serialOf, type AppSettings } from './constants';
-import { daysUntil, normDigits } from './jalali';
+import { isoPlusDays, normDigits, todayIso } from './jalali';
+import { hasCode, inTransaction } from './tx.server';
 
 const base = z.object({ token: z.string(), loc: z.string() });
 
@@ -31,8 +32,10 @@ export type PkgView = ReturnType<typeof pkgView>;
 export const getCatalog = publicFn({ method: 'GET', description: 'Lists active drug items for pickers' })
   .validator(z.object({ token: z.string() }))
   .handler(async ({ data }) => {
-    await requireStaff(data.token);
-    const { records } = await zite.items.findAll({ sort: [{ field: 'name', direction: 'asc' }], limit: 2000 });
+    const { staff } = await requireStaff(data.token);
+    // Prices only for admin and keeper.
+    const seesPrice = staff.role === 'admin' || staff.role === 'keeper';
+    const records = await fetchAll(offset => zite.items.findAll({ sort: [{ field: 'name', direction: 'asc' }], limit: 2000, offset }));
     return records.map(i => ({
       id: i.id,
       name: i.name ?? '',
@@ -41,7 +44,7 @@ export const getCatalog = publicFn({ method: 'GET', description: 'Lists active d
       minStock: i.minStock ?? 0,
       storage: i.storage ?? '',
       withdrawalDays: i.withdrawalDays ?? 0,
-      unitPrice: i.unitPrice ?? 0,
+      unitPrice: seesPrice ? (i.unitPrice ?? 0) : undefined,
       reorderPoint: i.reorderPoint ?? 0,
       reorderQty: i.reorderQty ?? 0,
       maxStock: i.maxStock ?? 0,
@@ -58,39 +61,51 @@ export const getDashboard = publicFn({ method: 'GET', description: 'KPIs, alerts
   .handler(async ({ data }) => {
     const { staff, loc, locs } = await requireStaff(data.token, { loc: data.loc });
     const st = await getSettings();
-    const [pk, items, boxes, reqs, log] = await Promise.all([
-      zite.packages.findAll({ filters: { locationId: loc!.id, status: { in: ['active', 'recalled', 'boxed'] } }, limit: 2000 }),
-      zite.items.findAll({ filters: { active: true }, limit: 2000 }),
-      zite.shipments.findAll({ filters: { status: 'sent' }, limit: 500 }),
+    const today = todayIso();
+    // Counted in SQL over every package at this location (no 2000-row cut-off).
+    const [kpi, lowRows, boxes, reqs, log] = await Promise.all([
+      zite.sql({
+        query: `SELECT
+            count(*) FILTER (WHERE "status" = 'active' AND ("expiryDate" IS NULL OR "expiryDate" >= $2))::int AS active,
+            count(*) FILTER (WHERE "status" = 'active' AND "expiryDate" IS NOT NULL AND "expiryDate" < $2)::int AS expired,
+            count(*) FILTER (WHERE "status" = 'active' AND "expiryDate" >= $2 AND "expiryDate" <= $3)::int AS near,
+            count(*) FILTER (WHERE "status" = 'active' AND "expiryDate" >= $2 AND "expiryDate" <= $4)::int AS critical,
+            count(*) FILTER (WHERE "status" = 'recalled')::int AS recalled,
+            count(*) FILTER (WHERE "status" = 'boxed')::int AS boxed
+          FROM "Packages" WHERE "locationId" = $1`,
+        params: [loc!.id, today, isoPlusDays(st.nearDays), isoPlusDays(st.criticalDays)],
+      }),
+      zite.sql({
+        query: `SELECT i."id", i."name", i."minStock"::int AS min, count(p."id")::int AS have
+          FROM "Items" i
+          LEFT JOIN "Packages" p ON p."itemId" = i."id" AND p."locationId" = $1 AND p."status" = 'active' AND (p."expiryDate" IS NULL OR p."expiryDate" >= $2)
+          WHERE i."active" = true AND i."minStock" > 0
+          GROUP BY i."id", i."name", i."minStock"
+          HAVING count(p."id") < i."minStock"
+          ORDER BY i."name"`,
+        params: [loc!.id, today],
+      }),
+      zite.shipments.findAll({ filters: { status: 'sent', toLocationId: loc!.id }, limit: 500 }),
       staff.role !== 'viewer' ? zite.sql({ query: `SELECT count(*)::int AS n FROM "Requests" WHERE "status" IN ('new', 'ok') AND ("toLocationId" = $1 OR ("toLocationId" IS NULL AND $2))`, params: [loc!.id, loc!.isCentral] }) : Promise.resolve({ rows: [{ n: 0 }] }),
       zite.auditLog.findAll({ filters: { locationId: loc!.id }, sort: [{ field: 'createdAt', direction: 'desc' }], limit: 8 }),
     ]);
-    const active = pk.records.filter(p => p.status === 'active');
-    const c = { active: 0, near: 0, critical: 0, expired: 0 };
-    active.forEach(p => {
-      const s = effStatus(p, st);
-      if (s === 'expired') c.expired++;
-      else {
-        c.active++;
-        if (s === 'near') c.near++;
-        if (daysUntil(p.expiryDate) <= st.criticalDays) c.critical++;
-      }
+    const k = (kpi.rows[0] ?? {}) as Record<string, number | string | undefined>;
+    const n = (key: string) => Number(k[key] ?? 0);
+    const sentOut = await zite.sql({
+      query: `SELECT count(*)::int AS n FROM "Shipments" WHERE "status" = 'sent' AND ("toLocationId" = $1 OR "fromLocationId" = $1) AND "sentAt" IS NOT NULL AND "sentAt" < $2`,
+      params: [loc!.id, new Date(Date.now() - st.unconfirmedBoxDays * 864e5).toISOString()],
     });
-    const low = items.records
-      .map(i => ({ id: i.id, name: i.name ?? '', min: i.minStock ?? 0, have: active.filter(p => p.itemId === i.id && effStatus(p) !== 'expired').length }))
-      .filter(i => i.min > 0 && i.have < i.min);
-    const incoming = boxes.records.filter(b => b.toLocationId === loc!.id).length;
-    const stale = boxes.records.filter(
-      b => (b.toLocationId === loc!.id || b.fromLocationId === loc!.id) && b.sentAt && Date.now() - Date.parse(b.sentAt) > st.unconfirmedBoxDays * 864e5,
-    ).length;
     return {
-      ...c,
-      recalled: pk.records.filter(p => p.status === 'recalled').length,
-      low,
-      incoming,
-      stale,
+      active: n('active'),
+      near: n('near'),
+      critical: n('critical'),
+      expired: n('expired'),
+      recalled: n('recalled'),
+      low: (lowRows.rows as { id: string; name?: string; min?: number; have?: number }[]).map(r => ({ id: r.id, name: r.name ?? '', min: Number(r.min ?? 0), have: Number(r.have ?? 0) })),
+      incoming: boxes.records.length,
+      stale: Number((sentOut.rows[0] as { n?: number } | undefined)?.n ?? 0),
       pendingRequests: Number((reqs.rows[0] as { n?: number } | undefined)?.n ?? 0),
-      boxed: pk.records.filter(p => p.status === 'boxed').length,
+      boxed: n('boxed'),
       recent: log.records.map(l => ({ id: l.id, type: l.type ?? '', summary: l.summary ?? '', staffName: l.staffName ?? '', createdAt: l.createdAt ?? '', to: locName(locs, l.toLocationId) })),
     };
   });
@@ -98,14 +113,15 @@ export const getDashboard = publicFn({ method: 'GET', description: 'KPIs, alerts
 export const getStock = publicFn({ method: 'GET', description: 'Stock at a location grouped by drug and batch (FEFO ordered)' })
   .validator(base)
   .handler(async ({ data }) => {
-    const { loc } = await requireStaff(data.token, { loc: data.loc });
+    const { staff, loc } = await requireStaff(data.token, { loc: data.loc });
+    const seesPrice = staff.role === 'admin' || staff.role === 'keeper';
     const st = await getSettings();
     const [pk, items] = await Promise.all([
-      zite.packages.findAll({ filters: { locationId: loc!.id, status: { in: ['active', 'boxed', 'recalled'] } }, sort: [{ field: 'expiryDate', direction: 'asc' }], limit: 2000 }),
+      fetchAll(offset => zite.packages.findAll({ filters: { locationId: loc!.id, status: { in: ['active', 'boxed', 'recalled'] } }, sort: [{ field: 'expiryDate', direction: 'asc' }], limit: 2000, offset })),
       itemsById(),
     ]);
     const groups = new Map<string, { itemId: string; itemName: string; category: string; minStock: number; batches: Map<string, { batchNumber: string; expiryDate: string; packages: ReturnType<typeof pkgView>[] }> }>();
-    pk.records.forEach(p => {
+    pk.forEach(p => {
       const it = items.get(p.itemId ?? '');
       const g = groups.get(p.itemId ?? '') ?? { itemId: p.itemId ?? '', itemName: it?.name ?? '—', category: it?.category ?? '', minStock: it?.minStock ?? 0, batches: new Map() };
       groups.set(g.itemId, g);
@@ -117,7 +133,7 @@ export const getStock = publicFn({ method: 'GET', description: 'Stock at a locat
       .map(g => {
         const batches = [...g.batches.values()].sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
         const all = batches.flatMap(b => b.packages);
-        const unitPrice = items.get(g.itemId)?.unitPrice ?? 0;
+        const unitPrice = seesPrice ? (items.get(g.itemId)?.unitPrice ?? 0) : 0;
         return { ...g, batches, usable: all.filter(p => p.status === 'active' || p.status === 'near').length, total: all.length, value: Math.round(all.length * unitPrice) };
       })
       .sort((a, b) => a.itemName.localeCompare(b.itemName, 'fa'));
@@ -254,10 +270,12 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
     }
     const w = [...new Set(records.map(p => items.get(p.itemId ?? '')).filter(i => (i?.withdrawalDays ?? 0) > 0).map(i => `${i!.name} (${i!.withdrawalDays} روز)`))];
     if (w.length && !data.confirmWithdrawal) throw new ZiteError('BAD_REQUEST', 'تایید دوره منع مصرف لازم است');
-    // Claim each package (atomic on PostgreSQL) so one package can't be consumed twice by two people.
-    for (const p of records) await claimPackage(p.id, 'active', { status: 'used', usedFor: data.usedFor });
     const names = [...new Set(records.map(p => items.get(p.itemId ?? '')?.name ?? '—'))].join('، ');
     const who = `${data.consumer} · علت: ${data.reason}`;
+    // One transaction (PostgreSQL): the package claims, the history rows and the usage record all land, or none do.
+    const usage = await inTransaction(async () => {
+    // Claim each package (atomic compare-and-set) so one package can't be consumed twice by two people.
+    for (const p of records) await claimPackage(p.id, 'active', { status: 'used', usedFor: data.usedFor });
     const log = await logEvent(staff, {
       type: 'use',
       summary: `ثبت مصرف ${records.length} بسته (${names}) در ${loc!.name} برای «${data.usedFor}» · ${who}${w.length ? ` · منع مصرف: ${w.join('، ')}` : ''}`,
@@ -266,7 +284,7 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
       text: `مصرف در ${loc!.name} برای «${data.usedFor}» · ${who}${w.length ? ' · دوره منع مصرف تایید شد' : ''}`,
       geo,
     });
-    const usage = await zite.usages.create({
+    return zite.usages.create({
       record: {
         summary: `${records.length} بسته ${names}`,
         locationId: loc!.id,
@@ -283,6 +301,7 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
         insideFlag: geo?.insideFlag ?? null,
         auditLogId: log.id,
       },
+    });
     });
     return { count: records.length, usageId: usage.id };
   });
@@ -394,7 +413,11 @@ export const recallBatch = publicFn({ method: 'POST', description: 'Recalls a wh
     await zite.batches.update({ id: p.batchId, record: { recalled: true } });
     await Promise.all([
       ...act.map(r =>
-        claimPackage(r.id, 'active', { status: 'recalled', recallFlag: true }).catch(() => zite.packages.update({ id: r.id, record: { recallFlag: true } })),
+        claimPackage(r.id, 'active', { status: 'recalled', recallFlag: true }).catch(err => {
+          // Only "someone changed it first" is expected (e.g. consumed meanwhile): keep its status, still flag it.
+          if (!hasCode(err, 'CONFLICT')) throw err;
+          return zite.packages.update({ id: r.id, record: { recallFlag: true } });
+        }),
       ),
       updatePackages(rest.map(r => r.id), { recallFlag: true }),
     ]);

@@ -2,7 +2,7 @@
  * Concurrency through the real server functions (not just the DB adapter), on real PostgreSQL.
  * Skipped unless DATABASE_URL is set. Run `npm run db:migrate` first.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const enabled = Boolean(process.env.DATABASE_URL);
 type Call = (o: { data: Record<string, unknown> }) => Promise<unknown>;
@@ -66,10 +66,28 @@ describe.skipIf(!enabled)('server functions under concurrency (B8/B9)', async ()
   it('20 concurrent consume requests on one package → exactly one succeeds', async () => {
     const id = await newPackage();
     const consume = ops.consumePackages as unknown as Call;
-    const r = await settle(20, () => consume({ data: { token, loc, packageIds: [id], confirmWithdrawal: true, usedFor: 'سالن ۱' } }));
+    const r = await settle(20, () => consume({ data: { token, loc, packageIds: [id], confirmWithdrawal: true, usedFor: 'سالن ۱', consumer: 'دکتر تست', reason: 'درمان' } }));
     console.log(`consume x20 → ok=${r.ok} rejected=${r.failed.length} (${String(r.failed[0]?.reason?.message ?? '')})`);
     expect(r.ok).toBe(1);
+    // Every loser lost the race (409), none was refused by input validation.
+    expect(r.failed.map(f => (f.reason as { code?: string }).code)).toEqual(Array(19).fill('CONFLICT'));
     expect((await zite.packages.findOne({ id }))?.status).toBe('used');
+    const usages = await getPool().query(`SELECT count(*)::int AS n FROM "Usages" WHERE "packageIds" LIKE $1`, [`%${id}%`]);
+    expect(usages.rows[0].n).toBe(1);
+  });
+
+  it('consume rolls back completely when a write fails midway', async () => {
+    const ids = [await newPackage(), await newPackage()];
+    const consume = ops.consumePackages as unknown as Call;
+    const spy = vi.spyOn(zite.usages, 'create').mockRejectedValueOnce(new Error('injected failure'));
+    try {
+      await expect(consume({ data: { token, loc, packageIds: ids, confirmWithdrawal: true, usedFor: 'سالن ۳', consumer: 'دکتر تست', reason: 'درمان' } })).rejects.toThrow('injected failure');
+    } finally {
+      spy.mockRestore();
+    }
+    for (const id of ids) expect((await zite.packages.findOne({ id }))?.status).toBe('active');
+    const ev = await getPool().query(`SELECT count(*)::int AS n FROM "PackageEvents" WHERE "packageId" = ANY($1)`, [ids]);
+    expect(ev.rows[0].n).toBe(0);
   });
 
   it('concurrent consume and recall → the package ends either used or recalled, never both', async () => {
@@ -78,7 +96,7 @@ describe.skipIf(!enabled)('server functions under concurrency (B8/B9)', async ()
     const consume = ops.consumePackages as unknown as Call;
     const recall = ops.recallBatch as unknown as Call;
     const r = await Promise.allSettled([
-      consume({ data: { token, loc, packageIds: [id], confirmWithdrawal: true, usedFor: 'سالن ۲' } }),
+      consume({ data: { token, loc, packageIds: [id], confirmWithdrawal: true, usedFor: 'سالن ۲', consumer: 'دکتر تست', reason: 'درمان' } }),
       recall({ data: { token, packageId: id, reason: 'test recall' } }),
     ]);
     const p = await zite.packages.findOne({ id });
@@ -86,6 +104,7 @@ describe.skipIf(!enabled)('server functions under concurrency (B8/B9)', async ()
     expect(['used', 'recalled']).toContain(p?.status);
     expect(p?.recallFlag).toBe(true);
     if (p?.status === 'recalled') expect(r[0].status).toBe('rejected');
+    for (const x of r) if (x.status === 'rejected') expect((x.reason as { code?: string }).code).toBe('CONFLICT');
   });
 
   it('a box sent twice concurrently is sent once', async () => {
@@ -111,5 +130,29 @@ describe.skipIf(!enabled)('server functions under concurrency (B8/B9)', async ()
     const box2 = (await create({ data: { token, loc } })) as { id: string };
     await add({ data: { token, loc, shipmentId: box2.id, code: `P-${(await zite.packages.findOne({ id: await newPackage() }))!.serialNo}` } });
     await expect(send({ data: { token, loc, shipmentId: box2.id, to: dest, labelCode: labels[0].qr } })).rejects.toThrow();
+  });
+
+  it('send rolls back completely when a write fails midway', async () => {
+    const create = ship.createShipment as unknown as Call;
+    const add = ship.addToShipment as unknown as Call;
+    const send = ship.sendShipment as unknown as Call;
+    // the previous test leaves one open box at this location: send it first
+    const left = await zite.shipments.findOne({ filters: { fromLocationId: loc, status: 'pack' } });
+    if (left) await send({ data: { token, loc, shipmentId: left.id, to: dest } });
+    const box = (await create({ data: { token, loc, to: dest } })) as { id: string };
+    const ids = [await newPackage(), await newPackage(), await newPackage()];
+    for (const id of ids) await add({ data: { token, loc, shipmentId: box.id, code: `P-${(await zite.packages.findOne({ id }))!.serialNo}` } });
+    // Fail at the audit row, after the box and the packages were already written in the transaction.
+    const spy = vi.spyOn(zite.auditLog, 'create').mockRejectedValueOnce(new Error('injected failure'));
+    try {
+      await expect(send({ data: { token, loc, shipmentId: box.id, to: dest } })).rejects.toThrow('injected failure');
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await zite.shipments.findOne({ id: box.id }))?.status).toBe('pack');
+    for (const id of ids) expect((await zite.packages.findOne({ id }))?.status).toBe('boxed');
+    // and it still sends normally afterwards
+    await send({ data: { token, loc, shipmentId: box.id, to: dest } });
+    for (const id of ids) expect((await zite.packages.findOne({ id }))?.status).toBe('transit');
   });
 });

@@ -6,6 +6,14 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClientIpResolver, CLIENT_IP_HEADER } from './client-ip.mjs';
+import { assertProductionEnv } from './env-check.mjs';
+
+try {
+  assertProductionEnv();
+} catch (e) {
+  console.error(e instanceof Error ? e.message : e);
+  process.exit(1);
+}
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const clientDir = path.join(root, 'dist', 'client');

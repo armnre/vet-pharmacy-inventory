@@ -2,7 +2,8 @@
 /**
  * Section 13 — demo OTP hardening, through the real server functions on real PostgreSQL.
  * Covered: admin refused a demo code (default), DEMO_OTP_ADMIN_REQUIRES_PASSWORD=false lifts it,
- * DEMO_OTP_PASSWORD_ROLES adds keeper, demo sign-in lands in the audit log, phone limit 3/min,
+ * DEMO_OTP_PASSWORD_ROLES adds keeper, demo sign-in lands in the audit log, phone limit 5 codes / 10 min,
+ * 6-digit codes, unknown numbers get the same answer without a code,
  * 5 wrong attempts burn the code, getAuthMode reports demo, real provider hides the code.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -47,7 +48,7 @@ describe.skipIf(!enabled)('demo OTP hardening (section 13)', async () => {
   it('DEMO_OTP_ADMIN_REQUIRES_PASSWORD=false lets admin use the demo code', async () => {
     process.env.DEMO_OTP_ADMIN_REQUIRES_PASSWORD = 'false';
     const r = await request({ data: { phone: phones.admin } });
-    expect(r.demoCode).toMatch(/^\d{4}$/);
+    expect(r.demoCode).toMatch(/^\d{6}$/);
     process.env.DEMO_OTP_ADMIN_REQUIRES_PASSWORD = 'true';
     await expect(verify({ data: { phone: phones.admin, code: r.demoCode } })).rejects.toThrow(/رمز عبور/);
     delete process.env.DEMO_OTP_ADMIN_REQUIRES_PASSWORD;
@@ -70,14 +71,24 @@ describe.skipIf(!enabled)('demo OTP hardening (section 13)', async () => {
 
   it('5 wrong attempts burn the code', async () => {
     const r = await request({ data: { phone: phones.branch } });
-    const wrong = r.demoCode === '0000' ? '1111' : '0000';
+    const wrong = r.demoCode === '000000' ? '111111' : '000000';
     for (let i = 0; i < 5; i++) await expect(verify({ data: { phone: phones.branch, code: wrong } })).rejects.toThrow();
     await expect(verify({ data: { phone: phones.branch, code: r.demoCode } })).rejects.toThrow();
   });
 
-  it('limits a phone to 3 codes a minute', async () => {
-    for (let i = 0; i < 3; i++) await request({ data: { phone: phones.limit } });
-    await expect(request({ data: { phone: phones.limit } })).rejects.toThrow(/یک دقیقه/);
+  it('limits a phone to 5 codes in 10 minutes', async () => {
+    for (let i = 0; i < 5; i++) expect((await request({ data: { phone: phones.limit } })).demoCode).toMatch(/^\d{6}$/);
+    await expect(request({ data: { phone: phones.limit } })).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+  });
+
+  it('an unregistered number gets the same success answer, without a code', async () => {
+    const unknown = `0995${tag}`;
+    const r = await request({ data: { phone: unknown } });
+    expect(r).toEqual({ demoCode: undefined });
+    // and the same limit applies, so the limit does not reveal registration either
+    for (let i = 0; i < 4; i++) await request({ data: { phone: unknown } });
+    await expect(request({ data: { phone: unknown } })).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    await getPool().query(`DELETE FROM "OtpCodes" WHERE "phone" = $1`, [unknown]);
   });
 
   it('a real provider never returns the code', async () => {

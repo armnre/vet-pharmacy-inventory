@@ -51,14 +51,14 @@ function Login() {
     },
   });
   const onCode = (v: string) => {
-    const c = normDigits(v).replace(/\D/g, '').slice(0, 4);
+    const c = normDigits(v).replace(/\D/g, '').slice(0, 6);
     setCode(c);
-    if (c.length === 4) verify.mutate(c);
+    if (c.length === 6) verify.mutate(c);
   };
 
   return (
     <AuthLayout>
-      <BrandHeader subtitle={sent === null ? 'برای ورود، شماره موبایل خود را وارد کنید' : `کد ۴ رقمی به ${fa(clean)} ارسال شد`} />
+      <BrandHeader subtitle={sent === null ? 'برای ورود، شماره موبایل خود را وارد کنید' : `کد ۶ رقمی به ${fa(clean)} ارسال شد`} />
       <div className="mt-8 rounded-[28px] border bg-card/90 p-5 shadow-xl backdrop-blur">
         {sent === null ? (
           <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (valid) send.mutate(); }}>
@@ -80,7 +80,7 @@ function Login() {
               </div>
             )}
             <Input aria-label="کد ورود" dir="ltr" autoComplete="one-time-code" inputMode="numeric" autoFocus value={code} onChange={e => onCode(e.target.value)} disabled={verify.isPending} className="h-16 rounded-2xl border-[1.5px] text-center font-mono text-3xl tracking-[.7em]" />
-            <Button onClick={() => verify.mutate(code)} disabled={verify.isPending || code.length < 4} className="h-14 w-full rounded-2xl text-base">
+            <Button onClick={() => verify.mutate(code)} disabled={verify.isPending || code.length < 6} className="h-14 w-full rounded-2xl text-base">
               {verify.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <ShieldCheck className="h-5 w-5" />} ورود
             </Button>
             <div className="flex items-center justify-between text-sm">

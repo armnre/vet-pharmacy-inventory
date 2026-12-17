@@ -3,6 +3,7 @@ import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { MANAGERS, locName, requireStaff } from './auth.server';
 import { checkLine, receiveLine } from './receive.server';
+import { inTransaction } from './tx.server';
 import { FILE_RE, MAX_FILE_BYTES, fileBytes, matchName, ocrConfigured, parseInvoiceLines, readInvoiceImage, type InvoiceLine } from './invoices.server';
 import { normDigits } from './jalali';
 
@@ -78,20 +79,28 @@ export const receiveInvoice = publicFn({ method: 'POST', description: 'Receives 
     for (const l of data.lines) await checkLine(l); // fail before writing anything
 
     const note = ` · فاکتور ${invoiceNo} ${supplier.name ?? ''}`;
-    const results: Awaited<ReturnType<typeof receiveLine>>[] = [];
-    for (const l of data.lines) results.push(await receiveLine(staff, loc!, { ...l, supplier: supplier.name ?? '' }, note));
-    const lines: InvoiceLine[] = results.map((r, i) => ({ itemId: r.itemId, itemName: r.itemName, invoiceName: data.lines[i].invoiceName, batchId: r.batchId, batchNumber: r.batchNumber, expiryDate: r.expiryDate, count: data.lines[i].count, unitPrice: data.lines[i].unitPrice }));
-    const subtotal = lines.reduce((t, l) => t + l.count * l.unitPrice, 0);
-    const inv = await zite.invoices.create({
-      record: {
-        invoiceNo, invoiceDate: data.invoiceDate, supplierId: supplier.id, supplierName: supplier.name ?? '', locationId: loc!.id,
-        purchaseOrderId: po?.id ?? '', lines: JSON.stringify(lines), subtotal, discount: data.discount, tax: data.tax,
-        total: Math.max(0, subtotal - data.discount + data.tax), note: data.note, ocrUsed: data.ocrUsed, fileCount: files.length,
-        staffId: staff.id, staffName: staff.name,
-      },
+    // One transaction (PostgreSQL): stock, invoice and files land together. The unique index on
+    // (supplier, invoice number) catches a second copy sent at the same moment.
+    const { inv, results } = await inTransaction(async () => {
+      const results: Awaited<ReturnType<typeof receiveLine>>[] = [];
+      for (const l of data.lines) results.push(await receiveLine(staff, loc!, { ...l, supplier: supplier.name ?? '' }, note));
+      const lines: InvoiceLine[] = results.map((r, i) => ({ itemId: r.itemId, itemName: r.itemName, invoiceName: data.lines[i].invoiceName, batchId: r.batchId, batchNumber: r.batchNumber, expiryDate: r.expiryDate, count: data.lines[i].count, unitPrice: data.lines[i].unitPrice }));
+      const subtotal = lines.reduce((t, l) => t + l.count * l.unitPrice, 0);
+      const inv = await zite.invoices.create({
+        record: {
+          invoiceNo, invoiceDate: data.invoiceDate, supplierId: supplier.id, supplierName: supplier.name ?? '', locationId: loc!.id,
+          purchaseOrderId: po?.id ?? '', lines: JSON.stringify(lines), subtotal, discount: data.discount, tax: data.tax,
+          total: Math.max(0, subtotal - data.discount + data.tax), note: data.note, ocrUsed: data.ocrUsed, fileCount: files.length,
+          staffId: staff.id, staffName: staff.name,
+        },
+      });
+      if (files.length) await zite.invoiceFiles.bulkCreate({ records: files.map(f => ({ ...f, invoiceId: inv.id })) });
+      if (po && po.status === 'ordered') await zite.purchaseOrders.update({ id: po.id, record: { status: 'received', updatedAt: new Date().toISOString() } });
+      return { inv, results };
+    }).catch(e => {
+      if ((e as { code?: string }).code === '23505') throw new ZiteError('CONFLICT', `فاکتور ${invoiceNo} این تامین‌کننده همین حالا ثبت شد؛ تکراری است`);
+      throw e;
     });
-    if (files.length) await zite.invoiceFiles.bulkCreate({ records: files.map(f => ({ ...f, invoiceId: inv.id })) });
-    if (po && po.status === 'ordered') await zite.purchaseOrders.update({ id: po.id, record: { status: 'received', updatedAt: new Date().toISOString() } });
     return { invoiceId: inv.id, receiptNo: Number(inv.receiptNo ?? 0), results };
   });
 

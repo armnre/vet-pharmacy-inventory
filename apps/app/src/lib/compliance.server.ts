@@ -1,6 +1,6 @@
 import { zite } from 'zitejs/db';
 import { getSettings } from './settings.server';
-import { daysUntil } from './jalali';
+import { daysUntil, isoPlusDays, todayIso } from './jalali';
 import { onHandByItem } from './procurement.server';
 
 export const COLD_MIN = 2;
@@ -21,12 +21,13 @@ export async function pushNotifications(notes: Note[]) {
 
 /** Builds today's stock alerts: drugs below minimum, and packages expiring within the critical window. */
 export async function refreshStockAlerts() {
-  const day = new Date().toISOString().slice(0, 10);
+  // Daily keys and windows follow Tehran's calendar day, not UTC.
+  const day = todayIso();
   const st = await getSettings();
   const [items, onHand, expiring] = await Promise.all([
     zite.items.findAll({ filters: { active: true }, limit: 2000 }),
     onHandByItem(),
-    zite.sql({ query: `SELECT "itemId" AS id, count(*)::int AS n, min("expiryDate") AS first FROM "Packages" WHERE "status" = 'active' AND "expiryDate" IS NOT NULL AND "expiryDate" <> '' AND "expiryDate" <= $1 GROUP BY 1`, params: [new Date(Date.now() + st.criticalDays * 86400000).toISOString().slice(0, 10)] }),
+    zite.sql({ query: `SELECT "itemId" AS id, count(*)::int AS n, min("expiryDate") AS first FROM "Packages" WHERE "status" = 'active' AND "expiryDate" IS NOT NULL AND "expiryDate" <> '' AND "expiryDate" <= $1 GROUP BY 1`, params: [isoPlusDays(st.criticalDays)] }),
   ]);
   const name = new Map(items.records.map(i => [i.id, i.name ?? '']));
   const notes: Note[] = [];

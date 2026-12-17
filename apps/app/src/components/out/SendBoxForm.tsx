@@ -10,17 +10,17 @@ import { fa } from '../../lib/jalali';
 import { Card } from '../ui-bits';
 import { ScanInput } from '../ScanInput';
 
-type Person = { id: string; name: string; role: string; locationIds: string[]; everywhere: boolean };
+type Person = { id: string; name: string; role: string };
 const sel = 'h-[52px] w-full min-w-0 rounded-2xl border-[1.5px] border-input bg-card px-3';
 
-export function SendBoxForm({ box, destinations, people, onBack }: { box: { id: string; code: string; packages: unknown[] }; destinations: { id: string; name: string }[]; people: Person[]; onBack: () => void }) {
+export function SendBoxForm({ box, destinations, people, onBack }: { box: { id: string; code: string; packages: unknown[] }; destinations: { id: string; name: string }[]; people: Record<string, Person[]>; onBack: () => void }) {
   const { q } = useSession();
   const qc = useQueryClient();
   const [to, setTo] = useState('');
   const [recipient, setRecipient] = useState('');
   const [label, setLabel] = useState('');
   const [note, setNote] = useState('');
-  const atDest = people.filter(p => to && (p.locationIds.includes(to) || p.everywhere));
+  const atDest = to ? people[to] ?? [] : [];
   const send = useMutation({
     mutationFn: () => sendShipment({ data: { ...q, shipmentId: box.id, to, labelCode: label || undefined, recipientStaffId: recipient || undefined, note: note.trim() || undefined } }),
     onSuccess: () => {
