@@ -17,5 +17,9 @@ export default defineConfig({
       ? { launchOptions: { executablePath: localChromium, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'] } }
       : {}),
   },
-  projects: [{ name: 'mobile', use: { ...devices['Pixel 7'] } }],
+  projects: [
+    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    // a real desktop profile (not an enlarged phone): desktop UA, no touch, mouse hover
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 } }, testIgnore: /smoke|geofence/ },
+  ],
 });

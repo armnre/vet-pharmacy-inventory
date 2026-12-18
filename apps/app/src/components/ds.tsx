@@ -58,14 +58,16 @@ export function StatusBadge({ tone, children, icon }: { tone: Tone; children: Re
 export function StatCard({ icon: Icon, value, label, hint, tone = 'primary', to, search }: { icon: LucideIcon; value: number; label: string; hint?: string; tone?: Tone; to?: string; search?: Record<string, string> }) {
   const calm = value === 0;
   const body = (
-    <div className={cn('flex h-full min-h-[96px] items-start gap-3 rounded-xl border bg-card p-4 shadow-sm transition', to && 'hover:border-primary/40 active:scale-[.99]')}>
-      <span aria-hidden className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-xl', calm ? TONE.neutral : TONE[tone])}>
-        <Icon className="h-5 w-5" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="text-2xl font-extrabold leading-tight">{fa(value)}</div>
-        <div className="text-sm font-semibold">{label}</div>
-        {hint && <div className="text-caption text-muted-foreground">{hint}</div>}
+    <div className={cn('flex h-full min-h-[112px] flex-col justify-between gap-2 rounded-2xl border bg-card p-3.5 shadow-sm transition sm:p-4', to && 'hover:border-primary/40 hover:shadow-md active:scale-[.98]', !calm && tone === 'danger' && 'border-destructive/30')}>
+      <div className="flex items-start justify-between gap-2">
+        <span aria-hidden className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-xl', calm ? TONE.neutral : TONE[tone])}>
+          <Icon className="h-[18px] w-[18px]" />
+        </span>
+        {calm ? <span className="rounded-full bg-muted px-2 py-0.5 text-caption font-semibold text-muted-foreground">بدون مورد</span> : <span className="text-[26px] font-extrabold leading-none tabular-nums">{fa(value)}</span>}
+      </div>
+      <div className="min-w-0">
+        <div className="text-sm font-bold leading-6">{label}</div>
+        {hint && <div className="hidden text-caption text-muted-foreground sm:block">{hint}</div>}
       </div>
     </div>
   );
@@ -126,23 +128,34 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
   );
 }
 
+/** Mobile: a slim progress bar with "step x of n · name" (no truncated labels). Desktop: every step named. */
 export function Stepper({ steps, current }: { steps: string[]; current: number }) {
+  const pct = ((current + 1) / steps.length) * 100;
   return (
-    <ol className="flex items-center gap-2" aria-label="مراحل">
-      {steps.map((s, i) => {
-        const done = i < current;
-        const on = i === current;
-        return (
-          <li key={s} aria-current={on ? 'step' : undefined} className="flex min-w-0 flex-1 items-center gap-2">
-            <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold', done ? 'bg-primary text-primary-foreground' : on ? 'border-2 border-primary text-primary' : 'bg-muted text-muted-foreground')}>
-              {done ? <Check aria-hidden className="h-4 w-4" /> : fa(i + 1)}
-            </span>
-            <span className={cn('truncate text-sm', on ? 'font-bold' : 'text-muted-foreground')}>{s}</span>
-            {i < steps.length - 1 && <span aria-hidden className="h-px flex-1 bg-border" />}
-          </li>
-        );
-      })}
-    </ol>
+    <div>
+      <div className="md:hidden" aria-hidden>
+        <div className="mb-1.5 flex items-baseline justify-between text-sm">
+          <b>{steps[current]}</b>
+          <span className="text-caption text-muted-foreground">مرحله‌ی {fa(current + 1)} از {fa(steps.length)}</span>
+        </div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${pct}%` }} /></div>
+      </div>
+      <ol className="sr-only flex items-center gap-2 md:not-sr-only md:flex" aria-label="مراحل">
+        {steps.map((s, i) => {
+          const done = i < current;
+          const on = i === current;
+          return (
+            <li key={s} aria-current={on ? 'step' : undefined} className="flex min-w-0 flex-1 items-center gap-2">
+              <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold', done ? 'bg-primary text-primary-foreground' : on ? 'border-2 border-primary text-primary' : 'bg-muted text-muted-foreground')}>
+                {done ? <Check aria-hidden className="h-4 w-4" /> : fa(i + 1)}
+              </span>
+              <span className={cn('whitespace-nowrap text-sm', on ? 'font-bold' : 'text-muted-foreground')}>{s}</span>
+              {i < steps.length - 1 && <span aria-hidden className="h-px min-w-3 flex-1 bg-border" />}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

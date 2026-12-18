@@ -74,23 +74,23 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
   return (
     <header className="no-print sticky top-0 z-30 border-b bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur">
       <OfflineBanner />
-      <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 lg:max-w-5xl lg:px-8">
-        <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
-          <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-base font-extrabold text-primary-foreground">
+      <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-2 lg:max-w-5xl lg:px-8">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 lg:hidden">
+          <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-sm font-extrabold text-primary-foreground">
             {me.name.trim().charAt(0)}
           </span>
           <div className="min-w-0">
-            <b className="block truncate text-[16px] font-extrabold">انبار دارویی</b>
-            <small className="block truncate text-xs text-muted-foreground">{me.name} · {me.roleTitle ?? ROLE_NAMES[me.role]}</small>
+            <b className="block truncate text-[15px] font-extrabold">انبار دارویی</b>
+            <small className="block truncate text-xs text-muted-foreground">{me.roleTitle ?? ROLE_NAMES[me.role]}</small>
           </div>
         </div>
         <button type="button" onClick={onSearch} className="hidden h-11 min-w-0 max-w-sm flex-1 items-center gap-2 rounded-xl border bg-background px-3 text-sm text-muted-foreground lg:flex">
           <Search aria-hidden className="h-4 w-4" /> جستجوی صفحه‌ها
           <kbd dir="ltr" className="ms-auto rounded-md border bg-card px-1.5 font-mono text-[11px] text-foreground">Ctrl K</kbd>
         </button>
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <Select value={loc} onValueChange={setLoc}>
-            <SelectTrigger className="h-12 w-[150px] min-w-0 rounded-xl border-[1.5px] sm:w-[200px]" aria-label="محل جاری">
+            <SelectTrigger className="h-10 w-[132px] min-w-0 rounded-xl border sm:w-[200px] text-sm" aria-label="محل جاری">
               <SelectValue />
             </SelectTrigger>
             <SelectContent dir="rtl">
@@ -99,7 +99,7 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
               ))}
             </SelectContent>
           </Select>
-          <button type="button" onClick={logout} aria-label="خروج از حساب" className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border-[1.5px] text-muted-foreground">
+          <button type="button" onClick={logout} aria-label="خروج از حساب" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border text-foreground">
             <LogOut aria-hidden className="h-5 w-5 -scale-x-100" />
           </button>
         </div>

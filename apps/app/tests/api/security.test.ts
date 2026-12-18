@@ -88,7 +88,7 @@ describe.skipIf(!enabled)('security and data integrity (round 1)', async () => {
       await expect(signIn({ data: { username, password: 'right-password' } })).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
       header.ip = '10.0.0.78';
       expect((await signIn({ data: { username, password: 'right-password' } })).token).toBeTruthy();
-    });
+    }, 60_000); // 20+ PBKDF2 (600k iterations) verifications; slow on shared CI runners
 
     it('a missing user takes about as long as a wrong password', async () => {
       header.ip = '10.0.0.2';

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import { useDraft } from '../../lib/useDraft';
 import { QrCode } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
@@ -61,11 +62,11 @@ function SingleReceive() {
   const { q } = useSession();
   const qc = useQueryClient();
   const catalog = useQuery({ queryKey: ['items', 'catalog'], queryFn: () => getCatalog({ data: { token: q.token } }) });
-  const [itemId, setItemId] = useState('');
-  const [nw, setNw] = useState({ name: '', category: '', unit: '', minStock: '', withdrawalDays: '', storage: '' });
-  const [batch, setBatch] = useState('');
-  const [supplier, setSupplier] = useState('');
-  const [count, setCount] = useState('1');
+  const [itemId, setItemId] = useDraft(`single-item:${q.loc}`, '');
+  const [nw, setNw] = useDraft(`single-new:${q.loc}`, { name: '', category: '', unit: '', minStock: '', withdrawalDays: '', storage: '' });
+  const [batch, setBatch, clearBatch] = useDraft(`single-batch:${q.loc}`, '');
+  const [supplier, setSupplier] = useDraft(`single-supplier:${q.loc}`, '');
+  const [count, setCount, clearCount] = useDraft(`single-count:${q.loc}`, '1');
   const today = jalaliToday();
   const [date, setDate] = useState<[number, number, number]>([today[0] + 1, today[1], today[2]]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -75,9 +76,9 @@ function SingleReceive() {
     mutationFn: (v: Parameters<typeof receiveGoods>[0]['data']) => receiveGoods({ data: v }),
     onSuccess: r => {
       setResult(r);
-      setBatch('');
-      setCount('1');
-      toast.success(`${r.serials.length} بسته ثبت شد`);
+      clearBatch();
+      clearCount();
+      toast.success(`${r.serials.length} بسته ثبت شد.`);
       return qc.invalidateQueries();
     },
     onError: e => toast.error(e.message),
@@ -107,13 +108,14 @@ function SingleReceive() {
   };
 
   const err = (k: string) => errors[k] && <p className="text-sm text-destructive">{errors[k]}</p>;
-  const label = (t: string) => <label className="mt-2 block text-sm font-semibold text-muted-foreground">{t}</label>;
+  const label = (t: string, id?: string) => <label htmlFor={id} className="mt-2 block text-sm font-semibold text-muted-foreground">{t}</label>;
 
   return (
     <div>
       <div className="no-print space-y-1.5">
-        {label('دارو')}
-        <select className={`${field} w-full border-input bg-card px-3`} value={itemId} onChange={e => setItemId(e.target.value)}>
+        <p className="text-caption text-muted-foreground">پیش‌نویس این فرم در همین مرورگر نگه داشته می‌شود.</p>
+        {label('دارو', 'r-item')}
+        <select id="r-item" className={`${field} w-full border-input bg-card px-3`} value={itemId} onChange={e => setItemId(e.target.value)}>
           <option value="">انتخاب کنید…</option>
           {catalog.data?.filter(i => i.active).map(i => (
             <option key={i.id} value={i.id}>
@@ -134,16 +136,16 @@ function SingleReceive() {
             {err('name')}
           </div>
         )}
-        {label('شماره بچ')}
-        <Input dir="ltr" className={`${field} text-left font-mono uppercase`} value={batch} onChange={e => setBatch(e.target.value)} placeholder="OX-2291" />
+        {label('شماره بچ', 'r-batch')}
+        <Input id="r-batch" dir="ltr" className={`${field} text-left font-mono uppercase`} value={batch} onChange={e => setBatch(e.target.value)} placeholder="OX-2291" />
         {err('batchNumber')}
         {label('تاریخ انقضا (شمسی)')}
         <JalaliPicker value={date} onChange={setDate} years={Array.from({ length: 9 }, (_, k) => today[0] + k)} />
         {err('date')}
-        {label('تامین‌کننده (اختیاری)')}
-        <Input className={field} value={supplier} onChange={e => setSupplier(e.target.value)} />
-        {label('تعداد بسته')}
-        <Input className={field} inputMode="numeric" value={count} onChange={e => setCount(e.target.value)} />
+        {label('تأمین‌کننده (اختیاری)', 'r-supplier')}
+        <Input id="r-supplier" className={field} value={supplier} onChange={e => setSupplier(e.target.value)} />
+        {label('تعداد بسته', 'r-count')}
+        <Input id="r-count" className={field} inputMode="numeric" value={count} onChange={e => setCount(e.target.value)} />
         {err('count')}
         <Button onClick={submit} disabled={save.isPending} className="mt-4 h-[52px] w-full rounded-2xl text-base">
           <QrCode className="h-5 w-5" /> {save.isPending ? 'در حال ثبت…' : 'ثبت ورود و ساخت QR'}

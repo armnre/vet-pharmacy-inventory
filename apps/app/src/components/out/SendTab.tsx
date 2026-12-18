@@ -10,7 +10,8 @@ import { SHIP_STATUS } from '../../lib/constants';
 import { Card, Empty, Row, Section, Serial, StatusTag, Tag } from '../ui-bits';
 import { ScanInput } from '../ScanInput';
 import { ListSkeleton } from '../RoleGate';
-import { SendBoxForm } from './SendBoxForm';
+import { SendBoxForm, SEND_STEPS } from './SendBoxForm';
+import { Stepper } from '../ds';
 import { RawLabels } from './RawLabels';
 
 /** Box flow: start a box → scan each package into it → close: destination, recipient, raw QR label, note → send. */
@@ -66,30 +67,31 @@ export function SendTab() {
 
   return (
     <div className="space-y-3">
+      <Stepper steps={SEND_STEPS} current={0} />
       <Card className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <b className="font-mono" dir="ltr">{open.code}</b>
           <div className="text-sm text-muted-foreground">داروها را یکی‌یکی اسکن کنید و داخل جعبه بگذارید</div>
         </div>
-        <Tag tone="info">{fa(open.packages.length)} بسته</Tag>
+        <b aria-live="polite" className="text-2xl text-primary">{fa(open.packages.length)} <span className="text-sm font-normal text-muted-foreground">بسته</span></b>
       </Card>
       {open.requestId && <Tag tone="warn">بر اساس درخواست</Tag>}
       <ScanInput continuous busy={add.isPending} onCode={c => add.mutateAsync(c).catch(() => {})} />
       {open.packages.length ? (
         <Card className="py-1">
           {open.packages.map(p => (
-            <Row key={p.id} aside={<button aria-label="خارج کردن" onClick={() => remove.mutate(p.id)} className="grid h-11 w-11 place-items-center rounded-xl text-destructive"><Trash2 className="h-5 w-5" /></button>}>
+            <Row key={p.id} aside={<button aria-label={`خارج کردن ${p.itemName}`} onClick={() => remove.mutate(p.id)} className="grid h-11 w-11 place-items-center rounded-xl text-destructive"><Trash2 className="h-5 w-5" /></button>}>
               <div className="text-sm font-semibold">{p.itemName} {p.recallFlag && <StatusTag status="recalled" />}</div>
               <div className="text-xs text-muted-foreground"><Serial>{p.serial}</Serial> · بچ {p.batchNumber}</div>
             </Row>
           ))}
         </Card>
       ) : (
-        <Empty>جعبه خالی است</Empty>
+        <Empty>جعبه خالی است. بسته‌ها را یکی‌یکی اسکن کنید.</Empty>
       )}
       <div className="flex gap-2">
         <Button className="h-[52px] flex-1 rounded-2xl" disabled={!open.packages.length} onClick={() => setClosing(true)}>
-          <Send className="h-5 w-5" /> بستن جعبه و ارسال
+          <Send className="h-5 w-5" /> ادامه: بستن جعبه
         </Button>
         {!open.packages.length && (
           <Button variant="outline" className="h-[52px] rounded-2xl" onClick={() => cancel.mutate()}>

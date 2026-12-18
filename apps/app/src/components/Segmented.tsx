@@ -4,7 +4,7 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
   return (
     <div role="tablist" className="mb-3 flex gap-1 rounded-2xl bg-muted p-1">
       {options.map(o => (
-        <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className={cn('min-h-11 flex-1 rounded-xl text-sm font-semibold transition', value === o.value ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground')}>
+        <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className={cn('min-h-11 flex-1 rounded-xl text-sm font-semibold transition', value === o.value ? 'bg-card text-primary shadow-sm' : 'text-foreground')}>
           {o.label}
         </button>
       ))}
