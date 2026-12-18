@@ -30,7 +30,15 @@ export function RequestsTab() {
   const outList = list(mine, 'out');
   return (
     <div>
-      {canRequest && <NewRequestForm sources={sources} />}
+      {canRequest ? (
+        <NewRequestForm sources={sources} />
+      ) : (
+        <div className="rounded-2xl border border-dashed border-border bg-muted/40 p-4 text-sm text-muted-foreground">
+          {canDecide
+            ? 'این محل خودش تأمین‌کننده است؛ درخواست‌هایی که شعبه‌ها و مزرعه‌ها می‌فرستند پایین همین صفحه می‌آیند و می‌توانید تأیید، رد یا تعدادشان را کم و زیاد کنید. برای ثبت درخواست، از بالای صفحه محل یک شعبه یا مزرعه را انتخاب کنید.'
+            : 'نقش شما اجازهٔ ثبت درخواست دارو ندارد. مدیر می‌تواند از «نقش‌ها» این اجازه را بدهد.'}
+        </div>
+      )}
       <div className="mt-4 flex flex-wrap gap-2">
         {FILTERS.map(f => (
           <button key={f.id} type="button" onClick={() => setFilter(f.id)} className={`rounded-full px-3 py-1.5 text-sm ${filter === f.id ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>

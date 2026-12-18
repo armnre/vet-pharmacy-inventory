@@ -12,14 +12,14 @@
 
 @layer base {
   :root {
-    --background: 150 14% 96%;
+    --background: 160 20% 97.5%;
     --foreground: 170 46% 13%;
-    --muted: 150 12% 92%;
+    --muted: 160 16% 94%;
     --muted-foreground: 165 10% 40%;
     --popover: 0 0% 100%;
     --popover-foreground: 170 46% 13%;
-    --border: 155 13% 87%;
-    --input: 155 13% 84%;
+    --border: 160 14% 90%;
+    --input: 160 12% 85%;
     --card: 0 0% 100%;
     --card-foreground: 170 46% 13%;
     --primary: 172 79% 27%;
@@ -39,7 +39,7 @@
     --warning-foreground: 0 0% 100%;
     --space-unit: 4px;
     --ring: 172 79% 27%;
-    --radius: 0.875rem;
+    --radius: 1rem;
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
     --sidebar-primary: 172 79% 27%;
@@ -64,16 +64,16 @@
     --shadow-rgb: 10 59 53;
     --shadow-2xs: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / calc(var(--shadow-opacity) * 0.5));
     --shadow-xs: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / calc(var(--shadow-opacity) * 0.5));
-    --shadow-sm: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / var(--shadow-opacity));
+    --shadow-sm: 0 1px 2px rgb(var(--shadow-rgb) / 0.05), 0 4px 14px -6px rgb(var(--shadow-rgb) / 0.10);
     --shadow: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / var(--shadow-opacity));
-    --shadow-md: var(--shadow-x) var(--shadow-y) calc(var(--shadow-blur) * 1.5) var(--shadow-spread) rgb(var(--shadow-rgb) / var(--shadow-opacity));
+    --shadow-md: 0 2px 4px rgb(var(--shadow-rgb) / 0.05), 0 12px 28px -10px rgb(var(--shadow-rgb) / 0.16);
     --shadow-lg: var(--shadow-x) calc(var(--shadow-y) * 2) calc(var(--shadow-blur) * 2) var(--shadow-spread) rgb(var(--shadow-rgb) / var(--shadow-opacity));
     --shadow-xl: var(--shadow-x) calc(var(--shadow-y) * 3) calc(var(--shadow-blur) * 3) var(--shadow-spread) rgb(var(--shadow-rgb) / var(--shadow-opacity));
     --shadow-2xl: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / calc(var(--shadow-opacity) * 2.5));
   }
 
   .dark {
-    --background: 168 27% 8%;
+    --background: 168 26% 7%;
     --foreground: 165 30% 92%;
     --muted: 168 22% 14%;
     --muted-foreground: 165 12% 65%;
@@ -81,9 +81,9 @@
     --accent-foreground: 170 55% 70%;
     --popover: 168 25% 12%;
     --popover-foreground: 165 30% 92%;
-    --border: 168 22% 20%;
+    --border: 168 18% 17%;
     --input: 168 22% 24%;
-    --card: 168 25% 12%;
+    --card: 168 22% 10.5%;
     --card-foreground: 165 30% 92%;
     --primary: 170 52% 51%;
     --primary-foreground: 168 40% 8%;

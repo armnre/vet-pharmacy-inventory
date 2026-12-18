@@ -18,7 +18,7 @@ export function BackHeader({ title, subtitle, action }: { title: string; subtitl
       <Link
         to="/more"
         aria-label="بازگشت به «بیشتر»"
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border bg-card text-muted-foreground shadow-sm transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-border/80 bg-card text-muted-foreground shadow-sm transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95"
       >
         <ChevronRight aria-hidden className="h-5 w-5" />
       </Link>

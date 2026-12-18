@@ -33,11 +33,32 @@ export function CameraScanner({ onCode, onClose, continuous }: { onCode: (code: 
       try {
         const detector = await createQrDetector();
         if (!video.current) return;
-        video.current.srcObject = stream;
-        await video.current.play();
+        const v = video.current;
+        v.srcObject = stream;
+        v.setAttribute('playsinline', 'true');
+        await v.play().catch(() => undefined);
+        if (v.readyState < 2) await new Promise(r => v.addEventListener('loadeddata', r, { once: true }));
+        const track = stream.getVideoTracks()[0];
+        try {
+          // Continuous autofocus where the phone supports it; ignored elsewhere.
+          await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] });
+        } catch {
+          /* not supported */
+        }
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+        let full = false;
         while (run) {
           try {
-            const r = await detector.detect(video.current);
+            // Read the centre square of the frame, scaled down: small, sharp frames decode far more reliably on phones.
+            const w = v.videoWidth, h = v.videoHeight;
+            if (!w || !h) throw new Error('no frame');
+            const side = full ? Math.min(w, h) : Math.min(w, h) * 0.75;
+            const size = Math.min(720, Math.round(side));
+            canvas.width = canvas.height = size;
+            ctx.drawImage(v, (w - side) / 2, (h - side) / 2, side, side, 0, 0, size, size);
+            full = !full;
+            const r = await detector.detect(canvas);
             const code = r[0]?.rawValue;
             if (code && (code !== lastCode || Date.now() - lastAt > 2500)) {
               lastCode = code;
@@ -53,7 +74,7 @@ export function CameraScanner({ onCode, onClose, continuous }: { onCode: (code: 
           } catch {
             /* frame not ready */
           }
-          await new Promise(r => setTimeout(r, 150));
+          await new Promise(r => setTimeout(r, 120));
         }
       } catch (e) {
         console.error('QR reader failed to start', e);
