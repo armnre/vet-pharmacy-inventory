@@ -47,7 +47,7 @@ export function NewRequestForm({ sources }: { sources: { id: string; name: strin
   if (!sources.length) return <Card className="text-sm text-muted-foreground">برای این محل انبار تامین‌کننده‌ای تعریف نشده است. از بخش محل‌ها «والد» یا «انبار مرکزی» را مشخص کنید.</Card>;
   return (
     <Card className="space-y-2">
-      <b>درخواست دارو</b>
+      <b>درخواست دارو از انبار</b>
       <label className="block text-xs text-muted-foreground">درخواست از</label>
       <select className={field} value={to || def} onChange={e => setTo(e.target.value)}>
         {sources.map(s => <option key={s.id} value={s.id}>{s.name}{s.isParent ? ' (انبار والد)' : ''}</option>)}
