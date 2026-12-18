@@ -29,21 +29,21 @@ export function Serial({ children }: { children: React.ReactNode }) {
 }
 
 export function Kpi({ value, label, tone = 'ok', onClick, icon: Icon }: { value: number; label: string; tone?: 'ok' | 'warn' | 'bad'; onClick?: () => void; icon?: typeof Inbox }) {
-  const bg = tone === 'warn' ? 'bg-warning-soft text-warning' : tone === 'bad' ? 'bg-danger-soft text-destructive' : 'bg-secondary text-secondary-foreground';
+  const chip = tone === 'warn' ? 'bg-warning-soft text-warning' : tone === 'bad' ? 'bg-danger-soft text-destructive' : 'bg-secondary text-secondary-foreground';
   return (
-    <button type="button" onClick={onClick} className={cn('relative overflow-hidden rounded-xl p-4 text-right transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[.98]', bg)}>
-      {Icon && <Icon aria-hidden className="absolute left-3 top-3 h-5 w-5 opacity-70" />}
-      <b className="block text-4xl font-extrabold leading-tight">{fa(value)}</b>
-      <span className="text-sm font-medium text-foreground/80">{label}</span>
+    <button type="button" onClick={onClick} className="group relative flex flex-col items-start gap-3 overflow-hidden rounded-2xl border bg-card p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[.98]">
+      {Icon && <span aria-hidden className={cn('grid h-9 w-9 place-items-center rounded-xl', chip)}><Icon className="h-[18px] w-[18px]" /></span>}
+      <b className={cn('block text-3xl font-extrabold leading-none tabular-nums', tone === 'ok' ? 'text-foreground' : tone === 'warn' ? 'text-warning' : 'text-destructive')}>{fa(value)}</b>
+      <span className="text-[13px] font-medium text-muted-foreground">{label}</span>
     </button>
   );
 }
 
 export function Section({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <section className="mt-7">
+    <section className="mt-8">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-heading">{title}</h2>
+        <h2 className="text-[15px] font-bold text-foreground/90">{title}</h2>
         {action}
       </div>
       {children}
@@ -53,7 +53,7 @@ export function Section({ title, children, action }: { title: string; children: 
 
 export function Empty({ children, icon: Icon = Inbox, action }: { children: React.ReactNode; icon?: typeof Inbox; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card/60 px-6 py-10 text-center text-sm text-muted-foreground">
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-card/50 px-6 py-12 text-center text-sm text-muted-foreground">
       <span aria-hidden className="grid h-12 w-12 place-items-center rounded-2xl bg-muted">
         <Icon className="h-6 w-6" />
       </span>
@@ -65,7 +65,7 @@ export function Empty({ children, icon: Icon = Inbox, action }: { children: Reac
 
 export function Card({ children, className, onClick }: { children: React.ReactNode; className?: string; onClick?: () => void }) {
   return (
-    <div onClick={onClick} className={cn('rounded-xl border bg-card p-4 text-card-foreground shadow-sm', onClick && 'cursor-pointer transition hover:border-primary/40 hover:shadow-md active:scale-[.99]', className)}>
+    <div onClick={onClick} className={cn('rounded-2xl border border-border/80 bg-card p-4 text-card-foreground shadow-sm', onClick && 'cursor-pointer transition hover:border-primary/40 hover:shadow-md active:scale-[.99]', className)}>
       {children}
     </div>
   );

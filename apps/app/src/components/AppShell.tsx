@@ -92,11 +92,11 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
   const { me, loc, setLoc } = useSession();
   const [dialog, logout] = useLogout();
   return (
-    <header className="no-print sticky top-0 z-30 border-b bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+    <header className="no-print sticky top-0 z-30 border-b border-border/60 bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
       <OfflineBanner />
       <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-2 lg:max-w-5xl lg:px-8">
         <div className="flex min-w-0 flex-1 items-center gap-2.5 lg:hidden">
-          <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-sm font-extrabold text-primary-foreground">
+          <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary to-primary/70 text-sm font-extrabold text-primary-foreground shadow-sm">
             {me.name.trim().charAt(0)}
           </span>
           <div className="min-w-0">
@@ -140,7 +140,7 @@ function Sidebar({ user, collapsed, onToggle, onSearch }: { user: NavUser; colla
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const home = { to: '/' };
   return (
-    <aside aria-label="منوی اصلی" className={cn('no-print sticky top-0 hidden h-dvh shrink-0 flex-col border-l bg-sidebar transition-[width] lg:flex', collapsed ? 'w-[76px]' : 'w-[272px]')}>
+    <aside aria-label="منوی اصلی" className={cn('no-print sticky top-0 hidden h-dvh shrink-0 flex-col border-l border-border/60 bg-card transition-[width] lg:flex', collapsed ? 'w-[76px]' : 'w-[272px]')}>
       <div className="flex items-center gap-2 border-b p-3">
         <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary font-extrabold text-primary-foreground">{me.name.trim().charAt(0)}</span>
         {!collapsed && (
@@ -188,7 +188,7 @@ function SideLink({ to, search, label, icon: Icon, active, collapsed }: { to: st
       aria-current={active ? 'page' : undefined}
       title={collapsed ? label : undefined}
       aria-label={collapsed ? label : undefined}
-      className={cn('flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition', collapsed && 'justify-center px-0', active ? 'bg-secondary text-secondary-foreground' : 'text-foreground/80 hover:bg-muted')}
+      className={cn('flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition', collapsed && 'justify-center px-0', active ? 'bg-primary/10 text-primary' : 'text-foreground/75 hover:bg-muted hover:text-foreground')}
     >
       <Icon aria-hidden className="h-5 w-5 shrink-0" />
       {!collapsed && <span className="truncate">{label}</span>}
@@ -200,8 +200,8 @@ function BottomNav({ user }: { user: NavUser }) {
   const { path, search } = useLocationState();
   const tabs = tabsFor(user);
   return (
-    <nav aria-label="نوار پایین" className="no-print fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
-      <div className="mx-auto flex max-w-2xl gap-1 p-1.5">
+    <nav aria-label="نوار پایین" className="no-print fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(.75rem,env(safe-area-inset-bottom))] lg:hidden">
+      <div className="mx-auto flex max-w-md gap-1 rounded-[22px] border border-border/70 bg-card/90 p-1.5 shadow-md backdrop-blur-xl">
         {tabs.map(t => {
           const on = isActive(t, path, search);
           return (
@@ -211,12 +211,11 @@ function BottomNav({ user }: { user: NavUser }) {
               search={t.search as never}
               aria-current={on ? 'page' : undefined}
               className={cn(
-                'relative flex min-h-[60px] min-w-0 flex-1 select-none flex-col items-center justify-center gap-0.5 rounded-xl text-[12px] font-semibold transition active:scale-95',
-                on ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground',
+                'relative flex min-h-[56px] min-w-0 flex-1 select-none flex-col items-center justify-center gap-0.5 rounded-2xl text-[11.5px] font-semibold transition active:scale-95',
+                on ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {on && <span aria-hidden className="absolute top-0 h-1 w-8 rounded-b-full bg-primary" />}
-              <t.icon aria-hidden className="h-[22px] w-[22px]" strokeWidth={on ? 2.4 : 1.8} />
+                            <t.icon aria-hidden className="h-[22px] w-[22px]" strokeWidth={on ? 2.4 : 1.8} />
               <span className="max-w-full truncate px-0.5">{t.label}</span>
             </Link>
           );

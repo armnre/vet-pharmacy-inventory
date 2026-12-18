@@ -59,7 +59,7 @@ function PageLink({ p }: { p: NavPage }) {
 function Results({ user, q }: { user: NavUser; q: string }) {
   const list = searchPages(user, q);
   if (!list.length) return <div className="mt-4"><EmptyState icon={Search} title="صفحه‌ای پیدا نشد">عبارت دیگری را امتحان کنید.</EmptyState></div>;
-  return <div className="mt-4 rounded-xl border bg-card p-1.5">{list.map(p => <PageLink key={p.key} p={p} />)}</div>;
+  return <div className="mt-4 rounded-2xl border border-border/80 bg-card p-1.5">{list.map(p => <PageLink key={p.key} p={p} />)}</div>;
 }
 
 function Categories({ user }: { user: NavUser }) {
@@ -70,10 +70,10 @@ function Categories({ user }: { user: NavUser }) {
         const open = !closed[c.key];
         const id = `cat-${c.key}`;
         return (
-          <section key={c.key} className="rounded-xl border bg-card shadow-sm">
+          <section key={c.key} className="rounded-2xl border border-border/80 bg-card shadow-sm">
             <h2>
               <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setClosed(s => ({ ...s, [c.key]: !s[c.key] }))} className="flex min-h-16 w-full items-center gap-3 rounded-xl p-3 text-right">
-                <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
+                <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/10">
                   <c.icon className="h-5 w-5" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -108,7 +108,7 @@ function Profile() {
   return (
     <div className="rounded-2xl border bg-card p-5 shadow-sm">
       <div className="flex items-center gap-4">
-        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary text-2xl font-extrabold text-primary-foreground">{me.name.trim().charAt(0)}</span>
+        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-primary/70 text-2xl font-extrabold text-primary-foreground shadow-sm">{me.name.trim().charAt(0)}</span>
         <div className="min-w-0 flex-1">
           <b className="block truncate text-lg">{me.name}</b>
           <span className="text-sm text-muted-foreground">{me.roleTitle ?? ROLE_NAMES[me.role]} · {me.allowed.length.toLocaleString('fa-IR')} محل مجاز</span>
@@ -141,7 +141,7 @@ function ThemePicker() {
   };
   return (
     <Section title="ظاهر">
-      <div role="radiogroup" className="grid grid-cols-3 gap-2 rounded-xl border bg-card p-1.5">
+      <div role="radiogroup" className="grid grid-cols-3 gap-2 rounded-2xl border border-border/80 bg-card p-1.5">
         {THEMES.map(t => (
           <button key={t.v} role="radio" aria-checked={theme === t.v} onClick={() => pick(t.v)} className={cn('flex h-12 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition', theme === t.v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground')}>
             <t.icon className="h-4 w-4" /> {t.label}
@@ -155,7 +155,7 @@ function ThemePicker() {
 function Help() {
   return (
     <Section title="راهنمای سریع">
-      <div className="divide-y rounded-xl border bg-card">
+      <div className="divide-y rounded-2xl border border-border/80 bg-card">
         {HELP.map(([q, a]) => (
           <details key={q} className="group p-4">
             <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold">

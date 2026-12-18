@@ -26,11 +26,12 @@ function Home() {
   const d = query.data;
   return (
     <div>
-      <header className="mb-2">
-        <p className="text-caption text-muted-foreground">{greeting()}، {me.name}</p>
-        <h1 className="text-title">کار امروز</h1>
-        <p className="text-caption mt-1 flex items-center gap-1 text-muted-foreground">
-          <MapPin aria-hidden className="h-4 w-4" /> {locInfo.name}{locInfo.isCentral ? ' · انبار مرکزی' : ''}
+      <header className="relative mb-2 overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-primary/80 p-5 text-primary-foreground shadow-md sm:p-6">
+        <div aria-hidden className="absolute -left-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+        <p className="relative text-[13px] opacity-85">{greeting()}، {me.name}</p>
+        <h1 className="relative mt-1 text-[24px] font-extrabold leading-tight">کار امروز</h1>
+        <p className="relative mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[12.5px] font-semibold backdrop-blur">
+          <MapPin aria-hidden className="h-3.5 w-3.5" /> {locInfo.name}{locInfo.isCentral ? ' · انبار مرکزی' : ''}
         </p>
       </header>
       {query.isError ? (

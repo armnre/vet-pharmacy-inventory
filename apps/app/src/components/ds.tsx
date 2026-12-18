@@ -16,7 +16,7 @@ export function PageHeader({ icon: Icon, title, description, subtitle, action }:
   return (
     <div className="no-print mb-5 flex flex-wrap items-center gap-3">
       {Icon && (
-        <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-secondary text-primary">
+        <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary/15 to-primary/5 text-primary ring-1 ring-primary/10">
           <Icon className="h-6 w-6" />
         </span>
       )}
@@ -30,7 +30,7 @@ export function PageHeader({ icon: Icon, title, description, subtitle, action }:
 }
 
 export function Card({ children, className, as: As = 'div' }: { children: ReactNode; className?: string; as?: 'div' | 'section' }) {
-  return <As className={cn('rounded-xl border bg-card p-4 text-card-foreground shadow-sm', className)}>{children}</As>;
+  return <As className={cn('rounded-2xl border border-border/80 bg-card p-4 text-card-foreground shadow-sm', className)}>{children}</As>;
 }
 
 export type Tone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
@@ -58,12 +58,12 @@ export function StatusBadge({ tone, children, icon }: { tone: Tone; children: Re
 export function StatCard({ icon: Icon, value, label, hint, tone = 'primary', to, search }: { icon: LucideIcon; value: number; label: string; hint?: string; tone?: Tone; to?: string; search?: Record<string, string> }) {
   const calm = value === 0;
   const body = (
-    <div className={cn('flex h-full min-h-[112px] flex-col justify-between gap-2 rounded-2xl border bg-card p-3.5 shadow-sm transition sm:p-4', to && 'hover:border-primary/40 hover:shadow-md active:scale-[.98]', !calm && tone === 'danger' && 'border-destructive/30')}>
+    <div className={cn('flex h-full min-h-[108px] flex-col justify-between gap-3 rounded-2xl border border-border/80 bg-card p-3.5 shadow-sm transition duration-200 sm:p-4', to && 'hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md active:scale-[.98]', calm && 'bg-card/70 shadow-none', !calm && tone === 'danger' && 'border-destructive/30')}>
       <div className="flex items-start justify-between gap-2">
         <span aria-hidden className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-xl', calm ? TONE.neutral : TONE[tone])}>
           <Icon className="h-[18px] w-[18px]" />
         </span>
-        {calm ? <span className="rounded-full bg-muted px-2 py-0.5 text-caption font-semibold text-muted-foreground">بدون مورد</span> : <span className="text-[26px] font-extrabold leading-none tabular-nums">{fa(value)}</span>}
+        {calm ? <span className="rounded-full bg-muted px-2 py-0.5 text-caption font-semibold text-muted-foreground">بدون مورد</span> : <span className={cn('text-[28px] font-extrabold leading-none tabular-nums', tone === 'danger' ? 'text-destructive' : tone === 'warning' ? 'text-warning' : 'text-foreground')}>{fa(value)}</span>}
       </div>
       <div className="min-w-0">
         <div className="text-sm font-bold leading-6">{label}</div>
@@ -71,12 +71,12 @@ export function StatCard({ icon: Icon, value, label, hint, tone = 'primary', to,
       </div>
     </div>
   );
-  return to ? <Link to={to as never} search={search as never} className="block rounded-xl">{body}</Link> : body;
+  return to ? <Link to={to as never} search={search as never} className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{body}</Link> : body;
 }
 
 export function EmptyState({ icon: Icon = Inbox, title, children, action }: { icon?: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card/60 px-6 py-8 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-card/50 px-6 py-10 text-center">
       <span aria-hidden className="grid h-12 w-12 place-items-center rounded-2xl bg-muted text-muted-foreground">
         <Icon className="h-6 w-6" />
       </span>
@@ -90,14 +90,14 @@ export function EmptyState({ icon: Icon = Inbox, title, children, action }: { ic
 export function LoadingSkeleton({ rows = 3, className }: { rows?: number; className?: string }) {
   return (
     <div role="status" aria-label="در حال بارگذاری" className={cn('space-y-3', className)}>
-      {Array.from({ length: rows }, (_, i) => <div key={i} className="h-20 animate-pulse rounded-xl bg-muted" />)}
+      {Array.from({ length: rows }, (_, i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-muted/70" />)}
     </div>
   );
 }
 
 export function ErrorState({ message = 'اطلاعات بارگذاری نشد.', onRetry }: { message?: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-destructive/30 bg-danger-soft px-6 py-6 text-center">
+    <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border border-destructive/20 bg-danger-soft px-6 py-6 text-center">
       <XCircle aria-hidden className="h-6 w-6 text-destructive" />
       <p className="text-sm font-semibold text-destructive">{message}</p>
       {onRetry && (
@@ -180,8 +180,8 @@ export function FormField({ label, error, hint, required, children }: { label: s
 
 export function SectionTitle({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <div className="mb-3 mt-7 flex items-center justify-between gap-2">
-      <h2 className="text-heading">{title}</h2>
+    <div className="mb-3 mt-8 flex items-center justify-between gap-2">
+      <h2 className="flex items-center gap-2 text-[15px] font-bold text-foreground/90"><span aria-hidden className="h-4 w-1 rounded-full bg-primary/70" />{title}</h2>
       {action}
     </div>
   );
