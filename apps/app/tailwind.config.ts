@@ -25,12 +25,16 @@ const tailwindConfig: Config = {
         warning: {
           DEFAULT: 'hsl(var(--warning))',
           soft: 'hsl(var(--warning-soft))',
+          foreground: 'hsl(var(--warning-foreground))',
         },
         success: {
           DEFAULT: 'hsl(var(--success))',
           soft: 'hsl(var(--success-soft))',
+          foreground: 'hsl(var(--success-foreground))',
         },
         danger: {
+          DEFAULT: 'hsl(var(--destructive))',
+          foreground: 'hsl(var(--destructive-foreground))',
           soft: 'hsl(var(--danger-soft))',
         },
         primary: {

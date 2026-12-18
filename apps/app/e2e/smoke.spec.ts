@@ -23,10 +23,10 @@ test('sign in with the demo SMS code, then sign out', async ({ page }) => {
   await page.getByLabel('شماره موبایل').fill(ADMIN_PHONE);
   await page.getByRole('button', { name: 'دریافت کد ورود' }).click();
   const code = (await page.locator('b.font-mono').innerText()).trim();
-  expect(code).toMatch(/^\d{4}$/);
+  expect(code).toMatch(/^\d{6}$/);
   await page.getByLabel('کد ورود').fill(code);
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('link', { name: 'موجودی' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('navigation', { name: 'نوار پایین' }).getByRole('link', { name: 'خانه' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'خروج از حساب' }).click();
   await page.getByRole('button', { name: /خروج/ }).last().click();
   await expect(page).toHaveURL(/\/login/);
@@ -37,7 +37,7 @@ test('a wrong code is refused', async ({ page }) => {
   await page.getByLabel('شماره موبایل').fill('09120000005');
   await page.getByRole('button', { name: 'دریافت کد ورود' }).click();
   const code = (await page.locator('b.font-mono').innerText()).trim();
-  await page.getByLabel('کد ورود').fill(code === '0000' ? '1111' : '0000');
+  await page.getByLabel('کد ورود').fill(code === '000000' ? '111111' : '000000');
   await expect(page.getByText(/کد نادرست است/)).toBeVisible();
 });
 

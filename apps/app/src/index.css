@@ -35,6 +35,9 @@
     --warning-soft: 38 92% 90%;
     --success: 152 60% 30%;
     --success-soft: 145 50% 91%;
+    --success-foreground: 0 0% 100%;
+    --warning-foreground: 0 0% 100%;
+    --space-unit: 4px;
     --ring: 172 79% 27%;
     --radius: 0.875rem;
     --sidebar-background: 0 0% 98%;
@@ -93,6 +96,8 @@
     --warning-soft: 40 57% 15%;
     --success: 150 50% 60%;
     --success-soft: 150 35% 15%;
+    --success-foreground: 150 40% 8%;
+    --warning-foreground: 36 60% 8%;
     --ring: 170 52% 51%;
     --sidebar-background: 168 25% 10%;
     --sidebar-foreground: 165 30% 92%;
@@ -122,6 +127,31 @@
   select,
   textarea {
     font-size: 16px !important;
+  }
+}
+
+/* Design system (round 2): type scale, buttons (min 48px), visible focus. */
+@layer components {
+  .text-display { @apply text-[26px] font-extrabold leading-[1.35] tracking-tight; }
+  .text-title { @apply text-[22px] font-extrabold leading-[1.4] tracking-tight; }
+  .text-heading { @apply text-[17px] font-bold leading-7; }
+  .text-body { @apply text-[15px] leading-7; }
+  .text-caption { @apply text-[13px] leading-6; }
+  .btn {
+    @apply inline-flex min-h-12 select-none items-center justify-center gap-2 rounded-xl px-5 text-[15px] font-semibold transition
+      focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background
+      active:scale-[.98] disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-primary { @apply bg-primary text-primary-foreground shadow-sm hover:bg-primary/90; }
+  .btn-outline { @apply border-[1.5px] bg-card text-foreground hover:bg-muted; }
+  .btn-danger { @apply bg-destructive text-destructive-foreground hover:bg-destructive/90; }
+  .btn-lg { @apply min-h-[72px] rounded-2xl text-[17px]; }
+}
+
+@layer base {
+  a:focus-visible, button:focus-visible, [role='button']:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
 }
 

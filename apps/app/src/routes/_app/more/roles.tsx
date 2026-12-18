@@ -75,7 +75,7 @@ function Roles() {
                 </button>
               </div>
               <div className="mt-1 text-xs leading-6 text-muted-foreground">
-                دسترسی پایه: {ROLE_NAMES[r.baseRole]} · {fa(r.users)} کاربر · {[r.canConsume && 'ثبت مصرف', r.canRequest && 'درخواست دارو'].filter(Boolean).join('، ') || 'بدون مصرف/درخواست'}
+                دسترسی پایه: {ROLE_NAMES[r.baseRole]} · {fa(r.users)} کاربر · {[r.canConsume && 'ثبت مصرف', r.canRequest && 'درخواست دارو از انبار'].filter(Boolean).join('، ') || 'بدون مصرف/درخواست'}
                 {r.description && <div>{r.description}</div>}
               </div>
             </Card>

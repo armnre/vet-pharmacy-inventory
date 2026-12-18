@@ -91,10 +91,27 @@ export const getDashboard = publicFn({ method: 'GET', description: 'KPIs, alerts
     ]);
     const k = (kpi.rows[0] ?? {}) as Record<string, number | string | undefined>;
     const n = (key: string) => Number(k[key] ?? 0);
-    const sentOut = await zite.sql({
+    const manager = (MANAGERS as readonly string[]).includes(staff.role);
+    const [sentOut, reqSplit, mineReq, outOfRange, items] = await Promise.all([
+      zite.sql({
       query: `SELECT count(*)::int AS n FROM "Shipments" WHERE "status" = 'sent' AND ("toLocationId" = $1 OR "fromLocationId" = $1) AND "sentAt" IS NOT NULL AND "sentAt" < $2`,
       params: [loc!.id, new Date(Date.now() - st.unconfirmedBoxDays * 864e5).toISOString()],
-    });
+      }),
+      // Requests addressed to this location, split into "to decide" and "to prepare" (managers only).
+      manager
+        ? zite.sql({ query: `SELECT count(*) FILTER (WHERE "status" = 'new')::int AS decide, count(*) FILTER (WHERE "status" = 'ok')::int AS prepare FROM "Requests" WHERE "toLocationId" = $1 OR ("toLocationId" IS NULL AND $2)`, params: [loc!.id, loc!.isCentral] })
+        : Promise.resolve({ rows: [{ decide: 0, prepare: 0 }] }),
+      // The signed-in user's own latest requests (anyone who can request).
+      staff.role !== 'viewer'
+        ? zite.sql({ query: `SELECT "id", "requestNo"::int AS no, "itemId", "quantity"::int AS quantity, "status", "createdAt" FROM "Requests" WHERE "staffId" = $1 ORDER BY "createdAt" DESC LIMIT 5`, params: [staff.id] })
+        : Promise.resolve({ rows: [] }),
+      // Usages recorded outside their geofence today (Tehran date), admin only.
+      staff.role === 'admin'
+        ? zite.sql({ query: `SELECT count(*)::int AS n FROM "Usages" WHERE "insideFlag" = false AND ("createdAt" AT TIME ZONE 'Asia/Tehran')::date = $1::date`, params: [today] })
+        : Promise.resolve({ rows: [{ n: 0 }] }),
+      itemsById(),
+    ]);
+    const split = (reqSplit.rows[0] ?? {}) as { decide?: number; prepare?: number };
     return {
       active: n('active'),
       near: n('near'),
@@ -106,6 +123,11 @@ export const getDashboard = publicFn({ method: 'GET', description: 'KPIs, alerts
       stale: Number((sentOut.rows[0] as { n?: number } | undefined)?.n ?? 0),
       pendingRequests: Number((reqs.rows[0] as { n?: number } | undefined)?.n ?? 0),
       boxed: n('boxed'),
+      toDecide: Number(split.decide ?? 0),
+      toPrepare: Number(split.prepare ?? 0),
+      outOfRangeToday: Number((outOfRange.rows[0] as { n?: number } | undefined)?.n ?? 0),
+      incomingBoxes: boxes.records.slice(0, 5).map(b => ({ id: b.id, code: boxCodeOf(b.boxNo ?? undefined), from: locName(locs, b.fromLocationId), sentAt: b.sentAt ?? '' })),
+      myRequests: (mineReq.rows as { id: string; no?: number; itemId?: string; quantity?: number; status?: string; createdAt?: string }[]).map(r => ({ id: r.id, no: Number(r.no ?? 0), itemName: items.get(r.itemId ?? '')?.name ?? '—', quantity: Number(r.quantity ?? 0), status: r.status ?? 'new', createdAt: String(r.createdAt ?? '') })),
       recent: log.records.map(l => ({ id: l.id, type: l.type ?? '', summary: l.summary ?? '', staffName: l.staffName ?? '', createdAt: l.createdAt ?? '', to: locName(locs, l.toLocationId) })),
     };
   });

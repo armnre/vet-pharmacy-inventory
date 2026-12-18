@@ -13,7 +13,7 @@ import { RequestsTab } from '../../components/out/RequestsTab';
 const TABS = [
   { k: 'use', label: 'ثبت مصرف', icon: Syringe },
   { k: 'send', label: 'ارسال جعبه', icon: Send },
-  { k: 'requests', label: 'درخواست دارو', icon: ClipboardList },
+  { k: 'requests', label: 'درخواست دارو از انبار', icon: ClipboardList },
 ] as const;
 
 export const Route = createFileRoute('/_app/out')({
