@@ -2,14 +2,12 @@
  * Phase A end-to-end: settings → geofence → geofenced consumption, with the browser's
  * geolocation mocked by Playwright (inside the fence / outside the fence), plus the
  * RBAC of the operations map. Needs DATABASE_URL and a seeded database
- * (ADMIN_PHONE=09121111111 SEED_DEMO=true npm run db:seed).
+ * (SEED_DEMO=true npm run db:seed); test users and sessions come from support/sessions.ts.
  */
 import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
+import { seedSessions, TEST_PHONES, type RoleKey } from './support/sessions';
 
-const ADMIN_PHONE = process.env.E2E_ADMIN_PHONE || '09121111111';
-const KEEPER_PHONE = process.env.E2E_KEEPER_PHONE || '09120000002';
-const VIEWER_PHONE = process.env.E2E_VIEWER_PHONE || '09120000005';
 
 const INSIDE = { latitude: 35.7, longitude: 51.4, accuracy: 10 };
 const OUTSIDE = { latitude: 30.0, longitude: 50.0, accuracy: 10 };
@@ -18,26 +16,14 @@ const RADIUS = 150;
 test.use({ permissions: ['geolocation'], geolocation: INSIDE });
 test.describe.configure({ mode: 'serial' });
 
-async function login(page: Page, phone: string) {
+// Sessions are built in the test database (support/sessions.ts): the demo OTP is refused for admins
+// (they sign in with a password), and three OTP requests a minute would stall the run.
+let TOKENS: Record<RoleKey, string> | null = null;
+test.beforeAll(async () => { TOKENS = await seedSessions(); });
+async function login(page: Page, role: RoleKey) {
   await page.goto('/login');
-  await page.getByLabel('شماره موبایل').fill(phone);
-  // The demo SMS endpoint allows three requests per minute per phone; wait out the window.
-  for (let attempt = 0; attempt < 3; attempt++) {
-    await page.getByRole('button', { name: 'دریافت کد ورود' }).click();
-    const codeEl = page.locator('b.font-mono');
-    try {
-      await codeEl.waitFor({ state: 'visible', timeout: 10_000 });
-    } catch {
-      await expect(page.getByText('درخواست کد بیش از حد مجاز است')).toBeVisible();
-      await page.waitForTimeout(61_000);
-      continue;
-    }
-    const code = (await codeEl.innerText()).trim();
-    await page.getByLabel('کد ورود').fill(code);
-    await expect(page).toHaveURL(/\/$/);
-    return;
-  }
-  throw new Error('OTP request stayed rate-limited');
+  await page.evaluate(t => localStorage.setItem('vet_token', t), TOKENS![role]);
+  await page.goto('/');
 }
 
 /** The demo admin's first assigned location — the one the E2E session operates from. */
@@ -45,7 +31,7 @@ async function adminLocId(): Promise<string> {
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
   try {
-    const staff = (await db.query(`SELECT "locationIds" FROM "Staff" WHERE phone = $1`, [process.env.E2E_ADMIN_PHONE || '09121111111'])).rows[0];
+    const staff = (await db.query(`SELECT "locationIds" FROM "Staff" WHERE phone = $1`, [TEST_PHONES.admin])).rows[0];
     const locIds: string[] = typeof staff?.locationIds === 'string' ? JSON.parse(staff.locationIds) : (staff?.locationIds ?? []);
     if (!locIds[0]) throw new Error('admin has no location — run the seed first');
     return locIds[0];
@@ -103,19 +89,33 @@ async function pinLocation(page: Page, locId: string) {
   await expect(page.getByRole('combobox', { name: 'محل جاری' })).toBeVisible();
 }
 
+/** Round 3 stepped flow: location check → scan → details → video (skipped) → confirm. Returns false if the location step blocks. */
 async function consumeOne(page: Page, serial: string) {
   await page.goto('/out?tab=use');
-  await page.getByPlaceholder('سریال یا QR (مثلاً ۱۲ یا P-12)').fill(serial);
-  await page.getByPlaceholder('سریال یا QR (مثلاً ۱۲ یا P-12)').press('Enter');
-  await page.getByLabel('مصرف برای (مزرعه، سالن یا دام)').fill('سالن E2E');
-  await page.getByRole('button', { name: /ثبت مصرف/ }).click();
   // first request of this device: the privacy notice comes before the browser prompt
   const notice = page.getByRole('button', { name: 'ادامه' });
-  if (await notice.isVisible().catch(() => false)) await notice.click();
+  await page.getByRole('list', { name: 'مراحل' }).waitFor();
+  if (await page.getByRole('dialog').isVisible().catch(() => false)) await notice.click();
+  const scan = page.getByPlaceholder('سریال یا QR (مثلاً ۱۲ یا P-12)');
+  const blocked = page.getByText(/خارج از محدوده/);
+  await expect(scan.or(blocked)).toBeVisible({ timeout: 15_000 });
+  if (await blocked.isVisible()) return false;
+  await scan.fill(serial);
+  await scan.press('Enter');
+  await expect(page.getByText('بسته‌های اسکن‌شده').locator('..').getByText('۱')).toBeVisible();
+  await page.getByRole('button', { name: 'ادامه', exact: true }).click();
+  await page.getByRole('button', { name: 'درمان' }).click();
+  await page.getByLabel('محل مصرف (مزرعه، سالن یا دام)').fill('سالن E2E');
+  await page.getByRole('button', { name: 'ادامه', exact: true }).click();
+  await page.getByRole('button', { name: 'ادامه بدون فیلم' }).click();
+  const informed = page.getByLabel('به دامدار اطلاع داده شد.');
+  if (await informed.isVisible().catch(() => false)) await informed.check();
+  await page.getByRole('button', { name: /^ثبت مصرف .* بسته$/ }).click();
+  return true;
 }
 
 test('admin turns on geofencing, defines a site fence and consumes inside it', async ({ page }) => {
-  await login(page, ADMIN_PHONE);
+  await login(page, 'admin');
 
   // --- settings -----------------------------------------------------------
   await page.goto('/more/settings');
@@ -145,32 +145,32 @@ test('admin turns on geofencing, defines a site fence and consumes inside it', a
   await consumeOne(page, serial);
   await expect(page.getByText(/مصرف ۱ بسته ثبت شد/)).toBeVisible({ timeout: 15_000 });
   expect(await statusOf(serial)).toBe('used');
-  // the operator is told what the rule is
+  // inside the fence the location step clears itself and the operator lands on scanning
   await page.goto('/out?tab=use');
-  await expect(page.getByText(/فقط داخل محدودهٔ مجاز/)).toBeVisible();
+  await expect(page.getByText('بسته‌های اسکن‌شده')).toBeVisible({ timeout: 15_000 });
 });
 
 test('the same operation outside the fence is refused and the package stays active', async ({ page }) => {
   await page.context().setGeolocation(OUTSIDE);
-  await login(page, ADMIN_PHONE);
+  await login(page, 'admin');
 
   const locId = await adminLocId();
   await pinLocation(page, locId);
   const serial = await newSerial(locId);
-  await consumeOne(page, serial);
-  await expect(page.getByText(/خارج از محدوده/)).toBeVisible({ timeout: 15_000 });
+  expect(await consumeOne(page, serial)).toBe(false);
+  await expect(page.getByText(/خارج از محدوده/)).toBeVisible();
   expect(await statusOf(serial)).toBe('active');
 });
 
 test('the operations map is for admins and viewers only', async ({ page }) => {
-  await login(page, VIEWER_PHONE);
+  await login(page, 'viewer');
   await page.goto('/map');
   await expect(page.getByRole('heading', { name: 'نقشهٔ عملیات' })).toBeVisible();
   await expect(page.getByText('لایهٔ هیت‌مپ')).toBeVisible();
   await expect(page.getByText('به این بخش دسترسی ندارید.')).toHaveCount(0);
 
   await page.context().clearPermissions();
-  await login(page, KEEPER_PHONE);
+  await login(page, 'keeper');
   await page.goto('/map');
   await expect(page.getByText('به این بخش دسترسی ندارید.')).toBeVisible();
 });

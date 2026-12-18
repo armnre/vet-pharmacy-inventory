@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useDraft } from '../../lib/useDraft';
 import { toast } from 'sonner';
 import { Loader2, Plus, QrCode } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
@@ -20,7 +21,7 @@ import { LineRow, emptyLine, type Line } from './LineRow';
 const field = 'h-[52px] rounded-2xl border-[1.5px]';
 const num = (s: string) => Number(normDigits(s).replace(/[^0-9.]/g, '') || 0);
 const money = (n: number) => fa(Math.round(n).toLocaleString('en-US'));
-const label = (t: string) => <label className="mt-2 block text-sm font-semibold text-muted-foreground">{t}</label>;
+const label = (t: string, id?: string) => <label htmlFor={id} className="mt-2 block text-sm font-semibold text-muted-foreground">{t}</label>;
 type Head = { supplierId: string; invoiceNo: string; date: [number, number, number]; poId: string; discount: string; tax: string; note: string };
 
 export function InvoiceReceive() {
@@ -32,8 +33,8 @@ export function InvoiceReceive() {
   const pos = useQuery({ queryKey: ['purchaseOrders', 'ordered'], queryFn: () => listPurchaseOrders({ data: { token: q.token, status: 'ordered' } }) });
   const today = jalaliToday();
   const blank = (): Head => ({ supplierId: '', invoiceNo: '', date: today, poId: '', discount: '', tax: '', note: '' });
-  const [h, setH] = useState<Head>(blank);
-  const [lines, setLines] = useState<Line[]>([emptyLine()]);
+  const [h, setH, clearH] = useDraft<Head>(`invoice-head:${q.loc}`, blank());
+  const [lines, setLines, clearLines] = useDraft<Line[]>(`invoice-lines:${q.loc}`, [emptyLine()]);
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [ocrUsed, setOcrUsed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -56,11 +57,11 @@ export function InvoiceReceive() {
     mutationFn: (v: Parameters<typeof receiveInvoice>[0]['data']) => receiveInvoice({ data: v }),
     onSuccess: r => {
       setDone(r);
-      setH(blank());
-      setLines([emptyLine()]);
+      clearH();
+      clearLines();
       setFiles([]);
       setOcrUsed(false);
-      toast.success(`رسید #${fa(r.receiptNo)} ثبت شد`);
+      toast.success(`رسید #${fa(r.receiptNo)} ثبت شد.`);
       return qc.invalidateQueries();
     },
     onError: e => toast.error(e.message),
@@ -112,16 +113,16 @@ export function InvoiceReceive() {
         {scan.isPending && <p className="flex items-center gap-2 text-sm text-primary"><Loader2 className="h-4 w-4 animate-spin" /> در حال خواندن اقلام فاکتور…</p>}
         <div className="grid gap-x-3 sm:grid-cols-2">
           <div>
-            {label('تامین‌کننده')}
-            <select className={`${field} w-full border-input bg-card px-3`} value={h.supplierId} onChange={e => setH({ ...h, supplierId: e.target.value, poId: '' })}>
+            {label('تأمین‌کننده', 'i-supplier')}
+            <select id="i-supplier" className={`${field} w-full border-input bg-card px-3`} value={h.supplierId} onChange={e => setH({ ...h, supplierId: e.target.value, poId: '' })}>
               <option value="">انتخاب کنید…</option>
               {sups.data?.filter(s => s.active).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
             {err('supplier')}
           </div>
           <div>
-            {label('شماره فاکتور')}
-            <Input dir="ltr" className={`${field} text-left font-mono`} value={h.invoiceNo} onChange={e => setH({ ...h, invoiceNo: e.target.value })} />
+            {label('شماره فاکتور', 'i-no')}
+            <Input id="i-no" dir="ltr" className={`${field} text-left font-mono`} value={h.invoiceNo} onChange={e => setH({ ...h, invoiceNo: e.target.value })} />
             {err('invoiceNo')}
           </div>
         </div>
@@ -130,8 +131,8 @@ export function InvoiceReceive() {
         {err('date')}
         {supPos.length > 0 && (
           <>
-            {label('سفارش خرید مرتبط (اختیاری)')}
-            <select className={`${field} w-full border-input bg-card px-3`} value={h.poId} onChange={e => setH({ ...h, poId: e.target.value })}>
+            {label('سفارش خرید مرتبط (اختیاری)', 'i-po')}
+            <select id="i-po" className={`${field} w-full border-input bg-card px-3`} value={h.poId} onChange={e => setH({ ...h, poId: e.target.value })}>
               <option value="">بدون سفارش</option>
               {supPos.map(p => <option key={p.id} value={p.id}>#{fa(p.poNo)} · {fa(p.lines.length)} قلم</option>)}
             </select>
@@ -145,11 +146,11 @@ export function InvoiceReceive() {
           {lines.map((l, i) => <LineRow key={l.key} line={l} index={i} items={items} error={errors[l.key]} onChange={nl => setLines(lines.map(x => (x.key === l.key ? nl : x)))} onRemove={() => setLines(lines.length > 1 ? lines.filter(x => x.key !== l.key) : [emptyLine()])} />)}
         </div>
         <div className="grid grid-cols-2 gap-2 pt-2">
-          <div>{label('تخفیف (تومان)')}<Input inputMode="numeric" className={field} value={h.discount} onChange={e => setH({ ...h, discount: e.target.value })} /></div>
-          <div>{label('مالیات و عوارض (تومان)')}<Input inputMode="numeric" className={field} value={h.tax} onChange={e => setH({ ...h, tax: e.target.value })} /></div>
+          <div>{label('تخفیف (تومان)', 'i-discount')}<Input id="i-discount" inputMode="numeric" className={field} value={h.discount} onChange={e => setH({ ...h, discount: e.target.value })} /></div>
+          <div>{label('مالیات و عوارض (تومان)', 'i-tax')}<Input id="i-tax" inputMode="numeric" className={field} value={h.tax} onChange={e => setH({ ...h, tax: e.target.value })} /></div>
         </div>
-        {label('توضیحات')}
-        <Textarea className="rounded-2xl border-[1.5px]" value={h.note} onChange={e => setH({ ...h, note: e.target.value })} />
+        {label('توضیحات', 'i-note')}
+        <Textarea id="i-note" className="rounded-2xl border-[1.5px]" value={h.note} onChange={e => setH({ ...h, note: e.target.value })} />
         <div className="mt-3 rounded-2xl bg-secondary/60 p-3 text-sm">
           <div className="flex justify-between"><span>جمع اقلام</span><b>{money(subtotal)} تومان</b></div>
           <div className="mt-1 flex justify-between text-base"><span>مبلغ نهایی</span><b className="text-primary">{money(total)} تومان</b></div>

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { CheckCircle2, Globe2, MapPinOff, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Globe2, MapPinOff, Trash2 } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Textarea } from '@project/components/ui/textarea';
@@ -13,7 +13,8 @@ import { useSession } from '../../lib/session';
 import { fa, isoToJalali } from '../../lib/jalali';
 import { Card, Empty, Row, Serial, StatusTag } from '../ui-bits';
 import { ScanInput } from '../ScanInput';
-import { useConfirm } from '../useConfirm';
+import { StepNav } from '../StepNav';
+import { Stepper, StatusBadge } from '../ds';
 import { VideoCapture, type RecordedVideo } from '../VideoCapture';
 
 /** Notice (first request) and "record an exception with a reason" — both real, both dismissible. */
@@ -38,7 +39,6 @@ export function UseTab({ initialCode }: { initialCode?: string }) {
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [video, setVideo] = useState<RecordedVideo | null>(null);
-  const [dialog, ask] = useConfirm();
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => getSystemSettings({ data: { token: q.token } }), staleTime: 30_000 });
   const st = settings.data;
   const geoNeeded = Boolean(st && (st.geoRecord || st.geoEnforce) && st.geoOps.includes('use'));
@@ -111,7 +111,7 @@ export function UseTab({ initialCode }: { initialCode?: string }) {
     mutationFn: async (confirmWithdrawal: boolean) => {
       // fresh position at the moment of the operation
       const c = geoNeeded ? await capture() : {};
-      if (c === 'cancel') throw new Error('عملیات لغو شد');
+      if (c === 'cancel') throw new Error('ثبت مصرف لغو شد.');
       const r = await consumePackages({ data: { ...q, packageIds: cart.map(p => p.id), confirmWithdrawal, usedFor: usedFor.trim(), consumer: consumer.trim(), reason: reason.trim(), note: note.trim() || undefined, geo: withException(c.geo, c.exception) } });
       let videoFailed = false;
       if (video) {
@@ -125,99 +125,112 @@ export function UseTab({ initialCode }: { initialCode?: string }) {
       return { ...r, videoFailed };
     },
     onSuccess: r => {
-      toast.success(`مصرف ${fa(r.count)} بسته ثبت شد${video && !r.videoFailed ? ' (با فیلم)' : ''}`);
-      setCart([]);
-      setUsedFor('');
-      setReason('');
-      setNote('');
-      setVideo(null);
+      toast.success(`مصرف ${fa(r.count)} بسته ثبت شد${video && !r.videoFailed ? ' (با فیلم)' : ''}.`);
       return qc.invalidateQueries();
     },
     onError: e => toast.error(e.message),
   });
 
-  const submit = () => {
-    const w = [...new Map(cart.filter(p => p.withdrawalDays > 0).map(p => [p.itemId, p])).values()];
-    if (!w.length) return void consume.mutate(false);
-    ask({
-      title: 'هشدار دوره منع مصرف',
-      body: (
-        <div>
-          این داروها برای دام مولد غذا دوره منع مصرف دارند:
-          <ul className="mt-2 list-inside list-disc font-semibold text-foreground">
-            {w.map(p => <li key={p.itemId}>{p.itemName}: {fa(p.withdrawalDays)} روز</li>)}
-          </ul>
-          <div className="mt-2">به دامدار اطلاع داده شد و ادامه می‌دهید؟</div>
-        </div>
-      ),
-      confirm: 'تایید و ثبت مصرف',
-      onConfirm: () => consume.mutate(true),
-    });
-  };
+  const withdrawal = [...new Map(cart.filter(p => p.withdrawalDays > 0).map(p => [p.itemId, p])).values()];
+  const [informed, setInformed] = useState(false);
+  const [step, setStep] = useState(0);
+  // the location step clears itself once the check passes, so the operator lands on scanning
+  useEffect(() => {
+    if (step === 0 && gate?.ok) setStep(1);
+  }, [gate, step]);
 
-  if (me.canConsume === false) return <Empty>نقش شما ({me.roleTitle}) اجازهٔ ثبت مصرف ندارد</Empty>;
-  const blocked = gate && !gate.ok;
-  const ready = cart.length > 0 && usedFor.trim().length >= 2 && consumer.trim().length >= 2 && reason.trim().length >= 2;
+  if (me.canConsume === false) return <Empty>نقش شما ({me.roleTitle}) اجازه‌ی ثبت مصرف ندارد.</Empty>;
+  const blocked = Boolean(gate && !gate.ok);
+  const detailsOk = usedFor.trim().length >= 2 && consumer.trim().length >= 2 && reason.trim().length >= 2;
+  const reset = () => { setCart([]); setUsedFor(''); setReason(''); setNote(''); setVideo(null); setInformed(false); setStep(1); };
 
   return (
-    <div className="space-y-3">
-      <div className={`flex items-start gap-2 rounded-2xl px-3 py-2.5 text-sm font-medium ${blocked ? 'bg-destructive/10 text-destructive' : 'bg-secondary text-secondary-foreground'}`}>
-        {blocked ? <MapPinOff className="mt-0.5 h-4 w-4 shrink-0" /> : gate ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <Globe2 className="mt-0.5 h-4 w-4 shrink-0" />}
-        <div className="min-w-0 flex-1">
-          <b>۱. موقعیت · {locInfo.name}</b>
-          <div className="text-xs leading-6">{check.isPending ? 'در حال بررسی موقعیت…' : gate?.message ?? (geoNeeded ? 'موقعیت بررسی نشده' : 'محدودیت موقعیت برای مصرف فعال نیست')}</div>
+    <div className="space-y-4">
+      <Stepper steps={USE_STEPS} current={step} />
+      {step === 0 && (
+        <div className={`flex items-start gap-2 rounded-2xl px-3 py-3 text-sm font-medium ${blocked ? 'bg-destructive/10 text-destructive' : 'bg-secondary text-secondary-foreground'}`}>
+          {blocked ? <MapPinOff className="mt-0.5 h-4 w-4 shrink-0" /> : gate ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <Globe2 className="mt-0.5 h-4 w-4 shrink-0" />}
+          <div className="min-w-0 flex-1">
+            <b>بررسی محدوده · {locInfo.name}</b>
+            <div className="text-xs leading-6">{check.isPending ? 'در حال بررسی موقعیت…' : gate?.message ?? (geoNeeded ? 'موقعیت هنوز بررسی نشده است.' : 'محدودیت موقعیت برای مصرف فعال نیست.')}</div>
+          </div>
+          <Button size="sm" variant="outline" className="shrink-0 rounded-xl" disabled={check.isPending} onClick={() => check.mutate()}>بررسی دوباره</Button>
         </div>
-        <Button size="sm" variant="outline" className="shrink-0 rounded-xl" disabled={check.isPending} onClick={() => check.mutate()}>بررسی دوباره</Button>
-      </div>
-      {blocked ? null : (
-        <>
-          <div>
-            <b className="text-sm">۲. اسکن داروها</b>
-            <p className="mb-2 text-xs text-muted-foreground">QR بسته‌ها را پشت‌سرهم اسکن کنید.</p>
-            <ScanInput continuous busy={add.isPending} onCode={c => add.mutateAsync(c).catch(() => {})} />
+      )}
+      {step === 1 && (
+        <div className="space-y-3">
+          <ScanInput continuous busy={add.isPending} onCode={c => add.mutateAsync(c).catch(() => {})} />
+          <div aria-live="polite" className="flex items-center justify-between rounded-2xl bg-secondary px-4 py-3">
+            <span className="text-sm text-secondary-foreground">بسته‌های اسکن‌شده</span>
+            <b className="text-2xl text-primary">{fa(cart.length)}</b>
           </div>
           {cart.length ? (
             <Card className="py-1">
               {cart.map(p => (
-                <Row key={p.id} aside={<button aria-label="حذف" onClick={() => setCart(c => c.filter(x => x.id !== p.id))} className="grid h-11 w-11 place-items-center rounded-xl text-destructive"><Trash2 className="h-5 w-5" /></button>}>
-                  <div className="flex flex-wrap items-center gap-2"><b className="text-sm">{p.itemName}</b> <StatusTag status={p.status} /></div>
-                  <div className="text-xs text-muted-foreground">
-                    <Serial>{p.serial}</Serial> · بچ {p.batchNumber} · {isoToJalali(p.expiryDate)}
-                    {p.withdrawalDays > 0 && <span className="text-warning"> · منع مصرف {fa(p.withdrawalDays)} روز</span>}
-                  </div>
+                <Row key={p.id} aside={<button aria-label={`حذف ${p.itemName}`} onClick={() => setCart(c => c.filter(x => x.id !== p.id))} className="grid h-11 w-11 place-items-center rounded-xl text-destructive"><Trash2 className="h-5 w-5" /></button>}>
+                  <div className="flex flex-wrap items-center gap-2"><b className="text-sm">{p.itemName}</b> <StatusTag status={p.status} />{p.withdrawalDays > 0 && <StatusBadge tone="warning" icon={AlertTriangle}>منع مصرف {fa(p.withdrawalDays)} روز</StatusBadge>}</div>
+                  <div className="text-xs text-muted-foreground"><Serial>{p.serial}</Serial> · بچ {p.batchNumber} · {isoToJalali(p.expiryDate)}</div>
                 </Row>
               ))}
             </Card>
-          ) : <Empty>هنوز بسته‌ای اسکن نشده</Empty>}
-          {cart.length > 0 && (
-            <div className="space-y-2">
-              <b className="text-sm">۳. جزئیات مصرف</b>
-              <Field id="consumer" label="مصرف‌کننده (دامپزشک / کارگر)" value={consumer} onChange={setConsumer} placeholder="نام و نقش" />
-              <div>
-                <span className="text-xs font-semibold text-muted-foreground">علت مصرف</span>
-                <div className="mt-1 flex flex-wrap gap-2">
-                  {REASONS.map(r => (
-                    <button key={r} type="button" onClick={() => setReason(r === 'سایر' ? '' : r)} className={`min-h-10 rounded-full border px-3 text-sm ${reason === r ? 'border-primary bg-secondary font-semibold text-primary' : ''}`}>{r}</button>
-                  ))}
-                </div>
-                <Input className="mt-2 h-12 rounded-2xl border-[1.5px]" placeholder="یا علت را بنویسید" value={reason} onChange={e => setReason(e.target.value)} />
-              </div>
-              <Field id="used-for" label="محل مصرف (مزرعه، سالن یا دام)" value={usedFor} onChange={setUsedFor} placeholder="مثلاً سالن ۳ · گلهٔ شیری" />
-              <Textarea className="rounded-2xl border-[1.5px]" rows={2} placeholder="توضیح کوتاه (اختیاری)" value={note} onChange={e => setNote(e.target.value)} />
-              <b className="block pt-1 text-sm">۴. فیلم (اختیاری)</b>
-              <VideoCapture maxSec={st?.videoMaxSec ?? 30} value={video} onChange={setVideo} />
-              <Button onClick={submit} disabled={consume.isPending || !ready} className="h-[52px] w-full rounded-2xl text-base">
-                {consume.isPending ? 'در حال ثبت…' : `ثبت مصرف ${fa(cart.length)} بسته`}
-              </Button>
+          ) : <Empty>هنوز بسته‌ای اسکن نشده است. QR بسته‌ها را پشت‌سرهم اسکن کنید.</Empty>}
+          <StepNav onNext={() => setStep(2)} nextDisabled={!cart.length} />
+        </div>
+      )}
+      {step === 2 && (
+        <div className="space-y-3">
+          <Field id="consumer" label="مصرف‌کننده (دامپزشک یا کارگر)" value={consumer} onChange={setConsumer} placeholder="نام و نقش" />
+          <div>
+            <span className="text-xs font-semibold text-muted-foreground">علت مصرف</span>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {REASONS.map(r => (
+                <button key={r} type="button" aria-pressed={reason === r} onClick={() => setReason(r === 'سایر' ? '' : r)} className={`min-h-10 rounded-full border px-3 text-sm ${reason === r ? 'border-primary bg-secondary font-semibold text-primary' : ''}`}>{r}</button>
+              ))}
+            </div>
+            <Input aria-label="علت مصرف" className="mt-2 h-12 rounded-2xl border-[1.5px]" placeholder="یا علت را بنویسید" value={reason} onChange={e => setReason(e.target.value)} />
+          </div>
+          <Field id="used-for" label="محل مصرف (مزرعه، سالن یا دام)" value={usedFor} onChange={setUsedFor} placeholder="مثلاً سالن ۳ · گله‌ی شیری" />
+          <Textarea aria-label="توضیح" className="rounded-2xl border-[1.5px]" rows={2} placeholder="توضیح کوتاه (اختیاری)" value={note} onChange={e => setNote(e.target.value)} />
+          {!detailsOk && <p className="text-caption text-muted-foreground">مصرف‌کننده، علت و محل مصرف هر کدام دست‌کم ۲ حرف باشد.</p>}
+          <StepNav onBack={() => setStep(1)} onNext={() => setStep(3)} nextDisabled={!detailsOk} />
+        </div>
+      )}
+      {step === 3 && (
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">ضبط فیلم اختیاری است؛ می‌توانید از این مرحله رد شوید.</p>
+          <VideoCapture maxSec={st?.videoMaxSec ?? 30} value={video} onChange={setVideo} />
+          <StepNav onBack={() => setStep(2)} onNext={() => setStep(4)} nextLabel={video ? 'ادامه' : 'ادامه بدون فیلم'} />
+        </div>
+      )}
+      {step === 4 && (
+        <div className="space-y-3">
+          <Card className="space-y-1 text-sm">
+            <div><b>{fa(cart.length)}</b> بسته · {locInfo.name}</div>
+            <div className="text-muted-foreground">مصرف‌کننده: {consumer} · علت: {reason} · محل: {usedFor}</div>
+            <div className="text-muted-foreground">فیلم: {video ? 'دارد' : 'ندارد'}</div>
+          </Card>
+          {withdrawal.length > 0 && (
+            <div className="space-y-2 rounded-2xl border border-warning/40 bg-warning/10 p-3 text-sm">
+              <StatusBadge tone="warning" icon={AlertTriangle}>دوره‌ی منع مصرف</StatusBadge>
+              <ul className="list-inside list-disc">{withdrawal.map(p => <li key={p.itemId}>{p.itemName}: {fa(p.withdrawalDays)} روز</li>)}</ul>
+              <label className="flex min-h-11 items-center gap-2 font-semibold">
+                <input type="checkbox" className="h-5 w-5 accent-primary" checked={informed} onChange={e => setInformed(e.target.checked)} />
+                به دامدار اطلاع داده شد.
+              </label>
             </div>
           )}
-        </>
+          <Button onClick={() => consume.mutate(withdrawal.length > 0, { onSuccess: reset })} disabled={consume.isPending || (withdrawal.length > 0 && !informed)} className="h-[52px] w-full rounded-2xl text-base">
+            {consume.isPending ? 'در حال ثبت…' : `ثبت مصرف ${fa(cart.length)} بسته`}
+          </Button>
+          <Button variant="ghost" className="h-12 w-full" onClick={() => setStep(3)}>بازگشت</Button>
+        </div>
       )}
-      {dialog}
       <GeoPrompt flow={geoFlow} reason={exceptionReason} setReason={setExceptionReason} onClose={closeFlow} />
     </div>
   );
 }
+
+const USE_STEPS = ['محدوده', 'اسکن', 'جزئیات', 'فیلم', 'تأیید'];
 
 function Field({ id, label, value, onChange, placeholder }: { id: string; label: string; value: string; onChange: (v: string) => void; placeholder: string }) {
   return (

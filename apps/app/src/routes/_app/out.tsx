@@ -40,7 +40,7 @@ function Out() {
           <button
             key={t.k}
             onClick={() => nav({ search: { tab: t.k } })}
-            className={cn('flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl px-1 text-[12px] font-semibold transition', cur === t.k ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground')}
+            className={cn('flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl px-1 text-[12px] font-semibold transition', cur === t.k ? 'bg-card text-primary shadow-sm' : 'text-foreground')}
           >
             <t.icon className="h-[18px] w-[18px]" />
             {t.label}

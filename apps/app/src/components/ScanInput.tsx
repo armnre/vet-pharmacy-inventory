@@ -45,7 +45,7 @@ export function ScanInput({
             </button>
           )}
         </div>
-        <Button type="submit" disabled={busy} className="h-[52px] rounded-2xl px-4">
+        <Button type="submit" disabled={busy} aria-label={label} className="h-[52px] rounded-2xl px-4">
           <Plus className="h-5 w-5" />
           <span className="hidden sm:inline">{label}</span>
         </Button>

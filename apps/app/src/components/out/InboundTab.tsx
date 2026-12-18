@@ -10,6 +10,9 @@ import { Card, Empty, Row, Serial } from '../ui-bits';
 import { ScanInput } from '../ScanInput';
 import { ListSkeleton } from '../RoleGate';
 import { useConfirm } from '../useConfirm';
+import { Stepper } from '../ds';
+
+const IN_STEPS = ['باز کردن جعبه', 'اسکن بسته‌ها', 'تأیید یا مغایرت'];
 
 export function InboundTab() {
   const { q } = useSession();
@@ -26,7 +29,7 @@ export function InboundTab() {
   const done = useMutation({
     mutationFn: (mode: 'all' | 'single') => receiveShipment({ data: { ...q, shipmentId: boxId!, mode } }),
     onSuccess: r => {
-      toast[r.missing ? 'warning' : 'success'](r.missing ? `دریافت ناقص ثبت شد (${fa(r.missing)} مفقود)` : 'دریافت تایید شد');
+      toast[r.missing ? 'warning' : 'success'](r.missing ? `دریافت ناقص ثبت شد (${fa(r.missing)} مفقود).` : 'دریافت تأیید شد.');
       setBoxId(null);
       return qc.invalidateQueries();
     },
@@ -41,6 +44,7 @@ export function InboundTab() {
   if (!box)
     return (
       <div className="space-y-3">
+        <Stepper steps={IN_STEPS} current={0} />
         <ScanInput
           placeholder="برچسب جعبه را اسکن کنید یا از فهرست زیر انتخاب کنید"
           label="باز کردن"
@@ -60,7 +64,7 @@ export function InboundTab() {
             </Card>
           ))
         ) : (
-          <Empty>جعبه‌ای در انتظار دریافت نیست</Empty>
+          <Empty>جعبه‌ای در انتظار دریافت نیست.</Empty>
         )}
       </div>
     );
@@ -76,6 +80,11 @@ export function InboundTab() {
 
   return (
     <div className="space-y-3">
+      <Stepper steps={IN_STEPS} current={box.checked.length ? 2 : 1} />
+      <div aria-live="polite" className="rounded-2xl bg-secondary px-4 py-3 text-center">
+        <b className="text-2xl text-primary">{fa(box.checked.length)} از {fa(box.packages.length)}</b>
+        <span className="ms-2 text-sm text-secondary-foreground">اسکن شد</span>
+      </div>
       <Card>
         <Serial>{box.code}</Serial> از {box.from}
         {box.sender && <div className="text-sm">فرستنده: {box.sender}</div>}
@@ -90,11 +99,11 @@ export function InboundTab() {
           </Row>
         ))}
       </Card>
-      <p className="text-sm text-muted-foreground">برای دریافت تکی، بسته‌ها را اسکن کنید:</p>
+      <p className="text-sm text-muted-foreground">بسته‌ها را یکی‌یکی اسکن کنید. اگر همه‌ی بسته‌ها سالم رسیده، «تأیید دریافت» را بزنید.</p>
       <ScanInput continuous busy={check.isPending} onCode={c => check.mutateAsync(c).catch(() => {})} />
       <div className="flex gap-2">
-        <Button className="h-[52px] flex-1 rounded-2xl" disabled={done.isPending} onClick={() => ask({ title: 'تایید کلی دریافت؟', body: `همه ${fa(box.packages.length)} بسته در این محل فعال می‌شوند.`, onConfirm: () => done.mutate('all') })}>
-          <CheckCircle2 className="h-5 w-5" /> تایید کلی
+        <Button className="h-[52px] flex-1 rounded-2xl" disabled={done.isPending} onClick={() => ask({ title: 'تأیید دریافت همه‌ی بسته‌ها؟', body: `همه ${fa(box.packages.length)} بسته در این محل فعال می‌شوند.`, onConfirm: () => done.mutate('all') })}>
+          <CheckCircle2 className="h-5 w-5" /> تأیید دریافت
         </Button>
         <Button
           variant="outline"
@@ -102,10 +111,10 @@ export function InboundTab() {
           disabled={!box.checked.length || done.isPending}
           onClick={() => {
             const miss = box.packages.length - box.checked.length;
-            ask({ title: 'پایان دریافت تکی؟', body: miss ? `${fa(miss)} بسته اسکن نشده و «مفقود» ثبت می‌شود.` : 'همه بسته‌ها اسکن شده‌اند.', danger: miss > 0, onConfirm: () => done.mutate('single') });
+            ask({ title: miss ? 'ثبت مغایرت؟' : 'پایان دریافت؟', body: miss ? `${fa(miss)} بسته اسکن نشده و «مفقود» ثبت می‌شود.` : 'همه بسته‌ها اسکن شده‌اند.', danger: miss > 0, onConfirm: () => done.mutate('single') });
           }}
         >
-          پایان دریافت تکی
+          {box.checked.length < box.packages.length ? 'ثبت مغایرت' : 'پایان دریافت'}
         </Button>
       </div>
       <Button variant="ghost" className="h-12 w-full" onClick={() => setBoxId(null)}>بازگشت به فهرست</Button>
