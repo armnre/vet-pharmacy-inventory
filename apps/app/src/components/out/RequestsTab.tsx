@@ -1,3 +1,4 @@
+import { ErrorState } from '../ds';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { getRequests } from '../../lib/requests.functions';
@@ -19,6 +20,7 @@ export function RequestsTab() {
   const { q } = useSession();
   const data = useQuery({ queryKey: ['requests', q.loc], queryFn: () => getRequests({ data: q }) });
   const [filter, setFilter] = useState('open');
+  if (data.isError) return <ErrorState onRetry={() => data.refetch()} />;
   if (!data.data) return <ListSkeleton />;
   const { mine, incoming, canRequest, canDecide, sources } = data.data;
   const match = FILTERS.find(f => f.id === filter)!.match;

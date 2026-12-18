@@ -1,3 +1,4 @@
+import { ErrorState } from '../ds';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -28,6 +29,7 @@ export function SendTab() {
   const remove = useMutation({ mutationFn: (packageId: string) => removeFromShipment({ data: { ...q, shipmentId: data.data!.open!.id, packageId } }), onSuccess: refresh, onError: onErr });
   const cancel = useMutation({ mutationFn: () => cancelShipment({ data: { ...q, shipmentId: data.data!.open!.id } }), onSuccess: refresh, onError: onErr });
 
+  if (data.isError) return <ErrorState onRetry={() => data.refetch()} />;
   if (!data.data) return <ListSkeleton />;
   const { open, outgoing, destinations, people } = data.data;
   if (labels) return <RawLabels onClose={() => setLabels(false)} />;

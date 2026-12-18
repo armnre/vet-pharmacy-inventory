@@ -1,3 +1,4 @@
+import { ErrorState } from '../../../components/ds';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -63,7 +64,9 @@ function Items() {
         <Search className="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
         <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="جستجو" className="h-[52px] rounded-2xl pr-10" />
       </div>
-      {!items.data ? (
+      {items.isError ? (
+        <ErrorState onRetry={() => items.refetch()} />
+      ) : !items.data ? (
         <ListSkeleton />
       ) : list.length ? (
         <div className="space-y-2">

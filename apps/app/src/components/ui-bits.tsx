@@ -31,7 +31,7 @@ export function Serial({ children }: { children: React.ReactNode }) {
 export function Kpi({ value, label, tone = 'ok', onClick, icon: Icon }: { value: number; label: string; tone?: 'ok' | 'warn' | 'bad'; onClick?: () => void; icon?: typeof Inbox }) {
   const bg = tone === 'warn' ? 'bg-warning-soft text-warning' : tone === 'bad' ? 'bg-danger-soft text-destructive' : 'bg-secondary text-secondary-foreground';
   return (
-    <button type="button" onClick={onClick} className={cn('relative overflow-hidden rounded-[20px] p-4 text-right transition active:scale-[.98]', bg)}>
+    <button type="button" onClick={onClick} className={cn('relative overflow-hidden rounded-xl p-4 text-right transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[.98]', bg)}>
       {Icon && <Icon aria-hidden className="absolute left-3 top-3 h-5 w-5 opacity-70" />}
       <b className="block text-4xl font-extrabold leading-tight">{fa(value)}</b>
       <span className="text-sm font-medium text-foreground/80">{label}</span>
@@ -41,9 +41,9 @@ export function Kpi({ value, label, tone = 'ok', onClick, icon: Icon }: { value:
 
 export function Section({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <section className="mt-6">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="text-[15px] font-bold">{title}</h3>
+    <section className="mt-7">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-heading">{title}</h2>
         {action}
       </div>
       {children}
@@ -53,11 +53,11 @@ export function Section({ title, children, action }: { title: string; children: 
 
 export function Empty({ children, icon: Icon = Inbox, action }: { children: React.ReactNode; icon?: typeof Inbox; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-[20px] border border-dashed bg-card/50 px-6 py-8 text-center text-sm text-muted-foreground">
-      <span className="grid h-12 w-12 place-items-center rounded-2xl bg-muted">
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card/60 px-6 py-10 text-center text-sm text-muted-foreground">
+      <span aria-hidden className="grid h-12 w-12 place-items-center rounded-2xl bg-muted">
         <Icon className="h-6 w-6" />
       </span>
-      <div className="leading-7">{children}</div>
+      <div className="max-w-sm font-medium leading-7 text-foreground/80">{children}</div>
       {action}
     </div>
   );
@@ -65,7 +65,7 @@ export function Empty({ children, icon: Icon = Inbox, action }: { children: Reac
 
 export function Card({ children, className, onClick }: { children: React.ReactNode; className?: string; onClick?: () => void }) {
   return (
-    <div onClick={onClick} className={cn('rounded-[18px] border bg-card p-4 shadow-sm', onClick && 'cursor-pointer active:scale-[.99] transition', className)}>
+    <div onClick={onClick} className={cn('rounded-xl border bg-card p-4 text-card-foreground shadow-sm', onClick && 'cursor-pointer transition hover:border-primary/40 hover:shadow-md active:scale-[.99]', className)}>
       {children}
     </div>
   );

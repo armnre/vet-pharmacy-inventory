@@ -10,6 +10,7 @@ import { useSession } from '../../../lib/session';
 import { fa, isoToJalali } from '../../../lib/jalali';
 import { BackHeader } from '../../../components/BackHeader';
 import { ListSkeleton, RoleGate } from '../../../components/RoleGate';
+import { ErrorState } from '../../../components/ds';
 import { Card, Empty } from '../../../components/ui-bits';
 import { LabelSheet } from '../../../components/LabelSheet';
 import { ScanInput } from '../../../components/ScanInput';
@@ -70,7 +71,7 @@ function Labels() {
               <Search className="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
               <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="جستجوی دارو یا بچ" className="h-[52px] rounded-2xl pr-10" />
             </div>
-            {!batches.data ? <ListSkeleton /> : rows.length ? (
+            {batches.isError ? <ErrorState onRetry={() => batches.refetch()} /> : !batches.data ? <ListSkeleton /> : rows.length ? (
               <div className="grid gap-2 lg:grid-cols-2">
                 {rows.map(b => (
                   <Card key={b.batchId} onClick={() => build.mutate({ batchId: b.batchId })}>

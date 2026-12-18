@@ -1,3 +1,4 @@
+import { ErrorState } from '../ds';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -26,6 +27,7 @@ export function ReorderSuggestions({ onDone }: { onDone: () => void }) {
     },
     onError: e => toast.error(e.message),
   });
+  if (s.isError) return <ErrorState onRetry={() => s.refetch()} />;
   if (!s.data) return <ListSkeleton />;
   if (!s.data.length) return <Empty>همهٔ داروها بالاتر از نقطهٔ سفارش هستند</Empty>;
   const toggle = (id: string) => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });

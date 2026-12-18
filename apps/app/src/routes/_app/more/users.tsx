@@ -1,3 +1,4 @@
+import { ErrorState } from '../../../components/ds';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -66,7 +67,9 @@ function Users() {
   return (
     <div>
       <BackHeader title="کاربران" subtitle="حساب‌ها، نقش‌ها و محل‌های مجاز" action={<Button className="h-11 rounded-xl" onClick={() => { setErr(''); setForm(empty); }}><Plus className="h-4 w-4" /> کاربر جدید</Button>} />
-      {!staff.data ? (
+      {staff.isError ? (
+        <ErrorState onRetry={() => staff.refetch()} />
+      ) : !staff.data ? (
         <ListSkeleton />
       ) : (
         <div className="space-y-2">

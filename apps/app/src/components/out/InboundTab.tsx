@@ -1,3 +1,4 @@
+import { ErrorState } from '../ds';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -38,6 +39,7 @@ export function InboundTab() {
 
   const find = useMutation({ mutationFn: (code: string) => findInboundBox({ data: { ...q, code } }), onSuccess: r => setBoxId(r.id), onError: onErr });
 
+  if (data.isError) return <ErrorState onRetry={() => data.refetch()} />;
   if (!data.data) return <ListSkeleton />;
   const box = data.data.incoming.find(b => b.id === boxId);
 
