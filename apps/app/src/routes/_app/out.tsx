@@ -1,6 +1,6 @@
 import { Navigate, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { z } from 'zod';
-import { cn } from '@project/components/lib/utils';
+import { Segmented } from '../../components/Segmented';
 import { ClipboardList, Send, Syringe } from 'lucide-react';
 import { useSession } from '../../lib/session';
 import { RoleGate } from '../../components/RoleGate';
@@ -13,7 +13,7 @@ import { RequestsTab } from '../../components/out/RequestsTab';
 const TABS = [
   { k: 'use', label: 'ثبت مصرف', icon: Syringe },
   { k: 'send', label: 'ارسال جعبه', icon: Send },
-  { k: 'requests', label: 'درخواست دارو از انبار', icon: ClipboardList },
+  { k: 'requests', label: 'درخواست دارو', icon: ClipboardList },
 ] as const;
 
 export const Route = createFileRoute('/_app/out')({
@@ -35,18 +35,7 @@ function Out() {
   return (
     <div>
       <PageHeader icon={PackageMinus} title="خروج و جابه‌جایی" subtitle="ثبت مصرف، ارسال جعبه و درخواست دارو از انبار" />
-      <div className="mb-4 grid grid-cols-4 gap-1.5 rounded-2xl bg-muted p-1.5" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
-        {tabs.map(t => (
-          <button
-            key={t.k}
-            onClick={() => nav({ search: { tab: t.k } })}
-            className={cn('flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl px-1 text-[12px] font-semibold transition', cur === t.k ? 'bg-card text-primary shadow-sm' : 'text-foreground')}
-          >
-            <t.icon className="h-[18px] w-[18px]" />
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Segmented<typeof cur> value={cur} onChange={k => nav({ search: { tab: k } })} options={tabs.map(t => ({ value: t.k, label: t.label, icon: t.icon }))} />
       {cur === 'use' && <UseTab initialCode={code} />}
       {cur === 'send' && <SendTab />}
       {cur === 'requests' && <RequestsTab />}

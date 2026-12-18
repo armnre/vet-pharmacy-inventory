@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { useDraft } from '../../lib/useDraft';
-import { QrCode } from 'lucide-react';
+import { FileText, Inbox, Package, QrCode } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { getCatalog, receiveGoods } from '../../lib/ops.functions';
@@ -44,9 +44,9 @@ function Receive() {
   const search = Route.useSearch();
   const nav = useNavigate({ from: '/receive' });
   const mode: Mode = canStock ? (search.mode ?? 'invoice') : 'box';
-  const options: { value: Mode; label: string }[] = canStock
-    ? [{ value: 'invoice', label: 'با فاکتور' }, { value: 'single', label: 'تک‌قلم' }, { value: 'box', label: 'دریافت جعبه' }]
-    : [{ value: 'box', label: 'دریافت جعبه' }];
+  const options: { value: Mode; label: string; icon: typeof Inbox }[] = canStock
+    ? [{ value: 'invoice', label: 'با فاکتور', icon: FileText }, { value: 'single', label: 'تک‌قلم', icon: Package }, { value: 'box', label: 'دریافت جعبه', icon: Inbox }]
+    : [{ value: 'box', label: 'دریافت جعبه', icon: Inbox }];
   return (
     <div>
       <div className="no-print">
@@ -112,7 +112,7 @@ function SingleReceive() {
 
   return (
     <div>
-      <div className="no-print space-y-1.5">
+      <div className="no-print space-y-1.5 rounded-3xl border border-border/60 bg-card p-4 shadow-sm sm:p-6">
         <p className="text-caption text-muted-foreground">پیش‌نویس این فرم در همین مرورگر نگه داشته می‌شود.</p>
         {label('دارو', 'r-item')}
         <select id="r-item" className={`${field} w-full border-input bg-card px-3`} value={itemId} onChange={e => setItemId(e.target.value)}>
