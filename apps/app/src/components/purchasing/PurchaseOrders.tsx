@@ -7,6 +7,7 @@ import { listPurchaseOrders, setPurchaseOrderStatus } from '../../lib/procuremen
 import { useSession } from '../../lib/session';
 import { dateTimeFa, fa, isoToJalali } from '../../lib/jalali';
 import { ListSkeleton } from '../RoleGate';
+import { ErrorState } from '../ds';
 import { Card, Empty, Tag } from '../ui-bits';
 import { useConfirm } from '../useConfirm';
 import { PoEditor, type PoDraft } from './PoEditor';
@@ -31,7 +32,7 @@ export function PurchaseOrders() {
   return (
     <div>
       {edit && <Button className="mb-3 h-12 w-full rounded-2xl" onClick={() => setDraft({ supplierId: '', locationId: q.loc, note: '', expectedDate: '', lines: [] })}><Plus className="h-4 w-4" /> سفارش خرید جدید</Button>}
-      {!pos.data ? <ListSkeleton /> : pos.data.length ? (
+      {pos.isError ? <ErrorState onRetry={() => pos.refetch()} /> : !pos.data ? <ListSkeleton /> : pos.data.length ? (
         <div className="grid gap-2 lg:grid-cols-2">
           {pos.data.map(po => (
             <Card key={po.id}>

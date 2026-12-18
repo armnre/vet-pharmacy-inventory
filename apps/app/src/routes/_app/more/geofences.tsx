@@ -1,3 +1,4 @@
+import { ErrorState } from '../../../components/ds';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -176,7 +177,9 @@ function GeofencesPage() {
       )}
 
       <Section title={`محدوده‌ها (${fa(fences.data?.length ?? 0)})`}>
-        {!fences.data ? (
+        {fences.isError ? (
+          <ErrorState onRetry={() => fences.refetch()} />
+        ) : !fences.data ? (
           <ListSkeleton />
         ) : fences.data.length ? (
           <div className="space-y-2">

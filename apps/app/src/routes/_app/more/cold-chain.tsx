@@ -10,6 +10,7 @@ import { useSession } from '../../../lib/session';
 import { dateTimeFa, fa, normDigits } from '../../../lib/jalali';
 import { BackHeader } from '../../../components/BackHeader';
 import { ListSkeleton } from '../../../components/RoleGate';
+import { ErrorState } from '../../../components/ds';
 import { Card, Empty, Tag } from '../../../components/ui-bits';
 
 export const Route = createFileRoute('/_app/more/cold-chain')({ component: ColdChain });
@@ -46,7 +47,7 @@ function ColdChain() {
           <Button className="mt-2 h-12 w-full rounded-2xl" disabled={!valid || add.isPending} onClick={() => add.mutate()}><Thermometer className="h-4 w-4" /> ثبت دما</Button>
         </Card>
       )}
-      {!list.data ? <ListSkeleton /> : list.data.readings.length ? (
+      {list.isError ? <ErrorState onRetry={() => list.refetch()} /> : !list.data ? <ListSkeleton /> : list.data.readings.length ? (
         <div className="space-y-2">
           {list.data.readings.map(r => (
             <Card key={r.id}>

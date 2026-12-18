@@ -1,3 +1,4 @@
+import { ErrorState } from '../../components/ds';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -199,7 +200,9 @@ function OpsMapPage() {
 
       {/* ---------------- out-of-geofence list ---------------- */}
       <Section title={`رویدادهای خارج از محدوده (${fa(outside.length)})`}>
-        {!data.data ? (
+        {data.isError ? (
+          <ErrorState onRetry={() => data.refetch()} />
+        ) : !data.data ? (
           <ListSkeleton />
         ) : outside.length ? (
           <div className="space-y-2">

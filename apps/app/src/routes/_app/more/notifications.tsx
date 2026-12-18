@@ -7,6 +7,7 @@ import { useSession } from '../../../lib/session';
 import { dateTimeFa } from '../../../lib/jalali';
 import { BackHeader } from '../../../components/BackHeader';
 import { ListSkeleton } from '../../../components/RoleGate';
+import { ErrorState } from '../../../components/ds';
 import { Card, Empty, Tag } from '../../../components/ui-bits';
 
 export const Route = createFileRoute('/_app/more/notifications')({ component: Notifications });
@@ -26,7 +27,7 @@ function Notifications() {
   return (
     <div>
       <BackHeader title="اعلان‌ها" subtitle="کمبود، انقضای نزدیک و هشدار زنجیرهٔ سرد" action={unread.length > 0 && <Button variant="outline" className="h-11 rounded-xl" disabled={mark.isPending} onClick={() => mark.mutate(unread.slice(0, 200))}>خواندن همه</Button>} />
-      {!list.data ? <ListSkeleton /> : list.data.length ? (
+      {list.isError ? <ErrorState onRetry={() => list.refetch()} /> : !list.data ? <ListSkeleton /> : list.data.length ? (
         <div className="space-y-2">
           {list.data.map(n => (
             <Card key={n.id} onClick={n.read ? undefined : () => mark.mutate([n.id])} className={n.read ? 'opacity-60' : ''}>

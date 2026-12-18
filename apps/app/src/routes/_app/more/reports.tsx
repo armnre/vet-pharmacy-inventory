@@ -1,3 +1,4 @@
+import { ErrorState } from '../../../components/ds';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
@@ -116,7 +117,9 @@ function Reports() {
       )}
       {kind === 'usage' && <UsageVideos locationId={locationId || undefined} />}
       <div className="mt-4">
-        {!rep.data ? (
+        {rep.isError ? (
+          <ErrorState onRetry={() => rep.refetch()} />
+        ) : !rep.data ? (
           <ListSkeleton />
         ) : !rows.length ? (
           <Empty>داده‌ای برای این گزارش نیست</Empty>

@@ -10,6 +10,7 @@ import { useSession } from '../../../lib/session';
 import { dateTimeFa } from '../../../lib/jalali';
 import { BackHeader } from '../../../components/BackHeader';
 import { ListSkeleton, RoleGate } from '../../../components/RoleGate';
+import { ErrorState } from '../../../components/ds';
 import { Card, Empty, Section, Tag } from '../../../components/ui-bits';
 import { Checkbox } from '../../../components/Checkbox';
 import { useConfirm } from '../../../components/useConfirm';
@@ -63,7 +64,7 @@ function ApiKeys() {
         )}
       </Card>
       <Section title="کلیدها">
-        {!keys.data ? <ListSkeleton /> : keys.data.length ? (
+        {keys.isError ? <ErrorState onRetry={() => keys.refetch()} /> : !keys.data ? <ListSkeleton /> : keys.data.length ? (
           <div className="space-y-2">{keys.data.map(k => (
             <Card key={k.id} className={k.active ? '' : 'opacity-60'}>
               <div className="flex flex-wrap items-center gap-2"><b className="min-w-0 flex-1 truncate">{k.name}</b><code dir="ltr" className="text-xs">{k.prefix}…</code>{k.active ? <Button variant="outline" className="h-9 rounded-xl" onClick={() => ask({ title: `ابطال کلید «${k.name}»؟`, confirm: 'ابطال', onConfirm: () => revoke.mutateAsync(k.id) })}>ابطال</Button> : <Tag tone="muted">باطل</Tag>}</div>

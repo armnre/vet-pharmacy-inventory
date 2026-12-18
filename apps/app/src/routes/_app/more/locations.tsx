@@ -1,3 +1,4 @@
+import { ErrorState } from '../../../components/ds';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -47,7 +48,9 @@ function Locations() {
     <div>
       <BackHeader title="شعب و محل‌ها" subtitle="انبارها، محل‌های نگهداری، شعب و مزارع" action={<Button className="h-11 rounded-xl" onClick={() => setForm({ name: '', kind: 'branch', parentId: '', isCentral: false, active: true })}><Plus className="h-4 w-4" /> محل جدید</Button>} />
       <LocationsGuide />
-      {!locs.data ? (
+      {locs.isError ? (
+        <ErrorState onRetry={() => locs.refetch()} />
+      ) : !locs.data ? (
         <ListSkeleton />
       ) : (
         <div className="space-y-2">

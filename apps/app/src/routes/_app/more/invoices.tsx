@@ -8,6 +8,7 @@ import { useSession } from '../../../lib/session';
 import { fa, isoToJalali, normDigits } from '../../../lib/jalali';
 import { BackHeader } from '../../../components/BackHeader';
 import { ListSkeleton, RoleGate } from '../../../components/RoleGate';
+import { ErrorState } from '../../../components/ds';
 import { Card, Empty, Tag } from '../../../components/ui-bits';
 import { InvoiceDetail, money } from '../../../components/invoice/InvoiceDetail';
 
@@ -38,7 +39,7 @@ function Invoices() {
         <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input className="h-12 rounded-2xl pr-9" placeholder="شماره فاکتور، تامین‌کننده، دارو یا بچ" value={search} onChange={e => setSearch(e.target.value)} />
       </div>
-      {!list.data ? <ListSkeleton /> : rows.length ? (
+      {list.isError ? <ErrorState onRetry={() => list.refetch()} /> : !list.data ? <ListSkeleton /> : rows.length ? (
         <div className="grid gap-2 lg:grid-cols-2">
           {rows.map(i => (
             <Card key={i.id} onClick={() => setOpen(i)} className="cursor-pointer">

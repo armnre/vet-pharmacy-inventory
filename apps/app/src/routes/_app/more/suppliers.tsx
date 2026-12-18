@@ -12,6 +12,7 @@ import { listSuppliers, saveSupplier } from '../../../lib/procurement.functions'
 import { useSession } from '../../../lib/session';
 import { BackHeader } from '../../../components/BackHeader';
 import { ListSkeleton, RoleGate } from '../../../components/RoleGate';
+import { ErrorState } from '../../../components/ds';
 import { Card, Empty, Tag } from '../../../components/ui-bits';
 
 export const Route = createFileRoute('/_app/more/suppliers')({
@@ -48,7 +49,7 @@ function Suppliers() {
         <Search className="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
         <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="جستجو" className="h-[52px] rounded-2xl pr-10" />
       </div>
-      {!list.data ? <ListSkeleton /> : rows.length ? (
+      {list.isError ? <ErrorState onRetry={() => list.refetch()} /> : !list.data ? <ListSkeleton /> : rows.length ? (
         <div className="grid gap-2 lg:grid-cols-2">
           {rows.map(s => (
             <Card key={s.id} onClick={edit ? () => setForm(s) : undefined} className={s.active ? '' : 'opacity-60'}>

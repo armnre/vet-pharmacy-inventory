@@ -8,6 +8,7 @@ import { dateTimeFa, fa } from '../../../lib/jalali';
 import { exportXlsxMulti } from '../../../lib/excel';
 import { BackHeader } from '../../../components/BackHeader';
 import { ListSkeleton, RoleGate } from '../../../components/RoleGate';
+import { ErrorState } from '../../../components/ds';
 import { Card, Empty, Section, Serial } from '../../../components/ui-bits';
 
 export const Route = createFileRoute('/_app/more/controlled')({
@@ -30,7 +31,7 @@ function Controlled() {
   return (
     <div>
       <BackHeader title="داروهای تحت کنترل" subtitle="دفتر موجودی و گردش بسته‌به‌بسته" action={<Button variant="outline" className="h-11 rounded-xl" disabled={!r.data} onClick={exportIt}><Download className="h-4 w-4" /> اکسل</Button>} />
-      {!r.data ? <ListSkeleton /> : !r.data.stock.length && !r.data.events.length ? (
+      {r.isError ? <ErrorState onRetry={() => r.refetch()} /> : !r.data ? <ListSkeleton /> : !r.data.stock.length && !r.data.events.length ? (
         <Empty>دارویی «تحت کنترل» علامت نخورده؛ از کاتالوگ داروها تنظیم کنید (فقط مدیر)</Empty>
       ) : (
         <>

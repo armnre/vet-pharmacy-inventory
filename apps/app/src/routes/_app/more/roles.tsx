@@ -14,6 +14,7 @@ import { ROLE_NAMES, type Role } from '../../../lib/constants';
 import { fa } from '../../../lib/jalali';
 import { BackHeader } from '../../../components/BackHeader';
 import { ListSkeleton, RoleGate } from '../../../components/RoleGate';
+import { ErrorState } from '../../../components/ds';
 import { Card, Empty, Tag } from '../../../components/ui-bits';
 import { useConfirm } from '../../../components/useConfirm';
 
@@ -57,7 +58,7 @@ function Roles() {
   return (
     <div>
       <BackHeader title="نقش‌ها" subtitle="نقش‌های سفارشی مثل دامپزشک، کارگر، مدیر مزرعه" action={<Button className="h-11 rounded-xl" onClick={() => setForm(EMPTY)}><Plus className="h-4 w-4" /> نقش جدید</Button>} />
-      {!list.data ? <ListSkeleton /> : list.data.length ? (
+      {list.isError ? <ErrorState onRetry={() => list.refetch()} /> : !list.data ? <ListSkeleton /> : list.data.length ? (
         <div className="grid gap-2 lg:grid-cols-2">
           {list.data.map(r => (
             <Card key={r.id} className={r.active ? '' : 'opacity-60'}>

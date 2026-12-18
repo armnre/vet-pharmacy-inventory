@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronDown, Home, LogOut, UserRound, PanelRightClose, PanelRightOpen, Search } from 'lucide-react';
+import { Bell, ChevronDown, Home, LogOut, UserRound, PanelRightClose, PanelRightOpen, Search } from 'lucide-react';
 import { cn } from '@project/components/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@project/components/ui/select';
 import { clearToken, useSession } from '../lib/session';
@@ -11,6 +11,26 @@ import { useConfirm } from './useConfirm';
 import { ChangePassword } from './ChangePassword';
 import { InstallPrompt, OfflineBanner } from './PwaBits';
 import { CommandPalette } from './CommandPalette';
+import { useQuery } from '@tanstack/react-query';
+import { listNotifications } from '../lib/compliance.functions';
+import { fa } from '../lib/jalali';
+
+/** Bell with the unread count; opens the notifications page. */
+function NotificationBell() {
+  const { q } = useSession();
+  const list = useQuery({ queryKey: ['notifications'], queryFn: () => listNotifications({ data: { token: q.token } }), refetchInterval: 120_000 });
+  const unread = (list.data ?? []).filter(n => !n.read).length;
+  return (
+    <Link to="/more/notifications" aria-label={unread ? `اعلان‌ها، ${fa(unread)} خوانده‌نشده` : 'اعلان‌ها'} className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Bell aria-hidden className="h-5 w-5" />
+      {unread > 0 && (
+        <span aria-hidden className="absolute -left-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-[11px] font-bold leading-none text-destructive-foreground">
+          {unread > 99 ? '۹۹+' : fa(unread)}
+        </span>
+      )}
+    </Link>
+  );
+}
 
 const SIDEBAR_KEY = 'vet_sidebar';
 
@@ -90,7 +110,7 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
         </button>
         <div className="flex shrink-0 items-center gap-1.5">
           <Select value={loc} onValueChange={setLoc}>
-            <SelectTrigger className="h-10 w-[132px] min-w-0 rounded-xl border sm:w-[200px] text-sm" aria-label="محل جاری">
+            <SelectTrigger className="h-10 w-[116px] min-w-0 rounded-xl border sm:w-[200px] text-sm" aria-label="محل جاری">
               <SelectValue />
             </SelectTrigger>
             <SelectContent dir="rtl">
@@ -99,7 +119,8 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
               ))}
             </SelectContent>
           </Select>
-          <button type="button" onClick={logout} aria-label="خروج از حساب" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border text-foreground">
+          <NotificationBell />
+          <button type="button" onClick={logout} aria-label="خروج از حساب" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <LogOut aria-hidden className="h-5 w-5 -scale-x-100" />
           </button>
         </div>

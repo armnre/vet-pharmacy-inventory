@@ -1,3 +1,4 @@
+import { ErrorState } from '../../components/ds';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
@@ -65,7 +66,9 @@ function Stock() {
         </Button>
       </div>
       <div className="mt-3 space-y-3">
-        {!stock.data ? (
+        {stock.isError ? (
+          <ErrorState onRetry={() => stock.refetch()} />
+        ) : !stock.data ? (
           <ListSkeleton />
         ) : list.length ? (
           list.map(g => (
