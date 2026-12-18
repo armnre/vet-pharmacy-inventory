@@ -44,14 +44,14 @@ function AdminLogin() {
           <label htmlFor="u" className="text-sm font-semibold">نام کاربری</label>
           <div className="relative">
             <User className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-            <Input id="u" dir="ltr" autoComplete="username" autoCapitalize="none" autoFocus value={username} onChange={e => setUsername(e.target.value)} className="h-14 rounded-2xl border-[1.5px] pr-12 text-base" />
+            <Input id="u" dir="ltr" autoComplete="username" autoCapitalize="none" autoFocus value={username} onChange={e => setUsername(e.target.value)} className="h-14 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 pr-12 text-base" />
           </div>
         </div>
         <div className="space-y-2">
           <label htmlFor="p" className="text-sm font-semibold">رمز عبور</label>
           <div className="relative">
             <Lock className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-            <Input id="p" dir="ltr" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className="h-14 rounded-2xl border-[1.5px] px-12 text-base" />
+            <Input id="p" dir="ltr" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className="h-14 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 px-12 text-base" />
             <button type="button" onClick={() => setShow(s => !s)} aria-label={show ? 'پنهان کردن رمز' : 'نمایش رمز'} className="absolute left-2 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-xl text-muted-foreground">
               {show ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
             </button>

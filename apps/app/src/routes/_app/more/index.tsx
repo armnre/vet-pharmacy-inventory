@@ -29,7 +29,7 @@ function More() {
       <Profile />
       <div className="relative mt-5">
         <Search aria-hidden className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-        <input type="search" value={q} onChange={e => setQ(e.target.value)} aria-label="جستجوی صفحه‌ها" placeholder="جستجوی صفحه‌ها" className="h-12 w-full rounded-xl border-[1.5px] bg-card pe-4 ps-12 text-[15px]" />
+        <input type="search" value={q} onChange={e => setQ(e.target.value)} aria-label="جستجوی صفحه‌ها" placeholder="جستجوی صفحه‌ها" className="h-12 w-full rounded-xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 bg-card pe-4 ps-12 text-[15px]" />
       </div>
       {q.trim() ? <Results user={user} q={q} /> : <Categories user={user} />}
       <Section title="حساب کاربری">
@@ -114,7 +114,7 @@ function Profile() {
           <span className="text-sm text-muted-foreground">{me.roleTitle ?? ROLE_NAMES[me.role]} · {me.allowed.length.toLocaleString('fa-IR')} محل مجاز</span>
         </div>
       </div>
-      <button onClick={logout} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl border-[1.5px] text-sm font-semibold transition active:scale-[.98]">
+      <button onClick={logout} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 text-sm font-semibold transition active:scale-[.98]">
         <LogOut className="h-4 w-4 -scale-x-100" /> خروج از حساب
       </button>
       {dialog}

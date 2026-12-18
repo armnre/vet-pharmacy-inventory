@@ -30,7 +30,7 @@ export const Route = createFileRoute('/_app/receive')({
   ),
 });
 
-const field = 'h-[52px] rounded-2xl border-[1.5px]';
+const field = 'h-[52px] rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30';
 const num = (s: string) => Number(normDigits(s) || 0);
 
 const schema = z.object({

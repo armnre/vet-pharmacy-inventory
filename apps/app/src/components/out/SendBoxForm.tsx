@@ -13,7 +13,7 @@ import { FormField, Stepper } from '../ds';
 import { StepNav } from '../StepNav';
 
 type Person = { id: string; name: string; role: string };
-const sel = 'h-[52px] w-full min-w-0 rounded-2xl border-[1.5px] border-input bg-card px-3';
+const sel = 'h-[52px] w-full min-w-0 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 border-input bg-card px-3';
 export const SEND_STEPS = ['اسکن بسته‌ها', 'بستن جعبه', 'مقصد و تحویل', 'ارسال'];
 
 /** Steps 2–4 of sending a box: close it (raw label) → destination, recipient, note → review and send. */

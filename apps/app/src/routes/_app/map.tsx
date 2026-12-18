@@ -140,7 +140,7 @@ function OpsMapPage() {
               aria-label="محل"
               value={locationId}
               onChange={e => setLocationId(e.target.value)}
-              className="h-[52px] w-full rounded-2xl border-[1.5px] border-input bg-card px-3 text-base"
+              className="h-[52px] w-full rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 border-input bg-card px-3 text-base"
             >
               <option value="">همه</option>
               {me.allowed.map(l => (
@@ -156,7 +156,7 @@ function OpsMapPage() {
               aria-label="دارو"
               value={itemId}
               onChange={e => setItemId(e.target.value)}
-              className="h-[52px] w-full rounded-2xl border-[1.5px] border-input bg-card px-3 text-base"
+              className="h-[52px] w-full rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 border-input bg-card px-3 text-base"
             >
               <option value="">همه</option>
               {(catalog.data ?? []).map(i => (
@@ -179,7 +179,7 @@ function OpsMapPage() {
       </Card>
 
       {/* ---------------- map ---------------- */}
-      <div className="mt-3 overflow-hidden rounded-[18px] border bg-card">
+      <div className="mt-3 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
         <OpsMap tileUrl={meta.data?.tileUrl ?? ''} points={points} fences={data.data?.fences ?? []} heat={heat} locLabel={locLabel} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-xs text-muted-foreground">
           <span className="flex items-center gap-1 font-semibold text-foreground">

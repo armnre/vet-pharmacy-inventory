@@ -45,7 +45,7 @@ function SettingsPage() {
   if (!form) return <ListSkeleton />;
 
   const num = (k: keyof AppSettings, label: string, hint: string) => (
-    <label className="block rounded-[18px] border bg-card p-4">
+    <label className="block rounded-2xl border border-border/70 bg-card shadow-sm p-4">
       <span className="text-sm font-semibold">{label}</span>
       <span className="mt-0.5 block text-xs leading-6 text-muted-foreground">{hint}</span>
       <Input
@@ -53,13 +53,13 @@ function SettingsPage() {
         inputMode="numeric"
         value={String(form[k] as number)}
         onChange={e => setForm({ ...form, [k]: Number(e.target.value) })}
-        className="mt-2 h-12 rounded-2xl border-[1.5px]"
+        className="mt-2 h-12 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label={label}
       />
     </label>
   );
   const toggle = (k: keyof AppSettings, label: string, hint: string) => (
-    <label className="flex items-start justify-between gap-4 rounded-[18px] border bg-card p-4">
+    <label className="flex items-start justify-between gap-4 rounded-2xl border border-border/70 bg-card shadow-sm p-4">
       <span>
         <span className="text-sm font-semibold">{label}</span>
         <span className="mt-0.5 block text-xs leading-6 text-muted-foreground">{hint}</span>
@@ -93,7 +93,7 @@ function SettingsPage() {
         </Section>
 
         <Section title="موقعیت مکانی (Geofence)">
-          <div className="flex flex-wrap gap-2 rounded-[18px] border bg-card p-4">
+          <div className="flex flex-wrap gap-2 rounded-2xl border border-border/70 bg-card shadow-sm p-4">
             <span className="w-full text-sm font-semibold">حالت آماده</span>
             <Button type="button" variant="outline" className="rounded-xl" onClick={() => setForm({ ...form, geoRecord: true, geoEnforce: false })}>ملایم: فقط ثبت و علامت</Button>
             <Button type="button" variant="outline" className="rounded-xl" onClick={() => setForm({ ...form, geoRecord: true, geoEnforce: true, geoOps: form.geoOps.includes('use') ? form.geoOps : [...form.geoOps, 'use'] })}>متوسط: مصرف خارج از محدوده رد شود</Button>
@@ -101,7 +101,7 @@ function SettingsPage() {
           </div>
           {toggle('geoRecord', 'ثبت موقعیت مکانی هنگام عملیات', 'مختصات، دقت و زمانِ لحظهٔ عملیات کنار رکورد عملیات ذخیره می‌شود؛ ردیابی دائمی نیست.')}
           {toggle('geoEnforce', 'الزام انجام عملیات داخل محدوده', 'خارج از محدوده، ثبت عملیات رد می‌شود؛ مشاهده آزاد می‌ماند.')}
-          <div className="rounded-[18px] border bg-card p-4">
+          <div className="rounded-2xl border border-border/70 bg-card shadow-sm p-4">
             <span className="text-sm font-semibold">عملیات مشمول</span>
             <span className="mt-0.5 block text-xs leading-6 text-muted-foreground">
               فقط عملیات انتخاب‌شده مشمول این قاعده می‌شوند. فعلاً «مصرف» روی سرور اعمال می‌شود؛ بقیه در فازهای بعد اضافه می‌شوند.
@@ -167,7 +167,7 @@ function ArchiveNow() {
     onError: e => toast.error(e.message),
   });
   return (
-    <div className="rounded-[18px] border bg-card p-4">
+    <div className="rounded-2xl border border-border/70 bg-card shadow-sm p-4">
       <span className="text-sm font-semibold">اجرای آرشیو</span>
       <span className="mt-0.5 block text-xs leading-6 text-muted-foreground">ابتدا تنظیمات را ذخیره کنید. داده حذف نمی‌شود، فقط به آرشیو منتقل می‌شود (به‌جز فیلم‌های منقضی).</span>
       <Button type="button" variant="outline" className="mt-2 h-11 rounded-xl" disabled={run.isPending} onClick={() => ask({ title: 'اجرای آرشیو', body: 'رویدادهای قدیمی به آرشیو منتقل و فیلم‌های منقضی پاک می‌شوند. ادامه می‌دهید؟', confirm: 'اجرا', onConfirm: () => run.mutate() })}>
@@ -186,7 +186,7 @@ function CleanupSessions() {
     onError: e => toast.error(e.message),
   });
   return (
-    <div className="rounded-[18px] border bg-card p-4">
+    <div className="rounded-2xl border border-border/70 bg-card shadow-sm p-4">
       <span className="text-sm font-semibold">پاک‌سازی نشست‌ها</span>
       <span className="mt-0.5 block text-xs leading-6 text-muted-foreground">نشست‌ها و کدهای ورودی که بیش از ۷ روز از انقضایشان گذشته پاک می‌شوند. کسی از حساب خارج نمی‌شود. این کار بعد از هر ورود موفق هم، حداکثر ساعتی یک بار، خودکار انجام می‌شود.</span>
       <Button type="button" variant="outline" className="mt-2 h-11 rounded-xl" disabled={run.isPending} onClick={() => run.mutate()}>

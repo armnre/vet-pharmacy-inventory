@@ -42,7 +42,7 @@ export const Route = createFileRoute('/_app/more/reports')({
   ),
 });
 
-const sel = 'h-[52px] w-full min-w-0 rounded-2xl border-[1.5px] border-input bg-card px-3';
+const sel = 'h-[52px] w-full min-w-0 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 border-input bg-card px-3';
 
 function Reports() {
   const { q, me } = useSession();
@@ -126,7 +126,7 @@ function Reports() {
         ) : (
           <>
             <div className="mb-2 text-sm text-muted-foreground">{fa(rows.length)} ردیف</div>
-            <div className="overflow-x-auto rounded-2xl border bg-card">
+            <div className="overflow-x-auto rounded-2xl border border-border/70 bg-card shadow-sm">
               <table className="w-full min-w-[560px] text-sm">
                 <thead className="bg-muted/70">
                   <tr>

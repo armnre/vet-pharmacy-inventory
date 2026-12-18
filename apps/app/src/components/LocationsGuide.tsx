@@ -11,7 +11,7 @@ const ROWS: [string, string, string][] = [
 /** Short in-app explanation of what a location's parent changes. */
 export function LocationsGuide() {
   return (
-    <Collapsible className="mb-3 rounded-[18px] border bg-card">
+    <Collapsible className="mb-3 rounded-2xl border border-border/70 bg-card shadow-sm">
       <CollapsibleTrigger className="flex w-full items-center gap-2 p-4 text-right text-sm font-semibold">
         <HelpCircle className="h-4 w-4 text-primary" /> راهنمای ساختار محل‌ها: والد چه اثری دارد؟
         <ChevronDown className="mr-auto h-4 w-4" />

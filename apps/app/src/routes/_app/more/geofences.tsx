@@ -30,7 +30,7 @@ export const Route = createFileRoute('/_app/more/geofences')({
 type Form = { id?: string; name: string; scopeType: 'site' | 'role'; scopeId: string; lat: number; lng: number; radiusM: number; active: boolean };
 const ROLES: Role[] = ['admin', 'keeper', 'branch', 'viewer'];
 const TEHRAN: [number, number] = [35.69, 51.39];
-const sel = 'h-[52px] w-full rounded-2xl border-[1.5px] border-input bg-card px-3 text-base';
+const sel = 'h-[52px] w-full rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 border-input bg-card px-3 text-base';
 
 function GeofencesPage() {
   const { q } = useSession();
@@ -96,10 +96,10 @@ function GeofencesPage() {
 
       {form && (
         <Section title={form.id ? 'ویرایش محدوده' : 'محدودهٔ جدید'}>
-          <div className="space-y-2 rounded-[18px] border bg-card p-4">
+          <div className="space-y-2 rounded-2xl border border-border/70 bg-card shadow-sm p-4">
             <label className="block text-xs font-semibold text-muted-foreground">
               نام
-              <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="مثلاً انبار مرکزی" className="mt-1 h-12 rounded-2xl border-[1.5px]" />
+              <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="مثلاً انبار مرکزی" className="mt-1 h-12 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30" />
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="block text-xs font-semibold text-muted-foreground">
@@ -143,16 +143,16 @@ function GeofencesPage() {
             <div className="grid grid-cols-2 gap-2">
               <label className="block text-xs font-semibold text-muted-foreground">
                 عرض جغرافیایی (lat)
-                <Input inputMode="decimal" value={String(form.lat)} onChange={e => setForm({ ...form, lat: Number(e.target.value) })} className="mt-1 h-12 rounded-2xl border-[1.5px]" dir="ltr" />
+                <Input inputMode="decimal" value={String(form.lat)} onChange={e => setForm({ ...form, lat: Number(e.target.value) })} className="mt-1 h-12 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30" dir="ltr" />
               </label>
               <label className="block text-xs font-semibold text-muted-foreground">
                 طول جغرافیایی (lng)
-                <Input inputMode="decimal" value={String(form.lng)} onChange={e => setForm({ ...form, lng: Number(e.target.value) })} className="mt-1 h-12 rounded-2xl border-[1.5px]" dir="ltr" />
+                <Input inputMode="decimal" value={String(form.lng)} onChange={e => setForm({ ...form, lng: Number(e.target.value) })} className="mt-1 h-12 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30" dir="ltr" />
               </label>
             </div>
             <label className="block text-xs font-semibold text-muted-foreground">
               شعاع (متر)
-              <Input inputMode="numeric" value={String(form.radiusM)} onChange={e => setForm({ ...form, radiusM: Number(e.target.value) })} className="mt-1 h-12 rounded-2xl border-[1.5px]" />
+              <Input inputMode="numeric" value={String(form.radiusM)} onChange={e => setForm({ ...form, radiusM: Number(e.target.value) })} className="mt-1 h-12 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30" />
             </label>
             <div className="flex flex-wrap items-center gap-3">
               <Button type="button" variant="outline" onClick={useMyPosition} className="h-11 rounded-xl">
@@ -254,7 +254,7 @@ function FenceMap({ tileUrl, form, onPick }: { tileUrl: string; form: Form | nul
   }, [form?.lat, form?.lng, form?.radiusM, form]);
 
   return (
-    <div className="overflow-hidden rounded-[18px] border bg-card">
+    <div className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
       <div ref={el} className="h-[300px] w-full bg-[#e8eef3] dark:bg-[#1b2430]" aria-label="نقشهٔ محدوده‌ها" />
       <p className="px-3 py-2 text-xs text-muted-foreground">روی نقشه کلیک کنید تا نقطهٔ مرکز و دایرهٔ شعاع جابه‌جا شود؛ مختصات و شعاع را می‌توانید دقیق ویرایش کنید.</p>
     </div>

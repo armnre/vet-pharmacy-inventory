@@ -65,7 +65,7 @@ function Login() {
             <label htmlFor="phone" className="text-sm font-semibold">شماره موبایل</label>
             <div className="relative">
               <Phone className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-              <Input id="phone" dir="ltr" autoComplete="tel" inputMode="tel" autoFocus value={phone} onChange={e => setPhone(e.target.value)} placeholder="09xx xxx xxxx" className="h-14 rounded-2xl border-[1.5px] pr-12 text-center text-lg tracking-widest" />
+              <Input id="phone" dir="ltr" autoComplete="tel" inputMode="tel" autoFocus value={phone} onChange={e => setPhone(e.target.value)} placeholder="09xx xxx xxxx" className="h-14 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 pr-12 text-center text-lg tracking-widest" />
             </div>
             {phone && !valid && <p className="text-xs text-destructive">شماره باید ۱۱ رقم و با ۰۹ شروع شود</p>}
             <Button type="submit" disabled={send.isPending || !valid} className="h-14 w-full rounded-2xl text-base">
@@ -79,7 +79,7 @@ function Login() {
                 حالت دمو: کد روی صفحه نمایش داده می‌شود · کد: <b dir="ltr" className="font-mono text-base">{sent}</b>
               </div>
             )}
-            <Input aria-label="کد ورود" dir="ltr" autoComplete="one-time-code" inputMode="numeric" autoFocus value={code} onChange={e => onCode(e.target.value)} disabled={verify.isPending} className="h-16 rounded-2xl border-[1.5px] text-center font-mono text-3xl tracking-[.7em]" />
+            <Input aria-label="کد ورود" dir="ltr" autoComplete="one-time-code" inputMode="numeric" autoFocus value={code} onChange={e => onCode(e.target.value)} disabled={verify.isPending} className="h-16 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 text-center font-mono text-3xl tracking-[.7em]" />
             <Button onClick={() => verify.mutate(code)} disabled={verify.isPending || code.length < 6} className="h-14 w-full rounded-2xl text-base">
               {verify.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <ShieldCheck className="h-5 w-5" />} ورود
             </Button>

@@ -13,7 +13,7 @@ import { StepNav } from '../StepNav';
 import { pickFile, type PickedFile } from '../invoice/files';
 import { Card } from '../ui-bits';
 
-const field = 'h-[52px] w-full rounded-2xl border-[1.5px] border-input bg-card px-3';
+const field = 'h-[52px] w-full rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 border-input bg-card px-3';
 
 export function NewRequestForm({ sources }: { sources: { id: string; name: string; isParent: boolean }[] }) {
   const { q } = useSession();
@@ -77,10 +77,10 @@ export function NewRequestForm({ sources }: { sources: { id: string; name: strin
             )}
           </FormField>
           <FormField label="تعداد بسته" required error={qty && !(qn > 0) ? 'تعداد باید عددی بزرگ‌تر از صفر باشد.' : undefined}>
-            {p => <Input {...p} className="h-[52px] rounded-2xl border-[1.5px]" inputMode="numeric" value={qty} onChange={e => setQty(e.target.value)} />}
+            {p => <Input {...p} className="h-[52px] rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30" inputMode="numeric" value={qty} onChange={e => setQty(e.target.value)} />}
           </FormField>
           <FormField label="توضیح یا علت درخواست">
-            {p => <Input {...p} className="h-[52px] rounded-2xl border-[1.5px]" value={note} onChange={e => setNote(e.target.value)} placeholder="اختیاری" />}
+            {p => <Input {...p} className="h-[52px] rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30" value={note} onChange={e => setNote(e.target.value)} placeholder="اختیاری" />}
           </FormField>
           <StepNav onBack={() => setStep(0)} onNext={() => setStep(2)} nextDisabled={!itemId || !(qn > 0)} />
         </>

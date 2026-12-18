@@ -187,10 +187,10 @@ export function UseTab({ initialCode }: { initialCode?: string }) {
                 <button key={r} type="button" aria-pressed={reason === r} onClick={() => setReason(r === 'سایر' ? '' : r)} className={`min-h-10 rounded-full border px-3 text-sm ${reason === r ? 'border-primary bg-secondary font-semibold text-primary' : ''}`}>{r}</button>
               ))}
             </div>
-            <Input aria-label="علت مصرف" className="mt-2 h-12 rounded-2xl border-[1.5px]" placeholder="یا علت را بنویسید" value={reason} onChange={e => setReason(e.target.value)} />
+            <Input aria-label="علت مصرف" className="mt-2 h-12 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30" placeholder="یا علت را بنویسید" value={reason} onChange={e => setReason(e.target.value)} />
           </div>
           <Field id="used-for" label="محل مصرف (مزرعه، سالن یا دام)" value={usedFor} onChange={setUsedFor} placeholder="مثلاً سالن ۳ · گله‌ی شیری" />
-          <Textarea aria-label="توضیح" className="rounded-2xl border-[1.5px]" rows={2} placeholder="توضیح کوتاه (اختیاری)" value={note} onChange={e => setNote(e.target.value)} />
+          <Textarea aria-label="توضیح" className="rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30" rows={2} placeholder="توضیح کوتاه (اختیاری)" value={note} onChange={e => setNote(e.target.value)} />
           {!detailsOk && <p className="text-caption text-muted-foreground">مصرف‌کننده، علت و محل مصرف هر کدام دست‌کم ۲ حرف باشد.</p>}
           <StepNav onBack={() => setStep(1)} onNext={() => setStep(3)} nextDisabled={!detailsOk} />
         </div>
@@ -236,7 +236,7 @@ function Field({ id, label, value, onChange, placeholder }: { id: string; label:
   return (
     <div>
       <label htmlFor={id} className="text-xs font-semibold text-muted-foreground">{label}</label>
-      <Input id={id} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className="h-12 rounded-2xl border-[1.5px]" />
+      <Input id={id} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className="h-12 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30" />
     </div>
   );
 }
@@ -281,7 +281,7 @@ function GeoPrompt({
           onChange={e => setReason(e.target.value)}
           rows={3}
           placeholder="مثلاً آنتن ضعیف است؛ عملیات در محوطهٔ داخلی انجام شد"
-          className="mt-1 rounded-2xl border-[1.5px]"
+          className="mt-1 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30"
         />
         <div className="mt-4 flex gap-2">
           <Button className="h-[52px] flex-1 rounded-2xl" disabled={reason.trim().length < 3} onClick={() => onClose(reason.trim())}>ثبت استثنا</Button>

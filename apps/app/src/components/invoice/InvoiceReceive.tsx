@@ -18,7 +18,7 @@ import { InvoiceFiles } from './InvoiceFiles';
 import type { PickedFile } from './files';
 import { LineRow, emptyLine, type Line } from './LineRow';
 
-const field = 'h-[52px] rounded-2xl border-[1.5px]';
+const field = 'h-[52px] rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30';
 const num = (s: string) => Number(normDigits(s).replace(/[^0-9.]/g, '') || 0);
 const money = (n: number) => fa(Math.round(n).toLocaleString('en-US'));
 const label = (t: string, id?: string) => <label htmlFor={id} className="mt-2 block text-sm font-semibold text-muted-foreground">{t}</label>;
@@ -150,7 +150,7 @@ export function InvoiceReceive() {
           <div>{label('مالیات و عوارض (تومان)', 'i-tax')}<Input id="i-tax" inputMode="numeric" className={field} value={h.tax} onChange={e => setH({ ...h, tax: e.target.value })} /></div>
         </div>
         {label('توضیحات', 'i-note')}
-        <Textarea id="i-note" className="rounded-2xl border-[1.5px]" value={h.note} onChange={e => setH({ ...h, note: e.target.value })} />
+        <Textarea id="i-note" className="rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30" value={h.note} onChange={e => setH({ ...h, note: e.target.value })} />
         <div className="mt-3 rounded-2xl bg-secondary/60 p-3 text-sm">
           <div className="flex justify-between"><span>جمع اقلام</span><b>{money(subtotal)} تومان</b></div>
           <div className="mt-1 flex justify-between text-base"><span>مبلغ نهایی</span><b className="text-primary">{money(total)} تومان</b></div>

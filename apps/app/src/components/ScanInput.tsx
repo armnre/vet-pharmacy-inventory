@@ -38,7 +38,7 @@ export function ScanInput({
         }}
       >
         <div className="relative min-w-0 flex-1">
-          <Input ref={ref} value={v} onChange={e => setV(e.target.value)} placeholder={placeholder} className="h-[52px] rounded-2xl border-[1.5px] pl-9" autoComplete="off" enterKeyHint="go" />
+          <Input ref={ref} value={v} onChange={e => setV(e.target.value)} placeholder={placeholder} className="h-[52px] rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 pl-9" autoComplete="off" enterKeyHint="go" />
           {v && (
             <button type="button" aria-label="پاک کردن" onClick={() => setV('')} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
               <X className="h-4 w-4" />

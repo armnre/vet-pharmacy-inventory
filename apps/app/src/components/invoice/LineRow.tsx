@@ -6,7 +6,7 @@ import { fa } from '../../lib/jalali';
 export type Line = { key: string; itemId: string; newName: string; invoiceName: string; batchNumber: string; expiry: string; count: string; unitPrice: string };
 export const emptyLine = (): Line => ({ key: Math.random().toString(36).slice(2), itemId: '', newName: '', invoiceName: '', batchNumber: '', expiry: '', count: '1', unitPrice: '' });
 
-const f = 'h-11 rounded-xl border-[1.5px]';
+const f = 'h-11 rounded-xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30';
 
 export function LineRow({ line, index, items, error, onChange, onRemove }: { line: Line; index: number; items: { id: string; name: string }[]; error?: string; onChange: (l: Line) => void; onRemove: () => void }) {
   const set = (p: Partial<Line>) => onChange({ ...line, ...p });

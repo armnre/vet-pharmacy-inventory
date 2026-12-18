@@ -59,7 +59,7 @@ function Stock() {
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="جستجوی دارو یا بچ" className="h-[52px] rounded-2xl border-[1.5px] pr-10" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="جستجوی دارو یا بچ" className="h-[52px] rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 pr-10" />
         </div>
         <Button variant="outline" onClick={exportIt} className="h-[52px] rounded-2xl" disabled={!stock.data?.length}>
           <Download className="h-5 w-5" /> اکسل

@@ -1,6 +1,6 @@
 import { MONTHS, fa } from '../lib/jalali';
 
-const sel = 'h-[52px] min-w-0 rounded-2xl border-[1.5px] border-input bg-card px-3 text-base';
+const sel = 'h-[52px] min-w-0 rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 border-input bg-card px-3 text-base';
 
 /** Jalali date picker: year, month (Persian names), day. */
 export function JalaliPicker({ value, onChange, years }: { value: [number, number, number]; onChange: (v: [number, number, number]) => void; years: number[] }) {

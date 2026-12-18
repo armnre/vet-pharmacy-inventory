@@ -70,7 +70,7 @@ export function VideoCapture({ maxSec, value, onChange }: { maxSec: number; valu
   };
 
   return (
-    <div className="space-y-2 rounded-[18px] border bg-card p-3">
+    <div className="space-y-2 rounded-2xl border border-border/70 bg-card shadow-sm p-3">
       <div className="flex items-center gap-2 text-sm font-semibold"><Video className="h-4 w-4" /> فیلم مصرف (اختیاری)</div>
       <p className="text-xs leading-6 text-muted-foreground">از باز کردن، ریختن یا مصرف دارو فیلم کوتاه بگیرید؛ حداکثر {fa(maxSec)} ثانیه، بدون صدا. فیلم فقط برای کنترل مصرف نگهداری و پس از مدت مشخص پاک می‌شود.</p>
       <video ref={live} playsInline muted className={on ? 'aspect-video w-full rounded-xl bg-black object-cover' : 'hidden'} />

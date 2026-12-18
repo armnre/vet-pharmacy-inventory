@@ -42,7 +42,7 @@ export function ChangePassword({ forced }: { forced?: boolean } = {}) {
   );
   return (
     <>
-      {!forced && <button onClick={() => setOpen(true)} className="flex w-full items-center gap-4 rounded-[18px] border bg-card p-4 text-right shadow-sm transition active:scale-[.99]">
+      {!forced && <button onClick={() => setOpen(true)} className="flex w-full items-center gap-4 rounded-2xl border border-border/70 bg-card shadow-sm p-4 text-right shadow-sm transition active:scale-[.99]">
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-secondary text-primary"><KeyRound className="h-6 w-6" /></span>
         <span className="min-w-0 flex-1">
           <b className="block">امنیت حساب</b>
