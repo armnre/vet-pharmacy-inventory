@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { FileText, Paperclip, X } from 'lucide-react';
+import { FileText, Paperclip, Plus, X } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { createRequest } from '../../lib/requests.functions';
@@ -21,18 +21,19 @@ export function NewRequestForm({ sources }: { sources: { id: string; name: strin
   const catalog = useQuery({ queryKey: ['items', 'catalog'], queryFn: () => getCatalog({ data: { token: q.token } }) });
   const def = sources.find(s => s.isParent)?.id ?? sources[0]?.id ?? '';
   const [to, setTo] = useState(def);
-  const [itemId, setItemId] = useState('');
-  const [qty, setQty] = useState('1');
+  const [lines, setLines] = useState<{ itemId: string; qty: string }[]>([{ itemId: '', qty: '1' }]);
   const [note, setNote] = useState('');
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [step, setStep] = useState(0);
   const input = useRef<HTMLInputElement>(null);
-  const qn = Number(normDigits(qty));
+  const parsed = lines.map(l => ({ itemId: l.itemId, quantity: Number(normDigits(l.qty)) }));
+  const linesOk = parsed.every(l => l.itemId && l.quantity > 0 && l.quantity <= 1000);
+  const setLine = (i: number, patch: Partial<{ itemId: string; qty: string }>) => setLines(lines.map((l, k) => (k === i ? { ...l, ...patch } : l)));
   const create = useMutation({
-    mutationFn: () => createRequest({ data: { ...q, toLocationId: to || def, itemId, quantity: qn, note, files } }),
+    mutationFn: () => createRequest({ data: { ...q, toLocationId: to || def, lines: parsed, note, files } }),
     onSuccess: r => {
-      toast.success(`درخواست #${r.no} ثبت شد.`);
-      setStep(0); setItemId(''); setQty('1'); setNote(''); setFiles([]);
+      toast.success(r.nos.length > 1 ? `${fa(r.nos.length)} قلم درخواست ثبت شد.` : `درخواست #${r.no} ثبت شد.`);
+      setStep(0); setLines([{ itemId: '', qty: '1' }]); setNote(''); setFiles([]);
       return qc.invalidateQueries({ queryKey: ['requests'] });
     },
     onError: e => toast.error(e.message),
@@ -48,7 +49,7 @@ export function NewRequestForm({ sources }: { sources: { id: string; name: strin
     }
   };
   if (!sources.length) return <Card className="text-sm text-muted-foreground">برای این محل انبار تامین‌کننده‌ای تعریف نشده است. از بخش محل‌ها «والد» یا «انبار مرکزی» را مشخص کنید.</Card>;
-  const itemName = catalog.data?.find(i => i.id === itemId)?.name ?? '';
+  const nameOf = (id: string) => catalog.data?.find(i => i.id === id)?.name ?? '';
   const toName = sources.find(s => s.id === (to || def))?.name ?? '';
   return (
     <Card className="space-y-3">
@@ -68,21 +69,37 @@ export function NewRequestForm({ sources }: { sources: { id: string; name: strin
       )}
       {step === 1 && (
         <>
-          <FormField label="دارو" required>
-            {p => (
-              <select {...p} className={field} value={itemId} onChange={e => setItemId(e.target.value)}>
-                <option value="">انتخاب دارو…</option>
-                {catalog.data?.filter(i => i.active).map(i => <option key={i.id} value={i.id}>{i.name}</option>)}
-              </select>
+          <div className="space-y-2">
+            {lines.map((l, i) => {
+              const n = Number(normDigits(l.qty));
+              return (
+                <div key={i} className="flex items-end gap-2">
+                  <label className="min-w-0 flex-1 text-sm">
+                    <span className="mb-1 block">دارو {lines.length > 1 ? fa(i + 1) : ''}</span>
+                    <select className={field} value={l.itemId} onChange={e => setLine(i, { itemId: e.target.value })}>
+                      <option value="">انتخاب دارو…</option>
+                      {catalog.data?.filter(it => it.active).map(it => <option key={it.id} value={it.id}>{it.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="w-24 shrink-0 text-sm">
+                    <span className="mb-1 block">تعداد</span>
+                    <Input className={`h-[52px] rounded-2xl ${l.qty && !(n > 0) ? 'border-destructive' : ''}`} inputMode="numeric" value={l.qty} onChange={e => setLine(i, { qty: e.target.value })} />
+                  </label>
+                  {lines.length > 1 && (
+                    <button type="button" aria-label="حذف این دارو" className="grid h-[52px] w-11 shrink-0 place-items-center text-destructive" onClick={() => setLines(lines.filter((_, k) => k !== i))}><X className="h-4 w-4" /></button>
+                  )}
+                </div>
+              );
+            })}
+            {lines.length < 20 && (
+              <Button type="button" variant="outline" className="h-11 w-full rounded-xl" onClick={() => setLines([...lines, { itemId: '', qty: '1' }])}><Plus className="h-4 w-4" /> افزودن داروی دیگر</Button>
             )}
-          </FormField>
-          <FormField label="تعداد بسته" required error={qty && !(qn > 0) ? 'تعداد باید عددی بزرگ‌تر از صفر باشد.' : undefined}>
-            {p => <Input {...p} className="h-[52px] rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30" inputMode="numeric" value={qty} onChange={e => setQty(e.target.value)} />}
-          </FormField>
+            {!linesOk && <p className="text-xs text-muted-foreground">برای هر ردیف دارو و تعداد (۱ تا ۱۰۰۰) را وارد کنید.</p>}
+          </div>
           <FormField label="توضیح یا علت درخواست">
             {p => <Input {...p} className="h-[52px] rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30" value={note} onChange={e => setNote(e.target.value)} placeholder="اختیاری" />}
           </FormField>
-          <StepNav onBack={() => setStep(0)} onNext={() => setStep(2)} nextDisabled={!itemId || !(qn > 0)} />
+          <StepNav onBack={() => setStep(0)} onNext={() => setStep(2)} nextDisabled={!linesOk} />
         </>
       )}
       {step === 2 && (
@@ -106,7 +123,7 @@ export function NewRequestForm({ sources }: { sources: { id: string; name: strin
         <>
           <dl className="space-y-1 text-sm">
             <div>از: <b>{toName}</b></div>
-            <div>دارو: <b>{itemName}</b> · {fa(qn)} بسته</div>
+            <div>داروها:<ul className="mt-1 list-inside list-disc">{parsed.map((l, i) => <li key={i}><b>{nameOf(l.itemId)}</b> · {fa(l.quantity)} بسته</li>)}</ul></div>
             {note && <div>توضیح: {note}</div>}
             <div>پیوست: {files.length ? `${fa(files.length)} فایل` : 'ندارد'}</div>
           </dl>
@@ -118,4 +135,4 @@ export function NewRequestForm({ sources }: { sources: { id: string; name: strin
   );
 }
 
-const REQ_STEPS = ['مقصد', 'دارو و تعداد', 'پیوست', 'ارسال'];
+const REQ_STEPS = ['مقصد', 'داروها و تعداد', 'پیوست', 'ارسال'];

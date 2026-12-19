@@ -64,6 +64,7 @@ export const getRequests = publicFn({ method: 'GET', description: 'Drug requests
       note: r.note ?? '',
       staffName: r.staffName ?? '',
       staffId: r.staffId ?? '',
+      groupId: r.groupId ?? '',
       partial: r.approvedQty != null && r.approvedQty < (r.quantity ?? 0),
       decidedBy: r.decidedBy ?? '',
       decidedAt: r.decidedAt ?? '',
@@ -83,24 +84,40 @@ export const getRequests = publicFn({ method: 'GET', description: 'Drug requests
     };
   });
 
-export const createRequest = publicFn({ method: 'POST', description: 'Sends a drug request to a chosen source warehouse, optionally with a prescription attached' })
-  .validator(base.extend({ toLocationId: z.string().min(1, { error: 'مقصد درخواست را انتخاب کنید' }), itemId: z.string().min(1, { error: 'دارو را انتخاب کنید' }), quantity: qty, note: z.string().max(1000).optional(), files: z.array(file).max(3).default([]) }))
+const line = z.object({ itemId: z.string().min(1, { error: 'دارو را انتخاب کنید' }), quantity: qty });
+
+export const createRequest = publicFn({ method: 'POST', description: 'Sends a drug request (one or more drugs) to a chosen source warehouse, optionally with a prescription attached' })
+  .validator(base.extend({ toLocationId: z.string().min(1, { error: 'مقصد درخواست را انتخاب کنید' }), lines: z.array(line).max(20).optional(), itemId: z.string().optional(), quantity: qty.optional(), note: z.string().max(1000).optional(), files: z.array(file).max(3).default([]) }))
   .handler(async ({ data }) => {
     const { staff, loc, locs } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
     if (!staff.canRequest) throw new ZiteError('FORBIDDEN', `نقش «${staff.roleTitle}» اجازهٔ ثبت درخواست دارو ندارد`);
     if (loc!.isCentral) throw new ZiteError('BAD_REQUEST', 'انبار مرکزی درخواست ثبت نمی‌کند');
     const to = sourcesFor(locs, loc!).find(l => l.id === data.toLocationId);
     if (!to) throw new ZiteError('BAD_REQUEST', 'از این محل نمی‌توان درخواست کرد');
-    const item = await zite.items.findOne({ id: data.itemId });
-    if (!item) throw new ZiteError('NOT_FOUND', 'دارو پیدا نشد');
-    const files = toFiles(data.files);
-    const r = await zite.requests.create({
-      record: { locationId: loc!.id, toLocationId: to.id, itemId: item.id, quantity: data.quantity, status: 'new', note: data.note?.trim() ?? '', staffId: staff.id, staffName: staff.name, fileCount: files.length, updatedAt: now() },
+    const raw = data.lines?.length ? data.lines : data.itemId && data.quantity ? [{ itemId: data.itemId, quantity: data.quantity }] : [];
+    if (!raw.length) throw new ZiteError('BAD_REQUEST', 'حداقل یک دارو انتخاب کنید');
+    const merged = new Map<string, number>();
+    for (const l of raw) merged.set(l.itemId, (merged.get(l.itemId) ?? 0) + l.quantity);
+    const items = await itemsById();
+    const lines = [...merged].map(([itemId, quantity]) => {
+      const item = items.get(itemId);
+      if (!item) throw new ZiteError('NOT_FOUND', 'دارو پیدا نشد');
+      if (quantity > 1000) throw new ZiteError('BAD_REQUEST', `تعداد ${item.name} بیش از ۱۰۰۰ است`);
+      return { item, quantity };
     });
-    if (files.length) await zite.requestFiles.bulkCreate({ records: files.map(f => ({ ...f, requestId: r.id })) });
-    await notify(r, 'new', to.id, `درخواست تازه #${r.requestNo} از ${loc!.name}`, `${data.quantity} بسته ${item.name}`, 'warn');
-    await logEvent(staff, { type: 'request', summary: `درخواست #${r.requestNo}: ${data.quantity} بسته ${item.name} از ${loc!.name} به ${to.name}`, locationId: loc!.id, toLocationId: to.id });
-    return { ok: true, no: r.requestNo };
+    const files = toFiles(data.files);
+    const groupId = lines.length > 1 ? crypto.randomUUID() : null;
+    const note = data.note?.trim() ?? '';
+    const { records } = await zite.requests.bulkCreate({
+      records: lines.map(l => ({ locationId: loc!.id, toLocationId: to.id, itemId: l.item.id, quantity: l.quantity, status: 'new', note, staffId: staff.id, staffName: staff.name, fileCount: files.length, groupId, updatedAt: now() })),
+    });
+    const first = records[0];
+    if (files.length) await zite.requestFiles.bulkCreate({ records: files.map(f => ({ ...f, requestId: first.id })) });
+    const what = lines.map(l => `${l.quantity} بسته ${l.item.name}`).join('، ');
+    const nos = records.map(r => `#${r.requestNo}`).join(' ');
+    await notify(first, 'new', to.id, `درخواست تازه ${nos} از ${loc!.name}`, what, 'warn');
+    await logEvent(staff, { type: 'request', summary: `درخواست ${nos}: ${what} از ${loc!.name} به ${to.name}`, locationId: loc!.id, toLocationId: to.id });
+    return { ok: true, no: first.requestNo, nos: records.map(r => r.requestNo) };
   });
 
 export const editRequest = publicFn({ method: 'POST', description: 'Lets the requester change or cancel a request that has not been reviewed yet' })
@@ -167,19 +184,26 @@ async function canSee(token: string, loc: string, requestId: string) {
   return r;
 }
 
+/** Prescriptions are stored once, on the first line of a multi-drug request. */
+async function groupIds(r: { id: string; groupId?: string }) {
+  if (!r.groupId) return [r.id];
+  const { records } = await zite.requests.findAll({ filters: { groupId: r.groupId }, fields: ['id'], limit: 50 });
+  return records.map(x => x.id);
+}
+
 export const listRequestFiles = publicFn({ method: 'GET', description: 'Lists the prescriptions attached to a request' })
   .validator(base.extend({ requestId: z.string() }))
   .handler(async ({ data }) => {
-    await canSee(data.token, data.loc, data.requestId);
-    const { records } = await zite.requestFiles.findAll({ filters: { requestId: data.requestId }, fields: ['name', 'mimeType', 'size'], limit: 10 });
+    const ids = await groupIds(await canSee(data.token, data.loc, data.requestId));
+    const { records } = await zite.requestFiles.findAll({ filters: { requestId: { in: ids } }, fields: ['name', 'mimeType', 'size'], limit: 10 });
     return records.map(f => ({ id: f.id, name: f.name ?? '', mimeType: f.mimeType ?? '' }));
   });
 
 export const getRequestFile = publicFn({ method: 'GET', description: 'Returns one attached prescription' })
   .validator(base.extend({ requestId: z.string(), fileId: z.string() }))
   .handler(async ({ data }) => {
-    await canSee(data.token, data.loc, data.requestId);
+    const ids = await groupIds(await canSee(data.token, data.loc, data.requestId));
     const f = await zite.requestFiles.findOne({ id: data.fileId });
-    if (!f || f.requestId !== data.requestId) throw new ZiteError('NOT_FOUND', 'فایل پیدا نشد');
+    if (!f || !ids.includes(f.requestId ?? '')) throw new ZiteError('NOT_FOUND', 'فایل پیدا نشد');
     return { name: f.name ?? 'file', mimeType: f.mimeType ?? '', data: f.data ?? '' };
   });
