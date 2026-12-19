@@ -9,6 +9,8 @@ export default defineConfig({
   testDir: 'e2e',
   timeout: 120_000, // login may wait out the demo-SMS rate limit (3 requests/minute)
   retries: process.env.CI ? 1 : 0,
+  // one at a time: several specs change global settings (geofence) and share one database
+  workers: 1,
   use: {
     baseURL: process.env.BASE_URL || 'http://127.0.0.1:3000',
     locale: 'fa-IR',

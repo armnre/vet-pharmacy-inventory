@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { purgeVideosBefore, videoBytesUsed, videoQuotaBytes } from './videos.server';
 import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { MANAGERS, WRITERS, groupOf, locName, requireStaff, seesAll } from './auth.server';
@@ -344,6 +345,15 @@ export const attachUsageVideo = publicFn({ method: 'POST', description: 'Attache
     const size = Math.floor(((data.data.length - m[0].length) * 3) / 4);
     if (size > MAX_VIDEO_BYTES) throw new ZiteError('BAD_REQUEST', 'حجم فیلم زیاد است؛ کوتاه‌تر ضبط کنید');
     if (data.durationSec > st.videoMaxSec + 2) throw new ZiteError('BAD_REQUEST', `فیلم حداکثر ${st.videoMaxSec} ثانیه مجاز است`);
+    const quota = videoQuotaBytes();
+    if ((await videoBytesUsed()) + size > quota) {
+      // disk guard: make room by dropping videos past their keep period, then refuse if still full
+      await purgeVideosBefore(new Date(Date.now() - st.videoKeepDays * 86_400_000).toISOString());
+      if ((await videoBytesUsed()) + size > quota) {
+        console.error(`video quota reached: ${Math.round(quota / 1048576)} MB`);
+        throw new ZiteError('CONFLICT', 'فضای ذخیره‌ی فیلم پر است؛ مصرف بدون فیلم ثبت شد. به مدیر اطلاع دهید تا فیلم‌های قدیمی پاک شوند.');
+      }
+    }
     await zite.usageVideos.create({ record: { usageId: u.id, name: data.name, mimeType: m[1], size, durationSec: Math.round(data.durationSec), data: data.data } });
     await zite.usages.update({ id: u.id, record: { hasVideo: true } });
     return { ok: true };

@@ -1,0 +1,4 @@
+# Daily upkeep at 03:45 server time (after the 03:15 backup): old consumption videos + expired sessions.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+45 3 * * * root set -a; . /etc/vet-pharmacy/env; set +a; cd /opt/vet-pharmacy/app && node scripts/maintenance.mjs >> /var/log/vet-pharmacy-maintenance.log 2>&1

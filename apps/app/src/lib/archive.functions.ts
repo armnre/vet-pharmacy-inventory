@@ -5,6 +5,7 @@ import { requireStaff } from './auth.server';
 import { logEvent } from './inventory.server';
 import { getSettings } from './settings.server';
 import { cleanupExpiredAuth } from './sessions.server';
+import { purgeVideosBefore } from './videos.server';
 
 const BATCH = 100;
 const ROUNDS = 20; // up to 2000 rows per table per run, so one request stays short; run again for more
@@ -24,7 +25,6 @@ export const runArchive = publicFn({ method: 'POST', description: 'Archives old 
     const videoCutoff = new Date(Date.now() - st.videoKeepDays * 86_400_000).toISOString();
     let events = 0;
     let logs = 0;
-    let videos = 0;
 
     for (let r = 0; r < ROUNDS; r++) {
       const { rows } = await zite.sql({
@@ -50,11 +50,7 @@ export const runArchive = publicFn({ method: 'POST', description: 'Archives old 
       logs += list.length;
     }
 
-    const { rows: old } = await zite.sql({ query: `SELECT "id" FROM "UsageVideos" WHERE "createdAt" < $1 LIMIT 500`, params: [videoCutoff] });
-    for (const v of old as { id: string }[]) {
-      await zite.usageVideos.delete({ id: v.id });
-      videos++;
-    }
+    const videos = await purgeVideosBefore(videoCutoff);
 
     await logEvent(staff, { type: 'admin', summary: `آرشیو داده: ${events} رویداد بسته، ${logs} لاگ، حذف ${videos} فیلم منقضی` });
     return { events, logs, videos };
