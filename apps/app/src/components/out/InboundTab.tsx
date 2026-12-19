@@ -48,7 +48,7 @@ export function InboundTab() {
       <div className="space-y-3">
         <Stepper steps={IN_STEPS} current={0} />
         <ScanInput
-          placeholder="برچسب جعبه را اسکن کنید یا از فهرست زیر انتخاب کنید"
+          placeholder="QR حواله را اسکن کنید یا از فهرست «در راه» انتخاب کنید"
           label="باز کردن"
           busy={find.isPending}
           onCode={c => find.mutateAsync(c).catch(() => {})}
@@ -57,7 +57,7 @@ export function InboundTab() {
           data.data.incoming.map(b => (
             <Card key={b.id} onClick={() => setBoxId(b.id)} className="flex items-center justify-between gap-2">
               <div>
-                <Serial>{b.code}</Serial> از {b.from}
+                <Serial>{b.waybill}</Serial> از {b.from}
                 <div className="text-xs text-muted-foreground">{fa(b.packages.length)} بسته · ارسال {dateTimeFa(b.sentAt)}{b.sender && <> · فرستنده: {b.sender}</>}</div>
                 {b.recipient && <div className="text-xs text-muted-foreground">تحویل‌گیرنده: {b.recipient}</div>}
                 {b.note && <div className="text-xs text-muted-foreground">توضیح: {b.note}</div>}
@@ -88,7 +88,7 @@ export function InboundTab() {
         <span className="ms-2 text-sm text-secondary-foreground">اسکن شد</span>
       </div>
       <Card>
-        <Serial>{box.code}</Serial> از {box.from}
+        <Serial>{box.waybill}</Serial> از {box.from}
         {box.sender && <div className="text-sm">فرستنده: {box.sender}</div>}
         {box.recipient && <div className="text-sm">تحویل‌گیرنده: {box.recipient}</div>}
         {box.note && <div className="text-sm">توضیح: {box.note}</div>}

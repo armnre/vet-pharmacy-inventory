@@ -9,6 +9,13 @@ import { canTransition, transition } from './package-state';
 import { ROLE_NAMES, boxCodeOf, effStatus, serialOf } from './constants';
 import type { Role } from './constants';
 import { getSettings } from './settings.server';
+import { dateToJalali, dateTimeFa } from './jalali';
+
+/** Legacy flow: require scanning a raw box label before sending. Off by default (method B). */
+const requireBoxScan = () => (process.env.SHIPMENT_REQUIRE_BOX_SCAN || process.env.ZITE_SHIPMENT_REQUIRE_BOX_SCAN) === 'true';
+
+/** Human waybill number: S-<Jalali year of sending (or creation)>-<box number>. */
+export const waybillOf = (boxNo?: number, at?: string | null) => `S-${dateToJalali(at ? new Date(at) : new Date())[0]}-${boxNo ?? '?'}`;
 
 const base = z.object({ token: z.string(), loc: z.string() });
 
@@ -33,14 +40,16 @@ export const getShipping = publicFn({ method: 'GET', description: 'Open box, inc
   .validator(base)
   .handler(async ({ data }) => {
     const { loc, locs } = await requireStaff(data.token, { loc: data.loc });
-    const [open, incoming, outgoing] = await Promise.all([
-      zite.shipments.findOne({ filters: { fromLocationId: loc!.id, status: 'pack' } }),
+    const [drafts, incoming, outgoing] = await Promise.all([
+      zite.shipments.findAll({ filters: { fromLocationId: loc!.id, status: 'pack' }, sort: [{ field: 'createdAt', direction: 'asc' }], limit: 50 }),
       zite.shipments.findAll({ filters: { toLocationId: loc!.id, status: 'sent' }, sort: [{ field: 'createdAt', direction: 'desc' }], limit: 50 }),
       zite.shipments.findAll({ filters: { fromLocationId: loc!.id, status: { in: ['sent', 'done', 'partial'] } }, sort: [{ field: 'createdAt', direction: 'desc' }], limit: 10 }),
     ]);
-    const view = (b: NonNullable<typeof open>) => ({
+    const view = (b: (typeof drafts.records)[number]) => ({
       id: b.id,
       code: boxCodeOf(b.boxNo),
+      waybill: waybillOf(b.boxNo, b.sentAt || b.createdAt),
+      toId: b.toLocationId ?? '',
       label: b.labelCode ?? '',
       note: b.note ?? '',
       sender: b.senderName ? `${b.senderName} (${b.senderRole ?? ''})` : '',
@@ -64,7 +73,8 @@ export const getShipping = publicFn({ method: 'GET', description: 'Open box, inc
       for (const id of at) people[id].push({ id: s.id, name: s.name ?? '', role: roleTitle(s) });
     }
     return {
-      open: open ? { ...view(open), qr: await signCode(boxCodeOf(open.boxNo)), packages: await boxPackages(open.id) } : null,
+      drafts: await Promise.all(drafts.records.map(async b => ({ ...view(b), packages: await boxPackages(b.id) }))),
+      requireBoxScan: requireBoxScan(),
       incoming: await Promise.all(incoming.records.map(async b => ({ ...view(b), packages: await boxPackages(b.id) }))),
       outgoing: outgoing.records.map(view),
       destinations,
@@ -73,14 +83,14 @@ export const getShipping = publicFn({ method: 'GET', description: 'Open box, inc
   });
 
 export const createShipment = publicFn({ method: 'POST', description: 'Starts a new distribution box; the destination is chosen when it is sent' })
-  .validator(base.extend({ to: z.string().optional() }))
+  .validator(base.extend({ to: z.string() }))
   .handler(async ({ data }) => {
     const { staff, loc, locs } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
-    const open = await zite.shipments.findOne({ filters: { fromLocationId: loc!.id, status: 'pack' } });
-    if (open) throw new ZiteError('CONFLICT', 'ابتدا جعبه باز فعلی را ارسال کنید');
-    if (data.to && (!locs.some(l => l.id === data.to && l.active) || groupOf(loc!, locs).some(g => g.id === data.to))) throw new ZiteError('BAD_REQUEST', 'مقصد نامعتبر است');
-    const b = await zite.shipments.create({ record: { fromLocationId: loc!.id, toLocationId: data.to ?? null, status: 'pack', checkedIds: '[]' } });
-    await logEvent(staff, { type: 'box', summary: `شروع ${boxCodeOf(b.boxNo)}`, locationId: loc!.id });
+    if (!locs.some(l => l.id === data.to && l.active) || groupOf(loc!, locs).some(g => g.id === data.to)) throw new ZiteError('BAD_REQUEST', 'مقصد نامعتبر است (فقط محل‌های گروه دیگر)');
+    const same = await zite.shipments.findOne({ filters: { fromLocationId: loc!.id, toLocationId: data.to, status: 'pack' } });
+    if (same) return { id: same.id };
+    const b = await zite.shipments.create({ record: { fromLocationId: loc!.id, toLocationId: data.to, status: 'pack', checkedIds: '[]' } });
+    await logEvent(staff, { type: 'box', summary: `پیش‌نویس حواله ${waybillOf(b.boxNo)} برای ${locName(locs, data.to)}`, locationId: loc!.id, toLocationId: data.to });
     return { id: b.id };
   });
 
@@ -103,7 +113,8 @@ export const findInboundBox = publicFn({ method: 'POST', description: 'Finds an 
   .handler(async ({ data }) => {
     const { loc } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
     const code = await verifyCode(data.code);
-    const boxNo = parseBox(code);
+    const wb = code.replace(/\s/g, '').match(/^S-\d{4}-(\d+)$/i);
+    const boxNo = wb ? Number(wb[1]) : parseBox(code);
     const b = boxNo != null
       ? await zite.shipments.findOne({ filters: { boxNo, toLocationId: loc!.id, status: 'sent' } })
       : /^TAG-/.test(code) ? await zite.shipments.findOne({ filters: { labelCode: code, toLocationId: loc!.id, status: 'sent' } }) : undefined;
@@ -152,12 +163,14 @@ async function labelOf(raw: string) {
 }
 
 export const sendShipment = publicFn({ method: 'POST', description: 'Closes a box and sends it: destination, recipient, raw QR label and a note' })
-  .validator(base.extend({ shipmentId: z.string(), to: z.string(), labelCode: z.string().max(100).optional(), recipientStaffId: z.string().optional(), note: z.string().max(500).optional() }))
+  .validator(base.extend({ shipmentId: z.string(), to: z.string().optional(), labelCode: z.string().max(100).optional(), recipientStaffId: z.string().optional(), note: z.string().max(500).optional() }))
   .handler(async ({ data }) => {
     const { staff, loc, locs } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
     const b = await zite.shipments.findOne({ id: data.shipmentId });
     if (!b || b.fromLocationId !== loc!.id || b.status !== 'pack') throw new ZiteError('CONFLICT', 'جعبه باز نیست');
-    if (!locs.some(l => l.id === data.to && l.active) || groupOf(loc!, locs).some(g => g.id === data.to)) throw new ZiteError('BAD_REQUEST', 'مقصد نامعتبر است');
+    const to = data.to || b.toLocationId || '';
+    if (!locs.some(l => l.id === to && l.active) || groupOf(loc!, locs).some(g => g.id === to)) throw new ZiteError('BAD_REQUEST', 'مقصد نامعتبر است');
+    if (requireBoxScan() && !data.labelCode) throw new ZiteError('BAD_REQUEST', 'برچسب جعبه را اسکن کنید');
     const labelCode = data.labelCode ? await labelOf(data.labelCode) : null;
     if (labelCode) {
       const used = await zite.shipments.findOne({ filters: { labelCode } });
@@ -173,8 +186,8 @@ export const sendShipment = publicFn({ method: 'POST', description: 'Closes a bo
     if (!records.length) throw new ZiteError('BAD_REQUEST', 'جعبه خالی است');
     const blocked = records.filter(p => !canTransition(p, 'send'));
     if (blocked.length) throw new ZiteError('CONFLICT', `بسته‌های ${blocked.map(p => serialOf(p.serialNo)).join('، ')} فراخوان‌شده یا منقضی‌اند؛ آن‌ها را خارج کنید`);
-    const dest = locName(locs, data.to);
-    const boxRecord = { status: 'sent', sentAt: new Date().toISOString(), toLocationId: data.to, labelCode, note: data.note?.trim() || null, recipientStaffId: data.recipientStaffId || null, recipientName: recipientName || null, senderName: staff.name ?? '', senderRole: staff.roleTitle };
+    const dest = locName(locs, to);
+    const boxRecord = { status: 'sent', sentAt: new Date().toISOString(), toLocationId: to, labelCode, note: data.note?.trim() || null, recipientStaffId: data.recipientStaffId || null, recipientName: recipientName || null, senderName: staff.name ?? '', senderRole: staff.roleTitle };
     // One transaction (PostgreSQL): the box is sent and every package goes in transit, or nothing changes.
     await inTransaction(async () => {
       // Compare-and-set on the box first, so the same box can't be sent twice at once.
@@ -184,9 +197,9 @@ export const sendShipment = publicFn({ method: 'POST', description: 'Closes a bo
       } else await zite.shipments.update({ id: b.id, record: boxRecord });
       await updatePackages(records.map(p => p.id), { status: 'transit' }, 'boxed');
       if (b.requestId) await zite.requests.update({ id: b.requestId, record: { status: 'sent' } });
-      await logEvent(staff, { type: 'send', summary: `ارسال ${boxCodeOf(b.boxNo)} به ${dest} (${records.length} بسته)${recipientName ? ` · تحویل‌گیرنده: ${recipientName}` : ''}`, locationId: loc!.id, toLocationId: data.to, packages: records, text: `ارسال با ${boxCodeOf(b.boxNo)} به ${dest}` });
+      await logEvent(staff, { type: 'send', summary: `ارسال حواله ${waybillOf(b.boxNo)} به ${dest} (${records.length} بسته)${recipientName ? ` · تحویل‌گیرنده: ${recipientName}` : ''}`, locationId: loc!.id, toLocationId: to, packages: records, text: `ارسال با حواله ${waybillOf(b.boxNo)} به ${dest}` });
     });
-    return { ok: true };
+    return { ok: true, id: b.id };
   });
 
 export const checkInbound = publicFn({ method: 'POST', description: 'Marks a scanned package as present while receiving a box one by one' })
@@ -227,4 +240,44 @@ export const receiveShipment = publicFn({ method: 'POST', description: 'Confirms
     await logEvent(staff, { type: 'receive', summary: `دریافت ${code} از ${locName(locs, b.fromLocationId)}${miss.length ? ` (${miss.length} مغایرت)` : ''}`, locationId: loc!.id, packages: got, text: `دریافت در ${loc!.name}` });
     if (miss.length) await logEvent(staff, { type: 'missing', summary: `مفقودی ${miss.length} بسته در دریافت ${code}`, locationId: loc!.id, packages: miss, text: `مفقود در دریافت ${code}` });
     return { missing: miss.length };
+  });
+
+export const getWaybill = publicFn({ method: 'GET', description: 'Printable waybill (A4) of a box: origin, destination, people and grouped contents with QR' })
+  .validator(base.extend({ shipmentId: z.string(), reprint: z.boolean().optional() }))
+  .handler(async ({ data }) => {
+    const { staff, loc, locs } = await requireStaff(data.token, { loc: data.loc });
+    const b = await zite.shipments.findOne({ id: data.shipmentId });
+    if (!b || (b.fromLocationId !== loc!.id && b.toLocationId !== loc!.id)) throw new ZiteError('NOT_FOUND', 'حواله پیدا نشد');
+    const [records, items] = await Promise.all([fetchAll(offset => zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 2000, offset })), itemsById()]);
+    const lines = new Map<string, { item: string; maker: string; batch: string; expiry: string; count: number }>();
+    for (const p of records) {
+      const k = `${p.itemId}|${p.batchNumber}`;
+      const it = items.get(p.itemId ?? '');
+      const l = lines.get(k) ?? { item: it?.name ?? '—', maker: '', batch: p.batchNumber ?? '', expiry: p.expiryDate ?? '', count: 0 };
+      l.count++;
+      lines.set(k, l);
+    }
+    const makerIds = [...new Set(records.map(p => items.get(p.itemId ?? '')?.manufacturerId).filter(Boolean))] as string[];
+    if (makerIds.length) {
+      const { records: makers } = await zite.manufacturers.findAll({ limit: 2000, fields: ['name'] });
+      for (const [k, l] of lines) {
+        const mid = items.get(k.split('|')[0])?.manufacturerId;
+        l.maker = makers.find(m => m.id === mid)?.name ?? '';
+      }
+    }
+    if (data.reprint) await logEvent(staff, { type: 'label_reprint', summary: `چاپ مجدد حواله ${waybillOf(b.boxNo, b.sentAt || b.createdAt)}`, locationId: loc!.id });
+    return {
+      waybill: waybillOf(b.boxNo, b.sentAt || b.createdAt),
+      qr: await signCode(boxCodeOf(b.boxNo)),
+      from: locName(locs, b.fromLocationId),
+      to: locName(locs, b.toLocationId),
+      date: dateTimeFa(b.sentAt || b.createdAt),
+      status: b.status ?? 'pack',
+      sender: b.senderName ? `${b.senderName} (${b.senderRole ?? ''})` : `${staff.name} (${staff.roleTitle})`,
+      recipient: b.recipientName ?? '',
+      receiver: b.receiverName ? `${b.receiverName} (${b.receiverRole ?? ''})` : '',
+      note: b.note ?? '',
+      total: records.length,
+      lines: [...lines.values()].sort((a, c) => a.item.localeCompare(c.item, 'fa')),
+    };
   });
