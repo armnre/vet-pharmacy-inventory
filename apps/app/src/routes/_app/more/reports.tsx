@@ -80,7 +80,7 @@ function Reports() {
         }
       />
       <div className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1">
-        {(Object.keys(KINDS) as Kind[]).map(k => (
+        {(Object.keys(KINDS) as Kind[]).filter(k => k !== 'system' || me.role === 'admin').map(k => (
           <button key={k} onClick={() => { setSort(null); nav({ search: { kind: k } }); }} className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold ${k === kind ? 'border-primary bg-primary text-primary-foreground' : 'bg-card'}`}>
             {KINDS[k]}
           </button>
