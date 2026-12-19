@@ -9,7 +9,7 @@ import { parseLines } from './procurement.server';
 import { dateTimeFa, daysUntil, fa, isoToJalali } from './jalali';
 
 /** Audit types that move goods; everything else (sign-ins, admin edits, settings) is the system log. */
-const GOODS_TYPES: Record<string, string> = { in: 'ورود', use: 'مصرف', send: 'ارسال', receive: 'دریافت', move: 'انتقال', dispose: 'معدوم‌سازی', count: 'انبارگردانی', recall: 'فراخوان', missing: 'مفقودی', box: 'جعبه' };
+const GOODS_TYPES: Record<string, string> = { in: 'ورود', use: 'مصرف', send: 'ارسال', receive: 'دریافت', move: 'انتقال', dispose: 'معدوم‌سازی', count: 'انبارگردانی', recall: 'فراخوان', missing: 'مفقودی', box: 'جعبه', request: 'درخواست دارو', purchase: 'خرید', cold: 'زنجیرهٔ سرد' };
 
 type Row = (string | number)[];
 
