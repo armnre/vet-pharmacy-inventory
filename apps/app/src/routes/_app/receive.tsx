@@ -9,7 +9,7 @@ import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { getCatalog, receiveGoods } from '../../lib/ops.functions';
 import { useSession } from '../../lib/session';
-import { jalaliToIso, jalaliToday, normDigits, todayIso } from '../../lib/jalali';
+import { jalaliToIso, jalaliToday, normDigits, todayIso, fa } from '../../lib/jalali';
 import { JalaliPicker } from '../../components/JalaliPicker';
 import { LabelSheet } from '../../components/LabelSheet';
 import { PageHeader } from '../../components/BackHeader';
@@ -18,6 +18,7 @@ import { RoleGate } from '../../components/RoleGate';
 import { Segmented } from '../../components/Segmented';
 import { InvoiceReceive } from '../../components/invoice/InvoiceReceive';
 import { InboundTab } from '../../components/out/InboundTab';
+import { getShipping } from '../../lib/shipping.functions';
 
 type Mode = 'invoice' | 'single' | 'box';
 
@@ -39,14 +40,17 @@ const schema = z.object({
 });
 
 function Receive() {
-  const { locInfo, can } = useSession();
+  const { locInfo, can, q } = useSession();
+  const inbound = useQuery({ queryKey: ['shipments', q.loc], queryFn: () => getShipping({ data: q }) });
+  const n = inbound.data?.incoming.length ?? 0;
+  const boxLabel = n ? `دریافت جعبه (${fa(n)} در راه)` : 'دریافت جعبه';
   const canStock = can('admin', 'keeper');
   const search = Route.useSearch();
   const nav = useNavigate({ from: '/receive' });
   const mode: Mode = canStock ? (search.mode ?? 'invoice') : 'box';
   const options: { value: Mode; label: string; icon: typeof Inbox }[] = canStock
-    ? [{ value: 'invoice', label: 'با فاکتور', icon: FileText }, { value: 'single', label: 'تک‌قلم', icon: Package }, { value: 'box', label: 'دریافت جعبه', icon: Inbox }]
-    : [{ value: 'box', label: 'دریافت جعبه', icon: Inbox }];
+    ? [{ value: 'invoice', label: 'با فاکتور', icon: FileText }, { value: 'single', label: 'تک‌قلم', icon: Package }, { value: 'box', label: boxLabel, icon: Inbox }]
+    : [{ value: 'box', label: boxLabel, icon: Inbox }];
   return (
     <div>
       <div className="no-print">

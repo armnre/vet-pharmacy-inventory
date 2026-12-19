@@ -138,8 +138,8 @@ export const prepareRequest = publicFn({ method: 'POST', description: 'Starts pr
     const r = await loadRequest(data.requestId);
     if (!isSource(r, loc!)) throw new ZiteError('FORBIDDEN', 'این درخواست به این محل ارسال نشده');
     if (r.status !== 'ok' && r.status !== 'new') throw new ZiteError('CONFLICT', 'ابتدا درخواست را تایید کنید');
-    const open = await zite.shipments.findOne({ filters: { fromLocationId: loc!.id, status: 'pack' } });
-    if (open) throw new ZiteError('CONFLICT', 'ابتدا جعبه باز فعلی را ارسال کنید');
+    const open = await zite.shipments.findOne({ filters: { fromLocationId: loc!.id, toLocationId: r.locationId, status: 'pack' } });
+    if (open) throw new ZiteError('CONFLICT', 'برای این مقصد یک پیش‌نویس حواله باز است؛ ابتدا آن را ارسال یا حذف کنید');
     const b = await zite.shipments.create({ record: { fromLocationId: loc!.id, toLocationId: r.locationId, status: 'pack', checkedIds: '[]', requestId: r.id } });
     await zite.requests.update({
       id: r.id,

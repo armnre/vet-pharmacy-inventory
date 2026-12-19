@@ -127,7 +127,7 @@ describe.skipIf(!enabled)('server functions under concurrency (B8/B9)', async ()
     expect(sent?.toLocationId).toBe(dest);
     expect(sent?.senderName).toBeTruthy();
     // the same raw label can't go on a second box
-    const box2 = (await create({ data: { token, loc } })) as { id: string };
+    const box2 = (await create({ data: { token, loc, to: dest } })) as { id: string };
     await add({ data: { token, loc, shipmentId: box2.id, code: `P-${(await zite.packages.findOne({ id: await newPackage() }))!.serialNo}` } });
     await expect(send({ data: { token, loc, shipmentId: box2.id, to: dest, labelCode: labels[0].qr } })).rejects.toThrow();
   });
