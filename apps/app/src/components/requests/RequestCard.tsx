@@ -21,7 +21,7 @@ export function RequestCard({ r, side, canDecide }: { r: Req; side: 'in' | 'out'
     <Card>
       <button type="button" className="flex w-full items-start gap-2 text-right" onClick={() => setOpen(!open)}>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2"><b>{side === 'in' ? r.from : `به ${r.to}`}</b><Tag tone={tone(r.status)}>{REQ_STATUS[r.status] ?? r.status}</Tag></div>
+          <div className="flex flex-wrap items-center gap-2"><b>{side === 'in' ? r.from : `به ${r.to}`}</b><Tag tone={tone(r.status)}>{REQ_STATUS[r.status] ?? r.status}</Tag>{r.partial && !['rej', 'cancel'].includes(r.status) && <Tag tone="warn">تایید جزئی</Tag>}</div>
           <div className="mt-1 text-sm">{r.itemName} × {fa(r.approvedQty ?? r.quantity)} بسته{r.approvedQty != null && r.approvedQty !== r.quantity && <span className="text-xs text-muted-foreground"> (درخواستی {fa(r.quantity)})</span>}</div>
           <div className="text-xs text-muted-foreground">#{fa(r.no)} · {dateTimeFa(r.createdAt)}{r.fileCount ? ' · دارای نسخه' : ''}</div>
         </div>
