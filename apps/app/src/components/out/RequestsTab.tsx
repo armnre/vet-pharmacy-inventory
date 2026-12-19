@@ -20,9 +20,11 @@ export function RequestsTab() {
   const { q } = useSession();
   const data = useQuery({ queryKey: ['requests', q.loc], queryFn: () => getRequests({ data: q }) });
   const [filter, setFilter] = useState('open');
+  const [onlyMe, setOnlyMe] = useState(false);
   if (data.isError) return <ErrorState onRetry={() => data.refetch()} />;
   if (!data.data) return <ListSkeleton />;
-  const { mine, incoming, canRequest, canDecide, sources } = data.data;
+  const { incoming, canRequest, canDecide, sources, meId } = data.data;
+  const mine = onlyMe ? data.data.mine.filter(r => r.staffId === meId) : data.data.mine;
   const match = FILTERS.find(f => f.id === filter)!.match;
   const list = (rs: Req[], side: 'in' | 'out') =>
     rs.filter(r => match(r.status)).map(r => <RequestCard key={r.id} r={r} side={side} canDecide={canDecide} />);
@@ -45,6 +47,11 @@ export function RequestsTab() {
             {f.label}
           </button>
         ))}
+        {data.data.mine.length > 0 && (
+          <button type="button" aria-pressed={onlyMe} onClick={() => setOnlyMe(!onlyMe)} className={`rounded-full border px-3 py-1.5 text-sm ${onlyMe ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>
+            فقط درخواست‌های من
+          </button>
+        )}
       </div>
       {incoming.length > 0 && (
         <Section title={`درخواست‌های رسیده به این محل (${fa(inList.length)})`}>

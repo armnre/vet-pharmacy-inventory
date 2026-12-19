@@ -6,6 +6,10 @@ import type { Loc } from './auth.server';
 import { itemsById, logEvent } from './inventory.server';
 import { FILE_RE, MAX_FILE_BYTES, fileBytes } from './invoices.server';
 import { boxCodeOf } from './constants';
+import { pushNotifications } from './compliance.server';
+
+const notify = (r: { id: string; requestNo?: number }, step: string, locationId: string, title: string, body: string, severity: 'bad' | 'warn' | 'info' = 'info') =>
+  pushNotifications([{ kind: 'request', severity, title, body, dedupeKey: `req:${r.id}:${step}`, locationId }]).catch(e => console.error('request notify failed', e));
 
 const base = z.object({ token: z.string(), loc: z.string() });
 const file = z.object({ name: z.string().max(200), data: z.string().max(9_000_000) });
@@ -59,6 +63,8 @@ export const getRequests = publicFn({ method: 'GET', description: 'Drug requests
       status: r.status ?? 'new',
       note: r.note ?? '',
       staffName: r.staffName ?? '',
+      staffId: r.staffId ?? '',
+      partial: r.approvedQty != null && r.approvedQty < (r.quantity ?? 0),
       decidedBy: r.decidedBy ?? '',
       decidedAt: r.decidedAt ?? '',
       decisionNote: r.decisionNote ?? '',
@@ -72,6 +78,7 @@ export const getRequests = publicFn({ method: 'GET', description: 'Drug requests
       incoming: inRecs.map(view),
       sources: sourcesFor(locs, loc!).map(l => ({ id: l.id, name: l.name, isParent: l.id === loc!.parentId })),
       canRequest: writer && !loc!.isCentral,
+      meId: staff.id,
       canDecide: (MANAGERS as readonly string[]).includes(staff.role),
     };
   });
@@ -91,6 +98,7 @@ export const createRequest = publicFn({ method: 'POST', description: 'Sends a dr
       record: { locationId: loc!.id, toLocationId: to.id, itemId: item.id, quantity: data.quantity, status: 'new', note: data.note?.trim() ?? '', staffId: staff.id, staffName: staff.name, fileCount: files.length, updatedAt: now() },
     });
     if (files.length) await zite.requestFiles.bulkCreate({ records: files.map(f => ({ ...f, requestId: r.id })) });
+    await notify(r, 'new', to.id, `درخواست تازه #${r.requestNo} از ${loc!.name}`, `${data.quantity} بسته ${item.name}`, 'warn');
     await logEvent(staff, { type: 'request', summary: `درخواست #${r.requestNo}: ${data.quantity} بسته ${item.name} از ${loc!.name} به ${to.name}`, locationId: loc!.id, toLocationId: to.id });
     return { ok: true, no: r.requestNo };
   });
@@ -104,6 +112,7 @@ export const editRequest = publicFn({ method: 'POST', description: 'Lets the req
     if (r.status !== 'new') throw new ZiteError('CONFLICT', 'درخواست بررسی شده و دیگر قابل تغییر نیست');
     if (data.cancel) {
       await zite.requests.update({ id: r.id, record: { status: 'cancel', updatedAt: now() } });
+      await notify(r, 'cancel', r.toLocationId ?? '', `درخواست #${r.requestNo} لغو شد`, `${loc!.name} · ${staff.name}`);
       await logEvent(staff, { type: 'request', summary: `لغو درخواست #${r.requestNo}`, locationId: loc!.id });
       return { ok: true };
     }
@@ -127,6 +136,7 @@ export const decideRequest = publicFn({ method: 'POST', description: 'The source
       record: { status: data.decision === 'approve' ? 'ok' : 'rej', approvedQty: data.decision === 'approve' ? approved : null, decidedBy: staff.name, decidedAt: now(), decisionNote: note, updatedAt: now() },
     });
     const what = data.decision === 'approve' ? `تایید درخواست #${r.requestNo}${approved !== r.quantity ? ` با تعداد ${approved} (درخواستی ${r.quantity})` : ''}` : `رد درخواست #${r.requestNo}: ${note}`;
+    await notify(r, data.decision, r.locationId ?? '', data.decision === 'approve' ? (approved < (r.quantity ?? 0) ? `درخواست #${r.requestNo} جزئی تایید شد` : `درخواست #${r.requestNo} تایید شد`) : `درخواست #${r.requestNo} رد شد`, data.decision === 'approve' ? `${approved} از ${r.quantity} بسته · ${staff.name}` : note, data.decision === 'approve' ? 'info' : 'bad');
     await logEvent(staff, { type: 'request', summary: what, locationId: loc!.id, toLocationId: r.locationId });
     return { ok: true };
   });
@@ -145,6 +155,7 @@ export const prepareRequest = publicFn({ method: 'POST', description: 'Starts pr
       id: r.id,
       record: { status: 'prep', toLocationId: loc!.id, approvedQty: r.approvedQty ?? r.quantity, decidedBy: r.decidedBy || staff.name, decidedAt: r.decidedAt || now(), updatedAt: now() },
     });
+    await notify(r, 'prep', r.locationId ?? '', `درخواست #${r.requestNo} در حال آماده‌سازی است`, `${loc!.name} · ${staff.name}`);
     await logEvent(staff, { type: 'box', summary: `آماده‌سازی درخواست #${r.requestNo} با ${boxCodeOf(b.boxNo)} برای ${locName(locs, r.locationId)}`, locationId: loc!.id, toLocationId: r.locationId });
     return { ok: true };
   });
