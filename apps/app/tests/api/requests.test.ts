@@ -79,4 +79,42 @@ describe.skipIf(!enabled)('drug request flow on PostgreSQL', async () => {
     expect(after.find((x: any) => x.id === ida)).toMatchObject({ status: 'rej', decisionNote: 'موجودی نداریم' });
     expect(after.find((x: any) => x.id === idb).status).toBe('cancel');
   });
+
+  it('multi-drug request: one record per drug, shared group, merged duplicates, shared prescription, independent decisions', async () => {
+    const item2 = (await zite.items.create({ record: { name: 'rq-drug-2', category: '', unit: '', minStock: 0, storage: '', withdrawalDays: 0, active: true } as any })).id;
+    const c = await fn(rq.createRequest)({ data: { token: branchUser, loc: branch, toLocationId: central, lines: [{ itemId, quantity: 2 }, { itemId: item2, quantity: 3 }, { itemId, quantity: 1 }], files: [{ name: 'p.png', data: PNG }] } });
+    expect(c.nos).toHaveLength(2);
+    const inc = (await fn(rq.getRequests)({ data: { token: keeper, loc: central } })).incoming.filter((x: any) => c.nos.includes(x.no));
+    expect(inc).toHaveLength(2);
+    expect(new Set(inc.map((x: any) => x.groupId)).size).toBe(1);
+    expect(inc[0].groupId).toBeTruthy();
+    expect(inc.find((x: any) => x.itemId === itemId).quantity).toBe(3);
+    for (const r of inc) {
+      const files = await fn(rq.listRequestFiles)({ data: { token: keeper, loc: central, requestId: r.id } });
+      expect(files).toHaveLength(1);
+      expect((await fn(rq.getRequestFile)({ data: { token: keeper, loc: central, requestId: r.id, fileId: files[0].id } })).data).toBe(PNG);
+    }
+    const a = inc.find((x: any) => x.itemId === itemId), b = inc.find((x: any) => x.itemId === item2);
+    await fn(rq.decideRequest)({ data: { token: keeper, loc: central, requestId: a.id, decision: 'approve', approvedQty: 1 } });
+    await fn(rq.decideRequest)({ data: { token: keeper, loc: central, requestId: b.id, decision: 'reject', note: 'نداریم' } });
+    const after = (await fn(rq.getRequests)({ data: { token: branchUser, loc: branch } })).mine;
+    expect(after.find((x: any) => x.id === a.id)).toMatchObject({ status: 'ok', approvedQty: 1, partial: true });
+    expect(after.find((x: any) => x.id === b.id).status).toBe('rej');
+    await expect(fn(rq.createRequest)({ data: { token: branchUser, loc: branch, toLocationId: central, lines: [] } })).rejects.toThrow(/حداقل/);
+  });
+
+  it('reviewer can both lower and raise the quantity', async () => {
+    const mk = async () => {
+      const c = await fn(rq.createRequest)({ data: { token: branchUser, loc: branch, toLocationId: central, itemId, quantity: 5 } });
+      return (await fn(rq.getRequests)({ data: { token: branchUser, loc: branch } })).mine.find((x: any) => x.no === c.no).id;
+    };
+    const down = await mk(), up = await mk();
+    await fn(rq.decideRequest)({ data: { token: keeper, loc: central, requestId: down, decision: 'approve', approvedQty: 2 } });
+    await fn(rq.decideRequest)({ data: { token: keeper, loc: central, requestId: up, decision: 'approve', approvedQty: 9 } });
+    const m = (await fn(rq.getRequests)({ data: { token: branchUser, loc: branch } })).mine;
+    expect(m.find((x: any) => x.id === down)).toMatchObject({ approvedQty: 2, partial: true });
+    expect(m.find((x: any) => x.id === up)).toMatchObject({ approvedQty: 9, partial: false });
+    const notes = await zite.notifications.findAll({ filters: { locationId: branch, kind: 'request' }, limit: 50 });
+    expect(notes.records.some(n => (n.title ?? '').includes('جزئی'))).toBe(true);
+  });
 });

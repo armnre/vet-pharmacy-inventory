@@ -428,6 +428,7 @@ export type ShipmentsRecordInput = {
 
 /** A record in the "Requests" table, as it is read back. */
 export type RequestsRecordType = {
+  groupId?: string;
   id: string;
   /** Primary field. Read-only. "Request No" */
   requestNo?: number;
@@ -452,6 +453,7 @@ export type RequestsRecordType = {
 
 /** What you may write when creating or updating a record in the "Requests" table. */
 export type RequestsRecordInput = {
+  groupId?: string | null;
   locationId: string | null;
   itemId: string | null;
   quantity: string | number | null;
@@ -685,8 +687,7 @@ export const TABLES = {
     "status": "text",
     "note": "text",
     "staffId": "text", "toLocationId": "text", "approvedQty": "number", "staffName": "text", "decidedBy": "text", "decidedAt": "text", "decisionNote": "text", "fileCount": "number", "updatedAt": "text",
-    "createdAt": "created"
-  },
+    "createdAt": "created", "groupId": "text" },
   "Recalls": {
     "batchNumber": "text",
     "itemId": "text",
