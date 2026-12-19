@@ -20,6 +20,7 @@ const clientDir = path.join(root, 'dist', 'client');
 const { default: app } = await import(path.join(root, 'dist', 'server', 'server.js'));
 
 const TYPES = {
+  '.wasm': 'application/wasm',
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8',
