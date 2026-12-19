@@ -40,5 +40,16 @@ export default defineConfig({
   },
   define: { 'import.meta.env.VITE_STANDALONE': JSON.stringify('1') },
   server: { port: Number(process.env.PORT || 3000) },
-  plugins: [publicFnToCreateServerFn(), tanstackStart(), viteReact()],
+  plugins: [noExternalCdn(), publicFnToCreateServerFn(), tanstackStart(), viteReact()],
 });
+
+/** zxing-wasm ships a jsDelivr fallback URL. The app always passes its own wasm (locateFile), so the CDN is never
+ *  needed; strip it so the bundle contains no fetchable outside address and CSP connect-src stays 'self'. */
+function noExternalCdn() {
+  return {
+    name: 'vet:no-external-cdn',
+    renderChunk(code: string) {
+      return code.includes('fastly.jsdelivr.net') ? { code: code.replaceAll('https://fastly.jsdelivr.net/npm/', '/__no-cdn__/'), map: null } : null;
+    },
+  };
+}

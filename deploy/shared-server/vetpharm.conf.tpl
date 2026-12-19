@@ -65,6 +65,15 @@ server {
   proxy_set_header X-Forwarded-For $vetpharm_client_ip;
   proxy_read_timeout 60s;
 
+  # Only the QR reader's wasm: correct MIME so browsers can stream-compile it (CSP allows 'wasm-unsafe-eval').
+  location ~* \.wasm$ {
+    types { application/wasm wasm; }
+    proxy_pass http://vetpharm_app;
+    proxy_hide_header Content-Type;
+    add_header Content-Type "application/wasm" always;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    add_header X-Content-Type-Options "nosniff" always;
+  }
   location /assets/ {
     proxy_pass http://vetpharm_app;
     add_header Cache-Control "public, max-age=31536000, immutable" always;
