@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-// Demo staff created by `SEED_DEMO=true npm run db:seed` with ADMIN_PHONE=09121111111.
-const ADMIN_PHONE = process.env.E2E_ADMIN_PHONE || '09121111111';
+// Demo staff created by `SEED_DEMO=true npm run db:seed`. In demo-SMS mode the admin may only sign in
+// with username + password (DEMO_OTP_ADMIN_REQUIRES_PASSWORD), so the SMS-code test uses the demo keeper.
+const OTP_PHONE = process.env.E2E_OTP_PHONE || '09120000002';
 
 test('health endpoint answers', async ({ request }) => {
   const r = await request.get('/api/v1/health');
@@ -20,7 +21,7 @@ test('login page has no serious accessibility violations', async ({ page }) => {
 
 test('sign in with the demo SMS code, then sign out', async ({ page }) => {
   await page.goto('/login');
-  await page.getByLabel('شماره موبایل').fill(ADMIN_PHONE);
+  await page.getByLabel('شماره موبایل').fill(OTP_PHONE);
   await page.getByRole('button', { name: 'دریافت کد ورود' }).click();
   const code = (await page.locator('b.font-mono').innerText()).trim();
   expect(code).toMatch(/^\d{6}$/);

@@ -9,6 +9,7 @@ import { ensureBranch, makePackages, writeQrVideo } from './support/fixtures';
 // page makes no request outside its own origin.
 test.skip(!process.env.DATABASE_URL, 'needs DATABASE_URL of the server under test');
 
+// eslint-disable-next-line no-empty-pattern -- Playwright needs the fixtures argument to reach testInfo
 test('camera QR is decoded under the production CSP with no outside requests', async ({}, info) => {
   test.skip(info.project.name !== 'mobile', 'launches its own browser once');
   const tokens = (await seedSessions())!;

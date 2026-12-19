@@ -76,6 +76,7 @@ mv "$BASE/app.new" "$APP"
 install -m 644 "$APP/deploy/vet-pharmacy.service" /etc/systemd/system/vet-pharmacy.service
 install -m 644 "$APP/deploy/nginx/vet-pharmacy-common.conf" /etc/nginx/snippets/vet-pharmacy-common.conf
 install -m 644 "$APP/deploy/cron.d/vet-pharmacy-backup" /etc/cron.d/vet-pharmacy-backup
+install -m 644 "$APP/deploy/cron.d/vet-pharmacy-maintenance" /etc/cron.d/vet-pharmacy-maintenance
 systemctl daemon-reload
 nginx -t && systemctl reload nginx
 systemctl restart vet-pharmacy

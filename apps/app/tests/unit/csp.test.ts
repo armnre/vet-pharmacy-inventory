@@ -3,8 +3,9 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const app = resolve(__dirname, '../..');
+const repo = process.env.REPO_ROOT ? resolve(process.env.REPO_ROOT) : resolve(app, '../..');
 const CONFIGS = [
-  resolve(app, '../../deploy/shared-server/vetpharm.conf.tpl'),
+  resolve(repo, 'deploy/shared-server/vetpharm.conf.tpl'),
   resolve(app, 'deploy/nginx/vet-pharmacy-common.conf'),
 ];
 

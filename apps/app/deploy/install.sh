@@ -186,6 +186,7 @@ fi
 
 log "Daily backup (03:15, keeps 14)"
 install -m 644 "$APP_DIR/deploy/cron.d/vet-pharmacy-backup" /etc/cron.d/vet-pharmacy-backup
+install -m 644 "$APP_DIR/deploy/cron.d/vet-pharmacy-maintenance" /etc/cron.d/vet-pharmacy-maintenance
 
 log "Health check"
 for _ in $(seq 1 20); do

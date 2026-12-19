@@ -1,0 +1,93 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  workspace:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Typecheck (Zite workspace root)
+        run: npm run typecheck
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ['14', '18']
+    name: test (PostgreSQL ${{ matrix.postgres }})
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vetpharm
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: ${{ github.workspace }}/../standalone-app
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/vetpharm
+      QR_SECRET: ci-only-not-a-secret
+      SMS_PROVIDER: demo
+      # lets tests/unit/csp.test.ts read deploy/shared-server/vetpharm.conf.tpl from outside the copied app
+      REPO_ROOT: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The app sits inside the Zite npm workspace; build it in its own folder on its own lockfile
+      # (the same thing deploy/build.sh does on the server).
+      - name: Copy app out of the workspace
+        working-directory: ${{ github.workspace }}
+        run: |
+          mkdir -p ../standalone-app
+          rsync -a --exclude node_modules apps/app/ ../standalone-app/
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Typecheck
+        run: npm run typecheck:node
+      - name: Lint
+        run: npm run lint
+      - name: Shellcheck
+        run: shellcheck -x deploy/*.sh scripts/*.sh
+      - name: Migrate + seed
+        run: |
+          npm run db:migrate
+          ADMIN_PHONE=09121111111 SEED_DEMO=true npm run db:seed
+      - name: Unit + API tests
+        run: npm test
+      - name: Build
+        run: npm run build:node
+      - name: Bundle check (no outside URLs, wasm shipped) — re-runs the CSP test against dist/
+        run: npx vitest run --config vitest.config.mts tests/unit/csp.test.ts
+      - name: Maintenance script dry run
+        run: node scripts/maintenance.mjs
+      # E2E once (PostgreSQL 18): production build behind the real nginx CSP (e2e/support/csp-proxy.mjs),
+      # with a simulated camera for the QR test.
+      - name: E2E + accessibility
+        if: matrix.postgres == '18'
+        run: |
+          npx playwright install --with-deps chromium
+          PORT=3100 node server/index.mjs &
+          UPSTREAM=http://127.0.0.1:3100 PORT=3000 node e2e/support/csp-proxy.mjs &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/v1/health && break; sleep 1; done
+          npx playwright test
+      - name: Collect E2E report
+        if: failure()
+        working-directory: ${{ github.workspace }}
+        run: cp -r ../standalone-app/playwright-report . || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          if-no-files-found: ignore

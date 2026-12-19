@@ -32,9 +32,10 @@ test('branch: consumption stepper (location → scan) and request stepper', asyn
   // geofence is off in the seed, so the location step clears itself and lands on scanning
   await expect(page.getByText('بسته‌های اسکن‌شده')).toBeVisible();
   await expect(page.getByRole('button', { name: 'ادامه' })).toBeDisabled();
-  await axeBoth(page, TOKENS!.branch, '/out?tab=requests', () => expectStepper(page, ['مقصد', 'دارو و تعداد', 'پیوست', 'ارسال']), 'branch-request');
+  await axeBoth(page, TOKENS!.branch, '/out?tab=requests', () => expectStepper(page, ['مقصد', 'داروها و تعداد', 'پیوست', 'ارسال']), 'branch-request');
   await page.getByRole('button', { name: 'ادامه' }).click();
-  await expect(page.getByLabel('دارو')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: /دارو/ }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /افزودن داروی دیگر/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'ادامه' })).toBeDisabled();
 });
 
@@ -48,14 +49,15 @@ test('dynamic role without consumption permission sees the reason, not the flow'
 test('keeper: send-box stepper, goods receipt tabs and box receipt stepper', async ({ page }) => {
   test.skip(!TOKENS, 'DATABASE_URL (or E2E_TOKENS) not set');
   await signIn(page, TOKENS!.keeper, false);
-  await page.goto('/out?tab=send');
-  const start = page.getByRole('button', { name: /شروع ارسال جعبه/ });
-  const stepper = page.getByRole('list', { name: 'مراحل' });
-  await expect(start.or(stepper)).toBeVisible({ timeout: 20_000 });
-  if (await start.isVisible()) await start.click();
-  await axeBoth(page, TOKENS!.keeper, '/out?tab=send', () => expectStepper(page, ['اسکن بسته‌ها', 'بستن جعبه', 'مقصد و تحویل', 'ارسال']), 'keeper-send');
-  await expect(page.getByRole('button', { name: /ادامه: بستن جعبه/ })).toBeDisabled();
-  await page.getByRole('button', { name: 'حذف جعبه' }).click();
+  // method B (PR-2): pick a destination → a waybill draft opens → scan packages → send
+  const openDraft = async () => {
+    await page.getByLabel('مقصد').selectOption({ index: 1 });
+    await page.getByRole('button', { name: 'شروع اسکن بسته‌ها' }).click();
+    await expectStepper(page, ['اسکن بسته‌ها', 'تحویل و توضیح', 'ارسال و چاپ حواله']);
+  };
+  await axeBoth(page, TOKENS!.keeper, '/out?tab=send', openDraft, 'keeper-send');
+  await expect(page.getByRole('button', { name: /ادامه: ارسال/ })).toBeDisabled();
+  await page.getByRole('button', { name: 'حذف پیش‌نویس' }).click();
 
   await axeBoth(page, TOKENS!.keeper, '/receive?mode=single', async () => {
     await expect(page.getByText('پیش‌نویس این فرم در همین مرورگر نگه داشته می‌شود.')).toBeVisible({ timeout: 20_000 });
