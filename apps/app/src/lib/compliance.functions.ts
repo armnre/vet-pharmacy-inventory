@@ -10,7 +10,7 @@ const tok = z.object({ token: z.string() });
 export const addColdReading = publicFn({ method: 'POST', description: 'Records a fridge temperature; out-of-range readings raise an alert' })
   .validator(tok.extend({ loc: z.string(), tempC: z.number().min(-40).max(60), note: z.string().max(300) }))
   .handler(async ({ data }) => {
-    const { staff, loc } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
+    const { staff, loc } = await requireStaff(data.token, { perm: 'cold-chain', roles: WRITERS, loc: data.loc });
     const outOfRange = isColdOutOfRange(data.tempC);
     const row = await zite.coldReadings.create({ record: { locationId: loc!.id, tempC: data.tempC, outOfRange, note: data.note, staffId: staff.id, staffName: staff.name } });
     if (outOfRange) {
@@ -31,7 +31,7 @@ export const listColdReadings = publicFn({ method: 'GET', description: 'Recent f
 export const getControlledRegister = publicFn({ method: 'GET', description: 'Controlled drugs: stock per location and recent movements' })
   .validator(tok)
   .handler(async ({ data }) => {
-    const { allowed, locs } = await requireStaff(data.token, { roles: ['admin', 'keeper', 'viewer'] });
+    const { allowed, locs } = await requireStaff(data.token, { perm: 'controlled', roles: ['admin', 'keeper', 'viewer'] });
     const ids = allowed.map(l => l.id);
     const { records: items } = await zite.items.findAll({ filters: { controlled: true }, limit: 2000 });
     if (!items.length) return { stock: [], events: [] };

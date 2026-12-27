@@ -4,9 +4,10 @@ import {
   Syringe, Thermometer, Truck, Upload, UserCog, Users, Warehouse, type LucideIcon,
 } from 'lucide-react';
 import type { Role } from './constants';
+import { effectivePermissions, type PermKey } from './permissions';
 
-/** What the menu needs to know about the signed-in user. Dynamic roles carry their base role plus the two ticks. */
-export type NavUser = { role: Role; canConsume?: boolean; canRequest?: boolean };
+/** What the menu needs to know about the signed-in user. Dynamic roles carry their resolved permission matrix. */
+export type NavUser = { role: Role; canConsume?: boolean; canRequest?: boolean; permissions?: string[] };
 
 export type CategoryKey = 'ops' | 'supply' | 'reports' | 'admin';
 export type NavPage = {
@@ -18,7 +19,9 @@ export type NavPage = {
   icon: LucideIcon;
   category: CategoryKey;
   roles: Role[];
-  /** Extra permission from a dynamic role. */
+  /** C12: the permission a dynamic role needs to see this page (base roles always carry their own set). */
+  perm?: PermKey;
+  /** Legacy ticks kept for callers that pass only canConsume/canRequest. */
   needs?: 'consume' | 'request';
   keywords?: string;
 };
@@ -36,44 +39,51 @@ const MANAGERS: Role[] = ['admin', 'keeper'];
 const STAFF: Role[] = ['admin', 'keeper', 'viewer'];
 
 export const PAGES: NavPage[] = [
-  { key: 'stock', to: '/stock', title: 'موجودی', desc: 'موجودی این محل به تفکیک دارو و بچ', icon: Boxes, category: 'ops', roles: ALL, keywords: 'انبار بچ' },
-  { key: 'receive', to: '/receive', title: 'ورود کالا', desc: 'ثبت داروی جدید و چاپ برچسب QR', icon: PackagePlus, category: 'ops', roles: MANAGERS, keywords: 'ورود فاکتور' },
-  { key: 'use', to: '/out', search: { tab: 'use' }, title: 'ثبت مصرف', desc: 'ثبت مصرف دارو با اسکن بسته', icon: Syringe, category: 'ops', roles: WRITERS, needs: 'consume', keywords: 'خروج تزریق' },
-  { key: 'send', to: '/out', search: { tab: 'send' }, title: 'ارسال جعبه', desc: 'بسته‌بندی و ارسال دارو به محل دیگر', icon: Send, category: 'ops', roles: MANAGERS, keywords: 'خروج انتقال' },
-  { key: 'box-receive', to: '/receive', search: { mode: 'box' }, title: 'دریافت جعبه', desc: 'تأیید جعبه‌های رسیده', icon: PackageCheck, category: 'ops', roles: WRITERS },
-  { key: 'scan', to: '/scan', title: 'اسکن', desc: 'اسکن QR بسته یا جعبه', icon: ScanLine, category: 'ops', roles: ALL, keywords: 'کیوآر بارکد' },
-  { key: 'labels', to: '/more/labels', title: 'چاپ دوباره‌ی برچسب', desc: 'برچسب QR تکی یا برای یک بچ', icon: Printer, category: 'ops', roles: MANAGERS },
-  { key: 'scan-diagnostics', to: '/more/scan-diagnostics', title: 'عیب‌یابی اسکن', desc: 'وضعیت دوربین، خواننده‌های QR، CSP و نسخه', icon: Activity, category: 'ops', roles: ALL, keywords: 'دوربین خطا نسخه تشخیص' },
-  { key: 'cold-chain', to: '/more/cold-chain', title: 'زنجیره‌ی سرد', desc: 'ثبت دمای یخچال', icon: Thermometer, category: 'ops', roles: ALL, keywords: 'یخچال دما' },
-  { key: 'controlled', to: '/more/controlled', title: 'داروهای تحت کنترل', desc: 'دفتر موجودی و گردش', icon: ShieldAlert, category: 'ops', roles: STAFF },
-  { key: 'guide', to: '/more/guide', title: 'راهنمای محل‌ها و جریان کار', desc: 'گروه محل، انتقال داخلی، ارسال و دریافت', icon: BookOpen, category: 'ops', roles: ALL, keywords: 'راهنما گروه والد جریان کار geofence' },
+  { key: 'stock', perm: 'stock-view', to: '/stock', title: 'موجودی', desc: 'موجودی این محل به تفکیک دارو و بچ', icon: Boxes, category: 'ops', roles: ALL, keywords: 'انبار بچ' },
+  { key: 'receive', perm: 'receive-goods', to: '/receive', title: 'ورود کالا', desc: 'ثبت داروی جدید و چاپ برچسب QR', icon: PackagePlus, category: 'ops', roles: MANAGERS, keywords: 'ورود فاکتور' },
+  { key: 'use', perm: 'consume', to: '/out', search: { tab: 'use' }, title: 'ثبت مصرف', desc: 'ثبت مصرف دارو با اسکن بسته', icon: Syringe, category: 'ops', roles: WRITERS, needs: 'consume', keywords: 'خروج تزریق' },
+  { key: 'send', perm: 'send', to: '/out', search: { tab: 'send' }, title: 'ارسال جعبه', desc: 'بسته‌بندی و ارسال دارو به محل دیگر', icon: Send, category: 'ops', roles: MANAGERS, keywords: 'خروج انتقال' },
+  { key: 'box-receive', perm: 'box-receive', to: '/receive', search: { mode: 'box' }, title: 'دریافت جعبه', desc: 'تأیید جعبه‌های رسیده', icon: PackageCheck, category: 'ops', roles: WRITERS },
+  { key: 'scan', perm: 'scan', to: '/scan', title: 'اسکن', desc: 'اسکن QR بسته یا جعبه', icon: ScanLine, category: 'ops', roles: ALL, keywords: 'کیوآر بارکد' },
+  { key: 'labels', perm: 'labels', to: '/more/labels', title: 'چاپ دوباره‌ی برچسب', desc: 'برچسب QR تکی یا برای یک بچ', icon: Printer, category: 'ops', roles: MANAGERS },
+  { key: 'scan-diagnostics', perm: 'scan', to: '/more/scan-diagnostics', title: 'عیب‌یابی اسکن', desc: 'وضعیت دوربین، خواننده‌های QR، CSP و نسخه', icon: Activity, category: 'ops', roles: ALL, keywords: 'دوربین خطا نسخه تشخیص' },
+  { key: 'cold-chain', perm: 'cold-chain', to: '/more/cold-chain', title: 'زنجیره‌ی سرد', desc: 'ثبت دمای یخچال', icon: Thermometer, category: 'ops', roles: ALL, keywords: 'یخچال دما' },
+  { key: 'controlled', perm: 'controlled', to: '/more/controlled', title: 'داروهای تحت کنترل', desc: 'دفتر موجودی و گردش', icon: ShieldAlert, category: 'ops', roles: STAFF },
+  { key: 'guide', perm: 'guide', to: '/more/guide', title: 'راهنمای محل‌ها و جریان کار', desc: 'گروه محل، انتقال داخلی، ارسال و دریافت', icon: BookOpen, category: 'ops', roles: ALL, keywords: 'راهنما گروه والد جریان کار geofence' },
 
-  { key: 'request', to: '/out', search: { tab: 'requests' }, title: 'درخواست دارو از انبار', desc: 'ثبت درخواست و پیگیری وضعیت آن', icon: ClipboardList, category: 'supply', roles: ['branch'], needs: 'request' },
-  { key: 'requests', to: '/out', search: { tab: 'requests' }, title: 'درخواست‌های دارو', desc: 'بررسی، تأیید و آماده‌سازی درخواست‌ها', icon: ClipboardList, category: 'supply', roles: MANAGERS },
-  { key: 'purchasing', to: '/more/purchasing', title: 'سفارش خرید', desc: 'سفارش خرید و پیشنهاد سفارش', icon: ShoppingCart, category: 'supply', roles: STAFF },
-  { key: 'invoices', to: '/more/invoices', title: 'فاکتورهای خرید', desc: 'فاکتورها، اقلام و تصویر فاکتور', icon: Receipt, category: 'supply', roles: STAFF },
-  { key: 'suppliers', to: '/more/suppliers', title: 'تأمین‌کنندگان', desc: 'شرکت‌های پخش و فروشندگان', icon: Truck, category: 'supply', roles: STAFF },
-  { key: 'manufacturers', to: '/more/manufacturers', title: 'شرکت‌های سازنده', desc: 'برند دارو', icon: Factory, category: 'supply', roles: STAFF },
-  { key: 'items', to: '/more/items', title: 'فهرست داروها', desc: 'حداقل موجودی، نگهداری و دوره‌ی منع مصرف', icon: Pill, category: 'supply', roles: MANAGERS, keywords: 'کاتالوگ' },
-  { key: 'import', to: '/more/import', title: 'ورود از فایل', desc: 'ورود گروهی کاتالوگ و بچ‌ها از اکسل یا CSV با ستون شرکت سازنده و تامین‌کننده', icon: Upload, category: 'supply', roles: MANAGERS, keywords: 'اکسل csv ایمپورت دسته‌ای کاتالوگ' },
+  { key: 'request', perm: 'request', to: '/out', search: { tab: 'requests' }, title: 'درخواست دارو از انبار', desc: 'ثبت درخواست و پیگیری وضعیت آن', icon: ClipboardList, category: 'supply', roles: ['branch'], needs: 'request' },
+  { key: 'requests', perm: 'requests-review', to: '/out', search: { tab: 'requests' }, title: 'درخواست‌های دارو', desc: 'بررسی، تأیید و آماده‌سازی درخواست‌ها', icon: ClipboardList, category: 'supply', roles: MANAGERS },
+  { key: 'purchasing', perm: 'purchasing', to: '/more/purchasing', title: 'سفارش خرید', desc: 'سفارش خرید و پیشنهاد سفارش', icon: ShoppingCart, category: 'supply', roles: STAFF },
+  { key: 'invoices', perm: 'invoices', to: '/more/invoices', title: 'فاکتورهای خرید', desc: 'فاکتورها، اقلام و تصویر فاکتور', icon: Receipt, category: 'supply', roles: STAFF },
+  { key: 'suppliers', perm: 'partners-view', to: '/more/suppliers', title: 'تأمین‌کنندگان', desc: 'شرکت‌های پخش و فروشندگان', icon: Truck, category: 'supply', roles: STAFF },
+  { key: 'manufacturers', perm: 'partners-view', to: '/more/manufacturers', title: 'شرکت‌های سازنده', desc: 'برند دارو', icon: Factory, category: 'supply', roles: STAFF },
+  { key: 'items', perm: 'items-manage', to: '/more/items', title: 'فهرست داروها', desc: 'حداقل موجودی، نگهداری و دوره‌ی منع مصرف', icon: Pill, category: 'supply', roles: MANAGERS, keywords: 'کاتالوگ' },
+  { key: 'import', perm: 'import', to: '/more/import', title: 'ورود از فایل', desc: 'ورود گروهی کاتالوگ و بچ‌ها از اکسل یا CSV با ستون شرکت سازنده و تامین‌کننده', icon: Upload, category: 'supply', roles: MANAGERS, keywords: 'اکسل csv ایمپورت دسته‌ای کاتالوگ' },
 
-  { key: 'reports', to: '/more/reports', title: 'گزارش‌ها', desc: 'گزارش موجودی، گردش، انقضا و خروجی اکسل', icon: BarChart3, category: 'reports', roles: STAFF, keywords: 'اکسل' },
-  { key: 'notifications', to: '/more/notifications', title: 'اعلان‌ها', desc: 'کمبود، انقضای نزدیک و دمای یخچال', icon: Bell, category: 'reports', roles: ALL, keywords: 'هشدار' },
-  { key: 'map', to: '/map', title: 'نقشه‌ی عملیات', desc: 'محل ثبت عملیات و موارد خارج از محدوده', icon: MapIcon, category: 'reports', roles: ['admin', 'viewer'] },
+  { key: 'reports', perm: 'reports', to: '/more/reports', title: 'گزارش‌ها', desc: 'گزارش موجودی، گردش، انقضا و خروجی اکسل', icon: BarChart3, category: 'reports', roles: STAFF, keywords: 'اکسل' },
+  { key: 'notifications', perm: 'notifications', to: '/more/notifications', title: 'اعلان‌ها', desc: 'کمبود، انقضای نزدیک و دمای یخچال', icon: Bell, category: 'reports', roles: ALL, keywords: 'هشدار' },
+  { key: 'map', perm: 'map-view', to: '/map', title: 'نقشه‌ی عملیات', desc: 'محل ثبت عملیات و موارد خارج از محدوده', icon: MapIcon, category: 'reports', roles: ['admin', 'viewer'] },
 
-  { key: 'users', to: '/more/users', title: 'کاربران', desc: 'ساخت و ویرایش کاربر، نقش و محل', icon: Users, category: 'admin', roles: ['admin'] },
-  { key: 'roles', to: '/more/roles', title: 'نقش‌ها', desc: 'نقش‌های سفارشی و مجوزها', icon: UserCog, category: 'admin', roles: ['admin'] },
-  { key: 'locations', to: '/more/locations', title: 'شعبه‌ها و محل‌ها', desc: 'انبار، شعبه و مزرعه', icon: MapPin, category: 'admin', roles: ['admin'] },
-  { key: 'settings', to: '/more/settings', title: 'تنظیمات سامانه', desc: 'انقضا، معدوم‌سازی و موقعیت مکانی', icon: SlidersHorizontal, category: 'admin', roles: ['admin'] },
-  { key: 'geofences', to: '/more/geofences', title: 'محدوده‌ها', desc: 'نقطه و شعاع مجاز روی نقشه', icon: Radius, category: 'admin', roles: ['admin'] },
-  { key: 'api-keys', to: '/more/api-keys', title: 'کلیدهای API', desc: 'اتصال به حسابداری و سامانه‌های دیگر', icon: KeyRound, category: 'admin', roles: ['admin'] },
+  { key: 'users', perm: 'users-manage', to: '/more/users', title: 'کاربران', desc: 'ساخت و ویرایش کاربر، نقش و محل', icon: Users, category: 'admin', roles: ['admin'] },
+  { key: 'roles', perm: 'roles-manage', to: '/more/roles', title: 'نقش‌ها', desc: 'نقش‌های سفارشی و مجوزها', icon: UserCog, category: 'admin', roles: ['admin'] },
+  { key: 'locations', perm: 'locations-manage', to: '/more/locations', title: 'شعبه‌ها و محل‌ها', desc: 'انبار، شعبه و مزرعه', icon: MapPin, category: 'admin', roles: ['admin'] },
+  { key: 'settings', perm: 'settings-manage', to: '/more/settings', title: 'تنظیمات سامانه', desc: 'انقضا، معدوم‌سازی و موقعیت مکانی', icon: SlidersHorizontal, category: 'admin', roles: ['admin'] },
+  { key: 'geofences', perm: 'geofences-manage', to: '/more/geofences', title: 'محدوده‌ها', desc: 'نقطه و شعاع مجاز روی نقشه', icon: Radius, category: 'admin', roles: ['admin'] },
+  { key: 'api-keys', perm: 'api-keys-manage', to: '/more/api-keys', title: 'کلیدهای API', desc: 'اتصال به حسابداری و سامانه‌های دیگر', icon: KeyRound, category: 'admin', roles: ['admin'] },
 ];
 
-/** A page is shown only if the base role allows it and, for dynamic roles, the matching tick is on. */
-export function canSee(page: Pick<NavPage, 'roles' | 'needs'>, u: NavUser) {
+/** Effective permissions of a nav user; when the session has not provided a matrix yet, derive it from the role pattern. */
+export function permsOf(u: NavUser): string[] {
+  return u.permissions ?? effectivePermissions(u.role, null, { canConsume: u.canConsume, canRequest: u.canRequest });
+}
+
+/** C12: a page is shown only if the base role allows it and the permission matrix grants the page's permission. */
+export function canSee(page: Pick<NavPage, 'roles' | 'needs' | 'perm'>, u: NavUser) {
   if (!page.roles.includes(u.role)) return false;
-  if (page.needs === 'consume') return u.canConsume !== false;
-  if (page.needs === 'request') return u.canRequest !== false;
+  const perms = permsOf(u);
+  if (page.perm) return perms.includes(page.perm);
+  if (page.needs === 'consume') return perms.includes('consume');
+  if (page.needs === 'request') return perms.includes('request');
   return true;
 }
 
@@ -133,8 +143,10 @@ export function tabsFor(u: NavUser): Tab[] {
       return [HOME, T.receive, T.out, T.scan, MORE];
     case 'viewer':
       return [HOME, T.stock, T.reports, MORE];
-    default:
-      return [HOME, ...(u.canConsume !== false ? [T.use] : []), ...(u.canRequest !== false ? [T.request] : []), T.scan, MORE];
+    default: {
+      const perms = permsOf(u);
+      return [HOME, ...(perms.includes('consume') ? [T.use] : []), ...(perms.includes('request') ? [T.request] : []), ...(perms.includes('scan') ? [T.scan] : []), MORE];
+    }
   }
 }
 

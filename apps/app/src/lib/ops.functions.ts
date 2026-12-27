@@ -219,7 +219,7 @@ export const receiveGoods = publicFn({ method: 'POST', description: 'Registers i
     }),
   )
   .handler(async ({ data }) => {
-    const { staff, loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
+    const { staff, loc } = await requireStaff(data.token, { perm: 'receive-goods', roles: MANAGERS, loc: data.loc });
     return receiveLine(staff, loc!, data);
   });
 
@@ -416,7 +416,7 @@ async function prepareVideo(st: AppSettings, v: { name: string; data: string; du
 export const attachUsageVideo = publicFn({ method: 'POST', description: 'Attaches an optional short video to a consumption record' })
   .validator(base.extend({ usageId: z.string(), name: z.string().max(200), data: z.string().max(17_000_000), durationSec: z.number().min(0).max(120) }))
   .handler(async ({ data }) => {
-    const { staff } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
+    const { staff } = await requireStaff(data.token, { perm: 'consume', roles: WRITERS, loc: data.loc });
     const st = await getSettings();
     const u = await zite.usages.findOne({ id: data.usageId });
     if (!u || u.staffId !== staff.id) throw new ZiteError('NOT_FOUND', 'رکورد مصرف پیدا نشد');

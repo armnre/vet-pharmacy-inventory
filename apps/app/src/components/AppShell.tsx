@@ -55,7 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       localStorage.setItem(SIDEBAR_KEY, v ? '0' : '1');
       return !v;
     });
-  const user: NavUser = { role: me.role, canConsume: me.canConsume, canRequest: me.canRequest };
+  const user: NavUser = { role: me.role, canConsume: me.canConsume, canRequest: me.canRequest, permissions: me.permissions };
 
   return (
     <div className="min-h-dvh lg:flex">

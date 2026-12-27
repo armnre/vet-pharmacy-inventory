@@ -11,7 +11,7 @@ const READERS = ['admin', 'keeper', 'viewer'] as const;
 export const listSuppliers = publicFn({ method: 'GET', description: 'Lists suppliers' })
   .validator(tok)
   .handler(async ({ data }) => {
-    await requireStaff(data.token, { roles: [...READERS] });
+    await requireStaff(data.token, { perm: 'partners-view', roles: [...READERS] });
     const { records } = await zite.suppliers.findAll({ sort: [{ field: 'name', direction: 'asc' }], limit: 1000 });
     return records.map(s => ({ id: s.id, name: s.name ?? '', phone: s.phone ?? '', contact: s.contact ?? '', notes: s.notes ?? '', active: s.active !== false }));
   });
@@ -19,7 +19,7 @@ export const listSuppliers = publicFn({ method: 'GET', description: 'Lists suppl
 export const saveSupplier = publicFn({ method: 'POST', description: 'Creates or updates a supplier' })
   .validator(tok.extend({ id: z.string().optional(), name: z.string().trim().min(2), phone: z.string().max(30), contact: z.string().max(120), notes: z.string().max(1000), active: z.boolean() }))
   .handler(async ({ data }) => {
-    const { staff } = await requireStaff(data.token, { roles: MANAGERS });
+    const { staff } = await requireStaff(data.token, { perm: 'partners-view', roles: MANAGERS });
     const { token, id, ...record } = data;
     void token;
     if (id) await zite.suppliers.update({ id, record });
@@ -31,7 +31,7 @@ export const saveSupplier = publicFn({ method: 'POST', description: 'Creates or 
 export const listManufacturers = publicFn({ method: 'GET', description: 'Lists drug manufacturers (brands)' })
   .validator(tok)
   .handler(async ({ data }) => {
-    await requireStaff(data.token);
+    await requireStaff(data.token, { perm: 'partners-view' });
     const { records } = await zite.manufacturers.findAll({ sort: [{ field: 'name', direction: 'asc' }], limit: 1000 });
     return records.map(m => ({ id: m.id, name: m.name ?? '', country: m.country ?? '', phone: m.phone ?? '', notes: m.notes ?? '', active: m.active !== false }));
   });
@@ -39,7 +39,7 @@ export const listManufacturers = publicFn({ method: 'GET', description: 'Lists d
 export const saveManufacturer = publicFn({ method: 'POST', description: 'Creates or updates a drug manufacturer (brand)' })
   .validator(tok.extend({ id: z.string().optional(), name: z.string().trim().min(2), country: z.string().max(60), phone: z.string().max(30), notes: z.string().max(1000), active: z.boolean() }))
   .handler(async ({ data }) => {
-    const { staff } = await requireStaff(data.token, { roles: MANAGERS });
+    const { staff } = await requireStaff(data.token, { perm: 'partners-view', roles: MANAGERS });
     const { token, id, ...record } = data;
     void token;
     if (id) await zite.manufacturers.update({ id, record });
@@ -51,7 +51,7 @@ export const saveManufacturer = publicFn({ method: 'POST', description: 'Creates
 export const listPurchaseOrders = publicFn({ method: 'GET', description: 'Lists purchase orders, newest first' })
   .validator(tok.extend({ status: z.enum(PO_STATUS).optional() }))
   .handler(async ({ data }) => {
-    const { locs } = await requireStaff(data.token, { roles: [...READERS] });
+    const { locs } = await requireStaff(data.token, { perm: 'purchasing', roles: [...READERS] });
     const [pos, sups, items] = await Promise.all([
       zite.purchaseOrders.findAll({ filters: data.status ? { status: data.status } : {}, sort: [{ field: 'createdAt', direction: 'desc' }], limit: 500 }),
       zite.suppliers.findAll({ limit: 1000 }),
@@ -84,7 +84,7 @@ const line = z.object({ itemId: z.string().min(1), qty: z.number().int().min(1).
 export const savePurchaseOrder = publicFn({ method: 'POST', description: 'Creates or edits a draft purchase order' })
   .validator(tok.extend({ id: z.string().optional(), supplierId: z.string().min(1), locationId: z.string().min(1), lines: z.array(line).min(1).max(200), note: z.string().max(1000), expectedDate: z.string().max(10) }))
   .handler(async ({ data }) => {
-    const { staff, locs } = await requireStaff(data.token, { roles: MANAGERS });
+    const { staff, locs } = await requireStaff(data.token, { perm: 'purchasing', roles: MANAGERS });
     if (!locs.some(l => l.id === data.locationId)) throw new ZiteError('BAD_REQUEST', 'محل تحویل نامعتبر است');
     const record = { supplierId: data.supplierId, locationId: data.locationId, lines: JSON.stringify(data.lines), note: data.note, expectedDate: data.expectedDate, updatedAt: new Date().toISOString() };
     if (data.id) {
@@ -102,7 +102,7 @@ export const savePurchaseOrder = publicFn({ method: 'POST', description: 'Create
 export const setPurchaseOrderStatus = publicFn({ method: 'POST', description: 'Moves a purchase order to ordered, received or cancelled' })
   .validator(tok.extend({ id: z.string(), status: z.enum(PO_STATUS) }))
   .handler(async ({ data }) => {
-    const { staff } = await requireStaff(data.token, { roles: MANAGERS });
+    const { staff } = await requireStaff(data.token, { perm: 'purchasing', roles: MANAGERS });
     const po = await zite.purchaseOrders.findOne({ id: data.id });
     if (!po) throw new ZiteError('NOT_FOUND', 'سفارش پیدا نشد');
     const from = (po.status ?? 'draft') as PoStatus;
@@ -116,7 +116,7 @@ export const setPurchaseOrderStatus = publicFn({ method: 'POST', description: 'M
 export const getReorderSuggestions = publicFn({ method: 'GET', description: 'Drugs at or below their reorder point, with a suggested order quantity' })
   .validator(tok)
   .handler(async ({ data }) => {
-    await requireStaff(data.token, { roles: [...READERS] });
+    await requireStaff(data.token, { perm: 'purchasing', roles: [...READERS] });
     const [items, onHand, onOrder, sups] = await Promise.all([zite.items.findAll({ filters: { active: true }, limit: 2000 }), onHandByItem(), onOrderByItem(), zite.suppliers.findAll({ limit: 1000 })]);
     const sup = new Map(sups.records.map(s => [s.id, s.name ?? '']));
     return items.records
@@ -132,7 +132,7 @@ export const getReorderSuggestions = publicFn({ method: 'GET', description: 'Dru
 export const createDraftsFromSuggestions = publicFn({ method: 'POST', description: 'Turns reorder suggestions into one draft purchase order per supplier' })
   .validator(tok.extend({ locationId: z.string().min(1), picks: z.array(z.object({ itemId: z.string(), qty: z.number().int().min(1), supplierId: z.string().min(1, { error: 'برای همه اقلام تامین‌کننده لازم است' }) })).min(1).max(500) }))
   .handler(async ({ data }) => {
-    const { staff, locs } = await requireStaff(data.token, { roles: MANAGERS });
+    const { staff, locs } = await requireStaff(data.token, { perm: 'purchasing', roles: MANAGERS });
     if (!locs.some(l => l.id === data.locationId)) throw new ZiteError('BAD_REQUEST', 'محل تحویل نامعتبر است');
     const items = await zite.items.findAll({ limit: 2000 });
     const price = new Map(items.records.map(i => [i.id, i.unitPrice ?? 0]));
@@ -151,7 +151,7 @@ const foldName = (v: string) => v.trim().replace(/\s+/g, ' ').replace(/[يى]/g,
 export const quickAddSupplier = publicFn({ method: 'POST', description: 'Adds a supplier by name from inside goods receipt and returns it' })
   .validator(tok.extend({ name: z.string().trim().min(2, { error: 'نام تامین‌کننده را وارد کنید' }).max(120) }))
   .handler(async ({ data }) => {
-    const { staff } = await requireStaff(data.token, { roles: MANAGERS });
+    const { staff } = await requireStaff(data.token, { perm: 'partners-view', roles: MANAGERS });
     const name = data.name.trim().replace(/\s+/g, ' ');
     const { records } = await zite.suppliers.findAll({ limit: 2000 });
     const found = records.find(s => foldName(s.name ?? '') === foldName(name) && s.active !== false);
@@ -164,7 +164,7 @@ export const quickAddSupplier = publicFn({ method: 'POST', description: 'Adds a 
 export const quickAddManufacturer = publicFn({ method: 'POST', description: 'Adds a drug manufacturer (brand) by name from inside goods receipt and returns it' })
   .validator(tok.extend({ name: z.string().trim().min(2, { error: 'نام شرکت سازنده را وارد کنید' }).max(120) }))
   .handler(async ({ data }) => {
-    const { staff } = await requireStaff(data.token, { roles: MANAGERS });
+    const { staff } = await requireStaff(data.token, { perm: 'partners-view', roles: MANAGERS });
     const name = data.name.trim().replace(/\s+/g, ' ');
     const { records } = await zite.manufacturers.findAll({ limit: 2000 });
     const found = records.find(m => foldName(m.name ?? '') === foldName(name) && m.active !== false);

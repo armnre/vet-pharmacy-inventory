@@ -27,7 +27,7 @@ const catalogRow = z.object({
 export const importCatalog = publicFn({ method: 'POST', description: 'Imports or updates catalog items from a spreadsheet; manufacturers and suppliers are matched by name and created when missing' })
   .validator(tok.extend({ rows: z.array(catalogRow).min(1).max(2000) }))
   .handler(async ({ data }) => {
-    const { staff } = await requireStaff(data.token, { roles: MANAGERS });
+    const { staff } = await requireStaff(data.token, { perm: 'import', roles: MANAGERS });
     const [itemRecs, makerRecs, supRecs] = await Promise.all([
       fetchAll(offset => zite.items.findAll({ limit: 2000, offset })),
       fetchAll(offset => zite.manufacturers.findAll({ limit: 2000, offset })),
@@ -124,7 +124,7 @@ const bulkRow = z.object({
 export const importBulkReceipt = publicFn({ method: 'POST', description: 'Receives batches in bulk from a spreadsheet; each row becomes packages with QR serials like a normal receipt' })
   .validator(tok.extend({ loc: z.string(), rows: z.array(bulkRow).min(1).max(500) }))
   .handler(async ({ data }) => {
-    const { staff, loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
+    const { staff, loc } = await requireStaff(data.token, { perm: 'import', roles: MANAGERS, loc: data.loc });
     const [itemRecs, makerRecs, supRecs] = await Promise.all([
       fetchAll(offset => zite.items.findAll({ limit: 2000, offset })),
       fetchAll(offset => zite.manufacturers.findAll({ limit: 2000, offset })),

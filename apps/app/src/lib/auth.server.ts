@@ -2,6 +2,7 @@ import { zite } from 'zitejs/db';
 import { ZiteError } from 'zitejs/start';
 import { ROLE_NAMES, type Role } from './constants';
 import { sha256 } from './crypto.server';
+import { effectivePermissions, parsePermissions, permissionsForBase, type PermKey } from './permissions';
 
 export type Staff = {
   id: string;
@@ -17,18 +18,32 @@ export type Staff = {
   geoRequired: boolean;
   canConsume: boolean;
   canRequest: boolean;
+  /** C12: effective permission matrix (always within the base pattern; deny-by-default). */
+  permissions: PermKey[];
+  /** C12: locations the custom role itself is limited to (empty = no extra limit). */
+  roleLocations: string[];
 };
 
 /** Resolves a staff row's custom role into the effective permissions. */
 export async function resolveRole(s: { role?: string; customRoleId?: string }) {
   const base = ((s.role as Role) ?? 'viewer') as Role;
   const custom = s.customRoleId ? await zite.roles.findOne({ id: s.customRoleId }) : undefined;
-  if (custom && custom.active !== false) {
+  if (custom && custom.active !== false && !custom.deletedAt) {
     const role = (['admin', 'keeper', 'branch', 'viewer'].includes(custom.baseRole ?? '') ? custom.baseRole : base) as Role;
-    const writer = role !== 'viewer';
-    return { role, customRoleId: custom.id, roleTitle: custom.name ?? ROLE_NAMES[role], geoRequired: custom.geoRequired === true, canConsume: writer && custom.canConsume !== false, canRequest: writer && custom.canRequest !== false };
+    const permissions = effectivePermissions(role, parsePermissions(custom.permissions), { canConsume: custom.canConsume !== false, canRequest: custom.canRequest !== false });
+    return {
+      role,
+      customRoleId: custom.id,
+      roleTitle: custom.name ?? ROLE_NAMES[role],
+      geoRequired: custom.geoRequired === true,
+      canConsume: permissions.includes('consume'),
+      canRequest: permissions.includes('request'),
+      permissions,
+      roleLocations: parseIds(custom.locationIds),
+    };
   }
-  return { role: base, customRoleId: '', roleTitle: ROLE_NAMES[base] ?? base, geoRequired: true, canConsume: base !== 'viewer', canRequest: base !== 'viewer' };
+  const permissions = permissionsForBase(base);
+  return { role: base, customRoleId: '', roleTitle: ROLE_NAMES[base] ?? base, geoRequired: true, canConsume: permissions.includes('consume'), canRequest: permissions.includes('request'), permissions, roleLocations: [] as string[] };
 }
 export type Loc = { id: string; name: string; kind: string; parentId: string; isCentral: boolean; active: boolean };
 
@@ -56,7 +71,7 @@ export async function allLocations(): Promise<Loc[]> {
 export type Ctx = { staff: Staff; locs: Loc[]; allowed: Loc[]; loc?: Loc };
 
 /** Resolves the session token to a staff member, enforcing role and location access. */
-export async function requireStaff(token: string, opts: { roles?: Role[]; loc?: string; allowPendingPassword?: boolean } = {}): Promise<Ctx> {
+export async function requireStaff(token: string, opts: { roles?: Role[]; loc?: string; allowPendingPassword?: boolean; perm?: PermKey } = {}): Promise<Ctx> {
   const session = token ? await zite.sessions.findOne({ filters: { token: await sha256(token) } }) : undefined;
   if (!session || !session.expiresAt || Date.parse(session.expiresAt) < Date.now()) {
     throw new ZiteError('UNAUTHORIZED', 'نشست شما منقضی شده؛ دوباره وارد شوید');
@@ -66,11 +81,14 @@ export async function requireStaff(token: string, opts: { roles?: Role[]; loc?: 
   const staff: Staff = { id: s.id, name: s.name ?? '', phone: s.phone ?? '', locationIds: parseIds(s.locationIds), mustChangePassword: Boolean(s.mustChangePassword), ...(await resolveRole(s)) };
   if (staff.mustChangePassword && !opts.allowPendingPassword) throw new ZiteError('FORBIDDEN', 'ابتدا رمز موقت خود را عوض کنید');
   const active = locs.filter(l => l.active);
-  const allowed =
+  const baseAllowed =
     staff.role === 'admin' || staff.role === 'viewer'
       ? active
       : active.filter(l => staff.locationIds.includes(l.id));
+  // C12: a custom role may narrow the user's locations further (role-level scope).
+  const allowed = staff.customRoleId && staff.roleLocations.length ? baseAllowed.filter(l => staff.roleLocations.includes(l.id)) : baseAllowed;
   if (opts.roles && !opts.roles.includes(staff.role)) throw new ZiteError('FORBIDDEN', 'به این عملیات دسترسی ندارید');
+  if (opts.perm && !staff.permissions.includes(opts.perm)) throw new ZiteError('FORBIDDEN', `نقش «${staff.roleTitle}» به این عملیات دسترسی ندارد`);
   let loc: Loc | undefined;
   if (opts.loc !== undefined) {
     loc = allowed.find(l => l.id === opts.loc);

@@ -131,7 +131,7 @@ function GeofencesPage() {
                         {ROLE_NAMES[r]}
                       </option>
                     ))}
-                    {(customRoles.data ?? []).map(r => (
+                    {(customRoles.data ?? []).filter(r => !r.system).map(r => (
                       <option key={r.id} value={r.id}>
                         {r.name}
                       </option>

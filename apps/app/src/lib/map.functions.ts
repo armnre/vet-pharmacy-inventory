@@ -23,7 +23,7 @@ async function fenceCentres() {
 export const getMapMeta = publicFn({ method: 'GET', description: 'Map configuration (tile URL) for the operations map' })
   .validator(tok)
   .handler(async ({ data }) => {
-    await requireStaff(data.token);
+    await requireStaff(data.token, { perm: 'map-view' });
     return { tileUrl: (process.env.TILE_URL || '').trim() };
   });
 
@@ -43,7 +43,7 @@ export const getMapData = publicFn({ method: 'GET', description: 'Aggregated ope
     }),
   )
   .handler(async ({ data }) => {
-    await requireStaff(data.token, { roles: ['admin', 'viewer'] });
+    await requireStaff(data.token, { perm: 'map-view', roles: ['admin', 'viewer'] });
 
     const from = data.from || new Date(Date.now() - 30 * 864e5).toISOString();
     const to = data.to || new Date().toISOString();

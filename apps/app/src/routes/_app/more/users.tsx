@@ -126,7 +126,7 @@ function Users() {
                 }}
               >
                 <optgroup label="نقش‌های پایه">{Object.entries(ROLE_NAMES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</optgroup>
-                {Boolean(roles.data?.length) && <optgroup label="نقش‌های سفارشی">{roles.data!.filter(r => r.active || r.id === form.customRoleId).map(r => <option key={r.id} value={`c:${r.id}`}>{r.name} (دسترسی {ROLE_NAMES[r.baseRole]})</option>)}</optgroup>}
+                {Boolean(roles.data?.some(r => !r.system)) && <optgroup label="نقش‌های سفارشی">{roles.data!.filter(r => !r.system && (r.active || r.id === form.customRoleId)).map(r => <option key={r.id} value={`c:${r.id}`}>{r.name} (دسترسی {ROLE_NAMES[r.baseRole]})</option>)}</optgroup>}
               </select>
               {(form.role === 'keeper' || form.role === 'branch') && (
                 <div className="grid gap-2">

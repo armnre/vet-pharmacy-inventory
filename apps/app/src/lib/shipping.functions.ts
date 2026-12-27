@@ -85,7 +85,7 @@ export const getShipping = publicFn({ method: 'GET', description: 'Open box, inc
 export const createShipment = publicFn({ method: 'POST', description: 'Starts a new distribution box; the destination is chosen when it is sent' })
   .validator(base.extend({ to: z.string() }))
   .handler(async ({ data }) => {
-    const { staff, loc, locs } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
+    const { staff, loc, locs } = await requireStaff(data.token, { perm: 'send', roles: MANAGERS, loc: data.loc });
     if (!locs.some(l => l.id === data.to && l.active) || groupOf(loc!, locs).some(g => g.id === data.to)) throw new ZiteError('BAD_REQUEST', 'مقصد نامعتبر است (فقط محل‌های گروه دیگر)');
     const same = await zite.shipments.findOne({ filters: { fromLocationId: loc!.id, toLocationId: data.to, status: 'pack' } });
     if (same) return { id: same.id };
@@ -97,7 +97,7 @@ export const createShipment = publicFn({ method: 'POST', description: 'Starts a 
 export const addToShipment = publicFn({ method: 'POST', description: 'Adds a scanned package to the open box and locks it' })
   .validator(base.extend({ shipmentId: z.string(), code: z.string() }))
   .handler(async ({ data }) => {
-    const { loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
+    const { loc } = await requireStaff(data.token, { perm: 'send', roles: MANAGERS, loc: data.loc });
     const b = await zite.shipments.findOne({ id: data.shipmentId });
     if (!b || b.fromLocationId !== loc!.id || b.status !== 'pack') throw new ZiteError('CONFLICT', 'جعبه باز نیست');
     const p = await findBySerial(data.code);
@@ -111,7 +111,7 @@ export const addToShipment = publicFn({ method: 'POST', description: 'Adds a sca
 export const findInboundBox = publicFn({ method: 'POST', description: 'Finds an incoming box from its scanned label or box code' })
   .validator(base.extend({ code: z.string().min(1).max(200) }))
   .handler(async ({ data }) => {
-    const { loc } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
+    const { loc } = await requireStaff(data.token, { perm: 'box-receive', roles: WRITERS, loc: data.loc });
     const code = await verifyCode(data.code);
     const wb = code.replace(/\s/g, '').match(/^S-\d{4}-(\d+)$/i);
     const boxNo = wb ? Number(wb[1]) : parseBox(code);
@@ -125,7 +125,7 @@ export const findInboundBox = publicFn({ method: 'POST', description: 'Finds an 
 export const removeFromShipment = publicFn({ method: 'POST', description: 'Removes a wrongly scanned package from the open box' })
   .validator(base.extend({ shipmentId: z.string(), packageId: z.string() }))
   .handler(async ({ data }) => {
-    const { loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
+    const { loc } = await requireStaff(data.token, { perm: 'send', roles: MANAGERS, loc: data.loc });
     const [b, p] = await Promise.all([zite.shipments.findOne({ id: data.shipmentId }), zite.packages.findOne({ id: data.packageId })]);
     if (!b || b.fromLocationId !== loc!.id || b.status !== 'pack' || !p || p.shipmentId !== b.id) throw new ZiteError('CONFLICT', 'حذف ممکن نیست');
     await claimPackage(p.id, p.status ?? 'boxed', { status: nextStatus({ ...p, serialNo: serialOf(p.serialNo) }, 'unbox', 'در جعبه نیست'), shipmentId: '' });
@@ -135,7 +135,7 @@ export const removeFromShipment = publicFn({ method: 'POST', description: 'Remov
 export const cancelShipment = publicFn({ method: 'POST', description: 'Deletes an empty open box' })
   .validator(base.extend({ shipmentId: z.string() }))
   .handler(async ({ data }) => {
-    const { loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
+    const { loc } = await requireStaff(data.token, { perm: 'send', roles: MANAGERS, loc: data.loc });
     const b = await zite.shipments.findOne({ id: data.shipmentId });
     if (!b || b.fromLocationId !== loc!.id || b.status !== 'pack') throw new ZiteError('CONFLICT', 'جعبه باز نیست');
     const { records } = await zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 1 });
@@ -148,7 +148,7 @@ export const cancelShipment = publicFn({ method: 'POST', description: 'Deletes a
 export const generateBoxLabels = publicFn({ method: 'POST', description: 'Makes printable raw QR labels to stick on boxes before sending' })
   .validator(z.object({ token: z.string(), count: z.number().int().min(1).max(100) }))
   .handler(async ({ data }) => {
-    await requireStaff(data.token, { roles: MANAGERS });
+    await requireStaff(data.token, { perm: 'send', roles: MANAGERS });
     return Promise.all(Array.from({ length: data.count }, async () => {
       const code = `TAG-${newPublicId().slice(0, 8)}`;
       return { code, qr: await qrPayload(await signCode(code)) };
@@ -165,7 +165,7 @@ async function labelOf(raw: string) {
 export const sendShipment = publicFn({ method: 'POST', description: 'Closes a box and sends it: destination, recipient, raw QR label and a note' })
   .validator(base.extend({ shipmentId: z.string(), to: z.string().optional(), labelCode: z.string().max(100).optional(), recipientStaffId: z.string().optional(), note: z.string().max(500).optional() }))
   .handler(async ({ data }) => {
-    const { staff, loc, locs } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
+    const { staff, loc, locs } = await requireStaff(data.token, { perm: 'send', roles: MANAGERS, loc: data.loc });
     const b = await zite.shipments.findOne({ id: data.shipmentId });
     if (!b || b.fromLocationId !== loc!.id || b.status !== 'pack') throw new ZiteError('CONFLICT', 'جعبه باز نیست');
     const to = data.to || b.toLocationId || '';
@@ -205,7 +205,7 @@ export const sendShipment = publicFn({ method: 'POST', description: 'Closes a bo
 export const checkInbound = publicFn({ method: 'POST', description: 'Marks a scanned package as present while receiving a box one by one' })
   .validator(base.extend({ shipmentId: z.string(), code: z.string() }))
   .handler(async ({ data }) => {
-    const { loc } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
+    const { loc } = await requireStaff(data.token, { perm: 'box-receive', roles: WRITERS, loc: data.loc });
     const b = await zite.shipments.findOne({ id: data.shipmentId });
     if (!b || b.toLocationId !== loc!.id || b.status !== 'sent') throw new ZiteError('CONFLICT', 'این جعبه در انتظار دریافت نیست');
     const p = await findBySerial(data.code);
@@ -219,7 +219,7 @@ export const checkInbound = publicFn({ method: 'POST', description: 'Marks a sca
 export const receiveShipment = publicFn({ method: 'POST', description: 'Confirms receipt of a box, all at once or by scanned packages' })
   .validator(base.extend({ shipmentId: z.string(), mode: z.enum(['all', 'single']) }))
   .handler(async ({ data }) => {
-    const { staff, loc, locs } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
+    const { staff, loc, locs } = await requireStaff(data.token, { perm: 'box-receive', roles: WRITERS, loc: data.loc });
     const b = await zite.shipments.findOne({ id: data.shipmentId });
     if (!b || b.toLocationId !== loc!.id || b.status !== 'sent') throw new ZiteError('CONFLICT', 'این جعبه در انتظار دریافت نیست');
     const records = await fetchAll(offset => zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 2000, offset }));

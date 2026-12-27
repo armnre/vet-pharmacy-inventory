@@ -22,7 +22,7 @@ export const Route = createFileRoute('/_app/more/')({ component: More });
 
 function More() {
   const { me } = useSession();
-  const user: NavUser = { role: me.role, canConsume: me.canConsume, canRequest: me.canRequest };
+  const user: NavUser = { role: me.role, canConsume: me.canConsume, canRequest: me.canRequest, permissions: me.permissions };
   const [q, setQ] = useState('');
   return (
     <div>

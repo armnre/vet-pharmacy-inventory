@@ -3,11 +3,13 @@ import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { allLocations, parseIds, requireStaff } from './auth.server';
 import { logEvent } from './inventory.server';
-import { normDigits } from './jalali';
+import { fa, normDigits } from './jalali';
 import { hashPassword, verifyPassword } from './password.server';
+import { ROLE_NAMES, type Role } from './constants';
+import { allowedForBase, effectivePermissions, parsePermissions, permissionsForBase, PERM_TITLE, type PermKey } from './permissions';
 
 const tok = z.object({ token: z.string() });
-const admin = async (token: string) => requireStaff(token, { roles: ['admin'] });
+const admin = async (token: string, perm?: PermKey) => requireStaff(token, { roles: ['admin'], perm });
 
 export const listStaff = publicFn({ method: 'GET', description: 'Lists staff accounts for the admin screen' })
   .validator(tok)
@@ -28,11 +30,11 @@ const staffInput = z.object({
 export const saveStaff = publicFn({ method: 'POST', description: 'Creates or updates a staff account' })
   .validator(tok.extend({ id: z.string().optional(), staff: staffInput }))
   .handler(async ({ data }) => {
-    const { staff: me } = await admin(data.token);
+    const { staff: me } = await admin(data.token, 'users-manage');
     const s = { ...data.staff };
     if (s.customRoleId) {
       const r = await zite.roles.findOne({ id: s.customRoleId });
-      if (!r || r.active === false) throw new ZiteError('BAD_REQUEST', 'نقش انتخاب‌شده معتبر نیست');
+      if (!r || r.active === false || r.deletedAt) throw new ZiteError('BAD_REQUEST', 'نقش انتخاب‌شده معتبر نیست');
       s.role = (r.baseRole ?? 'branch') as typeof s.role;
     }
     const phone = normDigits(s.phone).replace(/\D/g, '');
@@ -56,7 +58,8 @@ function tempPassword() {
 export const resetStaffPassword = publicFn({ method: 'POST', description: 'Gives a staff member a temporary password they must change at next sign-in' })
   .validator(tok.extend({ id: z.string() }))
   .handler(async ({ data }) => {
-    const { staff: me } = await admin(data.token);
+    const { staff: me } = await admin(data.token, 'users-manage');
+    if (data.id === me.id) throw new ZiteError('BAD_REQUEST', 'رمز خودتان را از «تغییر رمز» عوض کنید؛ بازنشانی رمز فقط برای کاربران دیگر است');
     const s = await zite.staff.findOne({ id: data.id });
     if (!s) throw new ZiteError('NOT_FOUND', 'کاربر پیدا نشد');
     let username = s.username || (s.phone ?? '').replace(/\D/g, '');
@@ -87,7 +90,7 @@ export const changeMyPassword = publicFn({ method: 'POST', description: 'Changes
 export const setStaffActive = publicFn({ method: 'POST', description: 'Activates or deactivates a staff account' })
   .validator(tok.extend({ id: z.string(), active: z.boolean() }))
   .handler(async ({ data }) => {
-    const { staff: me } = await admin(data.token);
+    const { staff: me } = await admin(data.token, 'users-manage');
     if (data.id === me.id) throw new ZiteError('BAD_REQUEST', 'حساب خودتان را نمی‌توانید غیرفعال کنید');
     const s = await zite.staff.update({ id: data.id, record: { active: data.active } });
     if (!data.active) {
@@ -117,7 +120,7 @@ export const saveLocation = publicFn({ method: 'POST', description: 'Creates or 
     }),
   )
   .handler(async ({ data }) => {
-    const { staff } = await admin(data.token);
+    const { staff } = await admin(data.token, 'locations-manage');
     const locs = await allLocations();
     if (data.parentId && !locs.some(l => l.id === data.parentId && !l.parentId)) throw new ZiteError('BAD_REQUEST', 'والد نامعتبر است');
     if (data.parentId && data.parentId === data.id) throw new ZiteError('BAD_REQUEST', 'والد نامعتبر است');
@@ -150,7 +153,7 @@ export const saveItem = publicFn({ method: 'POST', description: 'Creates or upda
     }),
   )
   .handler(async ({ data }) => {
-    const { staff } = await requireStaff(data.token, { roles: ['admin', 'keeper'] });
+    const { staff } = await requireStaff(data.token, { roles: ['admin', 'keeper'], perm: 'items-manage' });
     const { token, id, ...record } = data;
     void token;
     if (staff.role !== 'admin' && id) {
@@ -166,46 +169,136 @@ export const saveItem = publicFn({ method: 'POST', description: 'Creates or upda
 
 const BASE_ROLES = ['admin', 'keeper', 'branch', 'viewer'] as const;
 
-export const listRoles = publicFn({ method: 'GET', description: 'Lists custom roles (vet, worker, farm manager…) with how many users have each' })
+export const listRoles = publicFn({ method: 'GET', description: 'Lists the four system roles and the custom roles with their permission matrix, location scope and user counts' })
   .validator(tok)
   .handler(async ({ data }) => {
-    await requireStaff(data.token);
-    const [{ records }, { rows }] = await Promise.all([
+    await admin(data.token);
+    const [{ records }, { rows }, { rows: roleRows }] = await Promise.all([
       zite.roles.findAll({ sort: [{ field: 'name', direction: 'asc' }], limit: 500 }),
-      zite.sql({ query: `SELECT "customRoleId" AS id, count(*)::int AS n FROM "Staff" WHERE "customRoleId" IS NOT NULL AND "customRoleId" <> '' GROUP BY 1` }),
+      zite.sql({ query: `SELECT "customRoleId" AS id, count(*)::int AS n FROM "Staff" WHERE COALESCE("customRoleId", '') <> '' GROUP BY 1` }),
+      zite.sql({ query: `SELECT role AS id, count(*)::int AS n FROM "Staff" WHERE COALESCE("customRoleId", '') = '' GROUP BY 1` }),
     ]);
     const counts = new Map((rows as { id: string; n: number }[]).map(r => [r.id, r.n]));
-    return records.map(r => ({ id: r.id, name: r.name ?? '', baseRole: (r.baseRole ?? 'branch') as (typeof BASE_ROLES)[number], geoRequired: r.geoRequired === true, canRequest: r.canRequest !== false, canConsume: r.canConsume !== false, description: r.description ?? '', active: r.active !== false, users: counts.get(r.id) ?? 0 }));
+    const baseCounts = new Map((roleRows as { id: string; n: number }[]).map(r => [r.id, r.n]));
+    const system = BASE_ROLES.map(b => ({
+      id: `system:${b}`,
+      system: true,
+      deletable: false,
+      name: ROLE_NAMES[b],
+      baseRole: b,
+      geoRequired: true,
+      canRequest: permissionsForBase(b).includes('request'),
+      canConsume: permissionsForBase(b).includes('consume'),
+      permissions: permissionsForBase(b) as string[],
+      locationIds: [] as string[],
+      description: BASE_HINT[b],
+      active: true,
+      users: baseCounts.get(b) ?? 0,
+    }));
+    const custom = records.map(r => {
+      const baseRole = (['admin', 'keeper', 'branch', 'viewer'].includes(r.baseRole ?? '') ? r.baseRole : 'branch') as Role;
+      const explicit = parsePermissions(r.permissions) !== null;
+      const permissions = effectivePermissions(baseRole, parsePermissions(r.permissions), { canConsume: r.canConsume !== false, canRequest: r.canRequest !== false });
+      const deletedAt = r.deletedAt ? new Date(r.deletedAt as string).toISOString() : '';
+      return {
+        id: r.id,
+        system: false,
+        deletable: !deletedAt,
+        name: r.name ?? '',
+        baseRole,
+        geoRequired: r.geoRequired === true,
+        canRequest: permissions.includes('request'),
+        canConsume: permissions.includes('consume'),
+        permissions: permissions as string[],
+        /** false = saved before the permission matrix (effective permissions are derived from the base pattern). */
+        explicit,
+        locationIds: parseIds(r.locationIds),
+        description: r.description ?? '',
+        active: r.active !== false && !deletedAt,
+        deletedAt,
+        users: counts.get(r.id) ?? 0,
+      };
+    });
+    return [...system, ...custom];
   });
 
-export const saveRole = publicFn({ method: 'POST', description: 'Creates or updates a custom role and its permissions' })
-  .validator(tok.extend({ id: z.string().optional(), name: z.string().trim().min(2).max(60), baseRole: z.enum(BASE_ROLES), geoRequired: z.boolean(), canRequest: z.boolean(), canConsume: z.boolean(), description: z.string().max(500), active: z.boolean() }))
+const BASE_HINT: Record<(typeof BASE_ROLES)[number], string> = {
+  admin: 'همه‌چیز در همه محل‌ها',
+  keeper: 'ورود، ارسال و دریافت، مصرف در محل‌های خودش',
+  branch: 'مصرف، دریافت جعبه و درخواست در محل‌های خودش',
+  viewer: 'فقط مشاهده و گزارش',
+};
+
+export const saveRole = publicFn({ method: 'POST', description: 'Creates or updates a custom role: base pattern, permission matrix, location scope and the geofence tick' })
+  .validator(
+    tok.extend({
+      id: z.string().optional(),
+      name: z.string().trim().min(2).max(60),
+      baseRole: z.enum(BASE_ROLES),
+      geoRequired: z.boolean(),
+      canRequest: z.boolean().optional(),
+      canConsume: z.boolean().optional(),
+      permissions: z.array(z.string()).optional(),
+      locationIds: z.array(z.string()).optional(),
+      description: z.string().max(500),
+      active: z.boolean(),
+    }),
+  )
   .handler(async ({ data }) => {
-    const { staff: me } = await admin(data.token);
-    const { token, id, ...record } = data;
+    const { staff: me } = await admin(data.token, 'roles-manage');
+    const { token, id, permissions: rawPerms, locationIds: rawLocs, canRequest: legacyReq, canConsume: legacyCon, ...rest } = data;
     void token;
-    const dup = await zite.roles.findOne({ filters: { name: record.name } });
+    if (id?.startsWith('system:')) throw new ZiteError('FORBIDDEN', 'نقش‌های سیستمی قابل ویرایش نیستند');
+    const dup = await zite.roles.findOne({ filters: { name: rest.name } });
     if (dup && dup.id !== id) throw new ZiteError('CONFLICT', 'نقشی با این نام وجود دارد');
+    // C12: the matrix can never exceed what the base pattern allows (no privilege escalation).
+    let effective: PermKey[];
+    if (rawPerms !== undefined) {
+      const allowed = new Set<string>(allowedForBase(rest.baseRole));
+      const bad = rawPerms.find(p => !allowed.has(p));
+      if (bad) throw new ZiteError('FORBIDDEN', `مجوز «${PERM_TITLE[bad as PermKey] ?? bad}» برای الگوی پایه «${ROLE_NAMES[rest.baseRole]}» مجاز نیست`);
+      effective = effectivePermissions(rest.baseRole, [...new Set(rawPerms)]);
+    } else {
+      effective = effectivePermissions(rest.baseRole, null, { canConsume: legacyCon, canRequest: legacyReq });
+    }
+    const record: Record<string, unknown> = {
+      ...rest,
+      canConsume: effective.includes('consume'),
+      canRequest: effective.includes('request'),
+    };
+    if (rawPerms !== undefined) record.permissions = JSON.stringify(effective);
+    if (rawLocs !== undefined) {
+      const locs = [...new Set(rawLocs.filter(Boolean))];
+      if (locs.length) {
+        const known = new Set((await allLocations()).map(l => l.id));
+        if (locs.some(l => !known.has(l))) throw new ZiteError('BAD_REQUEST', 'محل انتخاب‌شده معتبر نیست');
+      }
+      record.locationIds = JSON.stringify(locs);
+    }
     if (id) {
       await zite.roles.update({ id, record });
       // keep the users' permission level in step with the role
       const { records } = await zite.staff.findAll({ filters: { customRoleId: id }, limit: 2000, fields: ['role'] });
       const stale = records.filter(s => s.role !== record.baseRole);
-      await Promise.all(stale.map(s => zite.staff.update({ id: s.id, record: { role: record.baseRole } })));
-    } else await zite.roles.create({ record });
-    await logEvent(me, { type: 'admin', summary: `${id ? 'ویرایش' : 'ساخت'} نقش ${record.name}${record.geoRequired ? ' · ملزم به محدوده' : ''}` });
+      await Promise.all(stale.map(s => zite.staff.update({ id: s.id, record: { role: rest.baseRole } })));
+    } else {
+      await zite.roles.create({ record: { ...record, locationIds: (record.locationIds as string | undefined) ?? '[]' } });
+    }
+    await logEvent(me, { type: 'admin', summary: `${id ? 'ویرایش' : 'ساخت'} نقش ${rest.name}${rest.geoRequired ? ' · ملزم به محدوده' : ''}${rawPerms !== undefined ? ` · ${fa(effective.length)} مجوز` : ''}` });
     return { ok: true };
   });
 
-export const deleteRole = publicFn({ method: 'POST', description: 'Deletes a custom role that no user has' })
+/** Soft delete: the role row is kept (active=false, deletedAt) so history and audit stay intact. */
+export const deleteRole = publicFn({ method: 'POST', description: 'Deactivates a custom role (soft delete); the row is never removed' })
   .validator(tok.extend({ id: z.string() }))
   .handler(async ({ data }) => {
-    const { staff: me } = await admin(data.token);
+    const { staff: me } = await admin(data.token, 'roles-manage');
+    if (data.id.startsWith('system:')) throw new ZiteError('FORBIDDEN', 'نقش‌های سیستمی قابل حذف یا غیرفعال‌سازی نیستند');
     const r = await zite.roles.findOne({ id: data.id });
-    if (!r) throw new ZiteError('NOT_FOUND', 'نقش پیدا نشد');
+    if (!r || r.deletedAt) throw new ZiteError('NOT_FOUND', 'نقش پیدا نشد');
     const used = await zite.staff.findOne({ filters: { customRoleId: data.id } });
     if (used) throw new ZiteError('CONFLICT', 'این نقش به کاربرانی داده شده؛ اول نقش آن‌ها را عوض کنید یا نقش را غیرفعال کنید');
-    await zite.roles.delete({ id: data.id });
-    await logEvent(me, { type: 'admin', summary: `حذف نقش ${r.name ?? ''}` });
+    await zite.roles.update({ id: data.id, record: { active: false, deletedAt: new Date().toISOString() } });
+    await logEvent(me, { type: 'admin', summary: `غیرفعال‌سازی (حذف نرم) نقش ${r.name ?? ''}` });
     return { ok: true };
   });
