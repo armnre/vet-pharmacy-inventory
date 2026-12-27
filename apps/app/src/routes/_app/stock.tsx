@@ -2,7 +2,7 @@ import { ErrorState } from '../../components/ds';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { ClipboardList, Download, Search } from 'lucide-react';
+import { ClipboardList, Download, Printer, Search } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { getStock } from '../../lib/ops.functions';
@@ -12,7 +12,8 @@ import { useSession } from '../../lib/session';
 import { fa, isoToJalali } from '../../lib/jalali';
 import { STATUS_NAMES } from '../../lib/constants';
 import { exportXlsx } from '../../lib/excel';
-import { Card, Empty, StatusTag, Tag } from '../../components/ui-bits';
+import { Card, Empty, Serial, StatusTag, Tag } from '../../components/ui-bits';
+import { ReprintDialog } from '../../components/ReprintDialog';
 import { ListSkeleton } from '../../components/RoleGate';
 import { StockCount } from '../../components/StockCount';
 import { getStockCount, startStockCount } from '../../lib/counts.functions';
@@ -33,6 +34,9 @@ function Stock() {
   const [search, setSearch] = useState('');
   const [makerId, setMakerId] = useState('');
   const [supId, setSupId] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [reprintOpen, setReprintOpen] = useState(false);
+  const togglePick = (serial: string) => setPicked(l => (l.includes(serial) ? l.filter(x => x !== serial) : [...l, serial]));
   const stock = useQuery({
     queryKey: ['packages', 'stock', q.loc, makerId, supId],
     queryFn: () => getStock({ data: { ...q, manufacturerId: makerId || undefined, supplierId: supId || undefined } }),
@@ -89,6 +93,13 @@ function Stock() {
           {sups.data?.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       </div>
+      {can('admin', 'keeper') && picked.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-primary/40 bg-secondary/40 p-3">
+          <span className="flex-1 text-sm font-semibold">{fa(picked.length)} بسته برای چاپ انتخاب شده</span>
+          <Button variant="outline" className="h-[52px] rounded-2xl" onClick={() => setPicked([])}>پاک‌کردن انتخاب</Button>
+          <Button className="h-[52px] rounded-2xl" onClick={() => setReprintOpen(true)}><Printer className="h-5 w-5" /> چاپ برچسب انتخاب‌شده‌ها</Button>
+        </div>
+      )}
       <div className="mt-3 space-y-3">
         {stock.isError ? (
           <ErrorState onRetry={() => stock.refetch()} />
@@ -121,6 +132,20 @@ function Stock() {
                         </span>
                       </div>
                       <div className="mt-0.5 text-xs text-muted-foreground">تامین‌کننده: {b.supplier || 'ثبت نشده'}</div>
+                      {can('admin', 'keeper') && (
+                        <details className="mt-1">
+                          <summary className="min-h-[44px] cursor-pointer py-2 text-xs font-semibold text-primary">نمایش {fa(b.packages.length)} بسته و انتخاب برای چاپ</summary>
+                          <div className="mt-1 grid gap-1 sm:grid-cols-2">
+                            {b.packages.map(p => (
+                              <label key={p.id} className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-border/60 px-2 py-1 text-xs">
+                                <input type="checkbox" aria-label={`انتخاب بسته ${p.serial}`} checked={picked.includes(p.serial)} onChange={() => togglePick(p.serial)} className="h-5 w-5 accent-primary" />
+                                <Serial>{p.serial}</Serial>
+                                <StatusTag status={p.status} />
+                              </label>
+                            ))}
+                          </div>
+                        </details>
+                      )}
                     </div>
                   );
                 })}
@@ -131,6 +156,7 @@ function Stock() {
           <Empty>{search || makerId || supId ? 'نتیجه‌ای پیدا نشد' : 'موجودی‌ای در این محل نیست'}</Empty>
         )}
       </div>
+      <ReprintDialog open={reprintOpen} onClose={() => setReprintOpen(false)} title={`چاپ مجدد ${fa(picked.length)} برچسب انتخاب‌شده`} serials={picked} />
     </div>
   );
 }

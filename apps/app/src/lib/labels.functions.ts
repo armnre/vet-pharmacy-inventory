@@ -22,20 +22,32 @@ export const listLabelBatches = publicFn({ method: 'GET', description: 'Lists ba
 
 /** Labels for a whole batch at this location, or for single packages by serial number. */
 export const getReprintLabels = publicFn({ method: 'GET', description: 'Builds QR labels again for a batch or chosen serials' })
-  .validator(base.extend({ batchId: z.string().optional(), serials: z.array(z.string()).max(200).optional() }))
+  .validator(
+    base.extend({
+      batchId: z.string().optional(),
+      serials: z.array(z.string()).max(2000).optional(),
+      copies: z.number().int().min(1).max(20).optional(),
+      onlyPackages: z.boolean().optional(),
+    }),
+  )
   .handler(async ({ data }) => {
     const { staff, loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
+    const copies = data.copies ?? 1;
     let pk;
     if (data.batchId) {
       pk = (await zite.packages.findAll({ filters: { batchId: data.batchId, locationId: loc!.id, status: { in: ['active', 'boxed', 'recalled'] } }, sort: [{ field: 'serialNo', direction: 'asc' }], limit: 2000 })).records;
     } else {
       const codes = [...new Set(data.serials ?? [])];
       if (!codes.length) throw new ZiteError('BAD_REQUEST', 'سریال یا بچ را انتخاب کنید');
-      const found = await Promise.all(codes.map(c => findBySerial(c).catch(() => undefined)));
-      pk = found.filter((p): p is NonNullable<typeof p> => Boolean(p) && p!.locationId === loc!.id);
+      // The picker passes plain serials (P-123); resolve them directly so reprint also works when QR signing is enforced.
+      const found = await Promise.all(
+        codes.map(c => (/^P-\d+$/i.test(c.trim()) ? zite.packages.findOne({ filters: { serialNo: Number(c.trim().slice(2)) } }) : findBySerial(c).catch(() => undefined))),
+      );
+      pk = found.filter((p): p is NonNullable<typeof p> => Boolean(p) && p!.locationId === loc!.id).sort((a, b) => (a.serialNo ?? 0) - (b.serialNo ?? 0));
       if (!pk.length) throw new ZiteError('NOT_FOUND', 'بسته‌ای با این سریال‌ها در این محل نیست');
     }
     if (!pk.length) throw new ZiteError('NOT_FOUND', 'در این بچ بسته‌ای در این محل نمانده');
+    const hideBatchLabel = data.onlyPackages === true;
     const byBatch = new Map<string, typeof pk>();
     pk.forEach(p => byBatch.set(p.batchId ?? '', [...(byBatch.get(p.batchId ?? '') ?? []), p]));
     const sheets = await Promise.all(
@@ -49,10 +61,16 @@ export const getReprintLabels = publicFn({ method: 'GET', description: 'Builds Q
           expiryDate: list[0].expiryDate ?? '',
           batchCode: await qrPayload(await signCode(`B-${batchId}`)),
           serials: await Promise.all(list.map(p => labelOf(p))),
+          hideBatchLabel,
           ...meta,
         };
       }),
     );
-    await logEvent(staff, { type: 'admin', summary: `چاپ مجدد ${pk.length} برچسب در ${loc!.name}` });
+    await logEvent(staff, {
+      type: 'admin',
+      summary: `چاپ مجدد ${pk.length} برچسب${copies > 1 ? ` (${copies} نسخه)` : ''} در ${loc!.name}`,
+      locationId: loc!.id,
+      packages: pk,
+    });
     return sheets;
   });

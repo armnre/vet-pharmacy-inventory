@@ -26,6 +26,7 @@ const pkgView = (p: Awaited<ReturnType<typeof findBySerial>>, items: Map<string,
   const supplierId = b?.supplierId ?? '';
   return {
     id: p.id,
+    serialNo: p.serialNo ?? 0,
     serial: serialOf(p.serialNo),
     itemId: p.itemId ?? '',
     itemName: it?.name ?? '—',
