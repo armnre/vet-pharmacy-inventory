@@ -45,6 +45,7 @@ function fromRow(row: { [k: string]: unknown }): AppSettings {
     qrAsLink: row.qrAsLink === true,
     videoMaxSec: num(row.videoMaxSec, SETTINGS_DEFAULTS.videoMaxSec),
     videoKeepDays: num(row.videoKeepDays, SETTINGS_DEFAULTS.videoKeepDays),
+    videoRequired: row.videoRequired === true,
     archiveAfterDays: num(row.archiveAfterDays, SETTINGS_DEFAULTS.archiveAfterDays),
   };
 }
@@ -91,6 +92,7 @@ export async function saveSettings(s: AppSettings) {
     qrAsLink: s.qrAsLink,
     videoMaxSec: s.videoMaxSec,
     videoKeepDays: s.videoKeepDays,
+    videoRequired: s.videoRequired,
     archiveAfterDays: s.archiveAfterDays,
     updatedAt: new Date().toISOString(),
   };

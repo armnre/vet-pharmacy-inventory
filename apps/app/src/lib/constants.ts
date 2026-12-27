@@ -64,6 +64,8 @@ export type AppSettings = {
   qrAsLink: boolean;
   videoMaxSec: number;
   videoKeepDays: number;
+  /** C5: when true, «ثبت مصرف» is rejected without a video. */
+  videoRequired: boolean;
   archiveAfterDays: number;
 };
 
@@ -94,6 +96,7 @@ export const SETTINGS_DEFAULTS: AppSettings = {
   qrAsLink: false,
   videoMaxSec: 30,
   videoKeepDays: 90,
+  videoRequired: false,
   archiveAfterDays: 365,
 };
 

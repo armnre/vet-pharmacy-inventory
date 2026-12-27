@@ -297,6 +297,9 @@ const geoShape = z
   })
   .optional();
 
+/** C5: the recorded video may travel with the consumption in the same request (required mode) or be attached right after. */
+const videoShape = z.object({ name: z.string().max(200), data: z.string().max(17_000_000), durationSec: z.number().min(0).max(120) }).optional();
+
 /** Step 1 of «ثبت مصرف»: tells the operator up front whether consumption is open where they stand. Writes nothing. */
 export const checkUseGeo = publicFn({ method: 'POST', description: 'Checks whether consumption is allowed at the current position before scanning' })
   .validator(base.extend({ geo: geoShape }))
@@ -320,6 +323,7 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
       consumer: z.string().trim().min(2, { error: 'مصرف‌کننده را مشخص کنید' }).max(120),
       reason: z.string().trim().min(2, { error: 'علت مصرف را بنویسید' }).max(120),
       note: z.string().trim().max(500).optional(),
+      video: videoShape,
       geo: geoShape,
     }),
   )
@@ -327,6 +331,8 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
     const { staff, loc } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
     if (!staff.canConsume) throw new ZiteError('FORBIDDEN', `نقش «${staff.roleTitle}» اجازهٔ ثبت مصرف ندارد`);
     const st = await getSettings();
+    // C5: when the admin made the video mandatory the whole operation is refused, before touching any package.
+    if (st.videoRequired && !data.video) throw new ZiteError('BAD_REQUEST', 'با تنظیم فعلی، ثبت مصرف بدون فیلم مجاز نیست');
     // Geofence first: a rejected operation must leave no trace on the packages.
     const geo = await enforceOperationGeo({ settings: st, role: staff.role, customRoleId: staff.customRoleId, geoRequired: staff.geoRequired, op: 'use', locationId: loc!.id, input: data.geo as GeoInput | undefined });
     const ids = [...new Set(data.packageIds)];
@@ -341,6 +347,8 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
     if (w.length && !data.confirmWithdrawal) throw new ZiteError('BAD_REQUEST', 'تایید دوره منع مصرف لازم است');
     const names = [...new Set(records.map(p => items.get(p.itemId ?? '')?.name ?? '—'))].join('، ');
     const who = `${data.consumer} · علت: ${data.reason}`;
+    // Validate the video (format, size, duration, storage quota) before the transaction so a bad video never claims a package.
+    const prepared = data.video ? await prepareVideo(st, data.video) : null;
     // One transaction (PostgreSQL): the package claims, the history rows and the usage record all land, or none do.
     const usage = await inTransaction(async () => {
     // Claim each package (atomic compare-and-set) so one package can't be consumed twice by two people.
@@ -353,7 +361,7 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
       text: `مصرف در ${loc!.name} برای «${data.usedFor}» · ${who}${w.length ? ' · دوره منع مصرف تایید شد' : ''}`,
       geo,
     });
-    return zite.usages.create({
+    const created = await zite.usages.create({
       record: {
         summary: `${records.length} بسته ${names}`,
         locationId: loc!.id,
@@ -366,17 +374,43 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
         packageCount: records.length,
         packageIds: JSON.stringify(records.map(p => p.id)),
         note: data.note || null,
-        hasVideo: false,
+        hasVideo: Boolean(prepared),
         insideFlag: geo?.insideFlag ?? null,
         auditLogId: log.id,
       },
     });
+    if (prepared) await zite.usageVideos.create({ record: { usageId: created.id, ...prepared } });
+    return created;
     });
-    return { count: records.length, usageId: usage.id };
+    return { count: records.length, usageId: usage.id, hasVideo: Boolean(prepared) };
   });
 
 const VIDEO_RE = /^data:(video\/(?:webm|mp4|quicktime))(?:;[^,]*)?;base64,/;
 const MAX_VIDEO_BYTES = 12 * 1024 * 1024;
+type PreparedVideo = { name: string; mimeType: string; size: number; durationSec: number; data: string };
+
+/** Validates a recorded video of «ثبت مصرف» (format, size, duration) and guards the storage quota; throws ZiteError. */
+async function prepareVideo(st: AppSettings, v: { name: string; data: string; durationSec: number }): Promise<PreparedVideo> {
+  const m = v.data.match(VIDEO_RE);
+  if (!m) throw new ZiteError('BAD_REQUEST', 'فرمت فیلم پشتیبانی نمی‌شود');
+  const b64 = v.data.slice(m[0].length);
+  const pad = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+  const size = Math.floor((b64.length * 3) / 4) - pad;
+  if (size > MAX_VIDEO_BYTES) throw new ZiteError('BAD_REQUEST', 'حجم فیلم زیاد است؛ کوتاه‌تر ضبط کنید');
+  if (v.durationSec > st.videoMaxSec + 2) throw new ZiteError('BAD_REQUEST', `فیلم حداکثر ${st.videoMaxSec} ثانیه مجاز است`);
+  const quota = videoQuotaBytes();
+  if ((await videoBytesUsed()) + size > quota) {
+    // disk guard: make room by dropping videos past their keep period, then refuse if still full
+    await purgeVideosBefore(new Date(Date.now() - st.videoKeepDays * 86_400_000).toISOString());
+    if ((await videoBytesUsed()) + size > quota) {
+      console.error(`video quota reached: ${Math.round(quota / 1048576)} MB`);
+      throw new ZiteError('CONFLICT', st.videoRequired
+        ? 'فضای ذخیره‌ی فیلم پر است و با تنظیم فعلی ثبت مصرف بدون فیلم مجاز نیست. به مدیر اطلاع دهید تا فیلم‌های قدیمی پاک شوند.'
+        : 'فضای ذخیره‌ی فیلم پر است؛ مصرف بدون فیلم ثبت شد. به مدیر اطلاع دهید تا فیلم‌های قدیمی پاک شوند.');
+    }
+  }
+  return { name: v.name.slice(0, 200), mimeType: m[1], size, durationSec: Math.round(v.durationSec), data: v.data };
+}
 
 /** Optional short video of opening / pouring / giving the drug, attached to a consumption record by its author. */
 export const attachUsageVideo = publicFn({ method: 'POST', description: 'Attaches an optional short video to a consumption record' })
@@ -386,21 +420,8 @@ export const attachUsageVideo = publicFn({ method: 'POST', description: 'Attache
     const st = await getSettings();
     const u = await zite.usages.findOne({ id: data.usageId });
     if (!u || u.staffId !== staff.id) throw new ZiteError('NOT_FOUND', 'رکورد مصرف پیدا نشد');
-    const m = data.data.match(VIDEO_RE);
-    if (!m) throw new ZiteError('BAD_REQUEST', 'فرمت فیلم پشتیبانی نمی‌شود');
-    const size = Math.floor(((data.data.length - m[0].length) * 3) / 4);
-    if (size > MAX_VIDEO_BYTES) throw new ZiteError('BAD_REQUEST', 'حجم فیلم زیاد است؛ کوتاه‌تر ضبط کنید');
-    if (data.durationSec > st.videoMaxSec + 2) throw new ZiteError('BAD_REQUEST', `فیلم حداکثر ${st.videoMaxSec} ثانیه مجاز است`);
-    const quota = videoQuotaBytes();
-    if ((await videoBytesUsed()) + size > quota) {
-      // disk guard: make room by dropping videos past their keep period, then refuse if still full
-      await purgeVideosBefore(new Date(Date.now() - st.videoKeepDays * 86_400_000).toISOString());
-      if ((await videoBytesUsed()) + size > quota) {
-        console.error(`video quota reached: ${Math.round(quota / 1048576)} MB`);
-        throw new ZiteError('CONFLICT', 'فضای ذخیره‌ی فیلم پر است؛ مصرف بدون فیلم ثبت شد. به مدیر اطلاع دهید تا فیلم‌های قدیمی پاک شوند.');
-      }
-    }
-    await zite.usageVideos.create({ record: { usageId: u.id, name: data.name, mimeType: m[1], size, durationSec: Math.round(data.durationSec), data: data.data } });
+    const prepared = await prepareVideo(st, data);
+    await zite.usageVideos.create({ record: { usageId: u.id, ...prepared } });
     await zite.usages.update({ id: u.id, record: { hasVideo: true } });
     return { ok: true };
   });

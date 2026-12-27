@@ -8,7 +8,7 @@ export type RecordedVideo = { blob: Blob; durationSec: number; name: string };
 const pickType = () => ['video/mp4', 'video/webm;codecs=vp8', 'video/webm'].find(t => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)) ?? '';
 
 /** Short, low-bitrate (≈720p) video from the back camera; stops by itself at `maxSec`. */
-export function VideoCapture({ maxSec, value, onChange }: { maxSec: number; value: RecordedVideo | null; onChange: (v: RecordedVideo | null) => void }) {
+export function VideoCapture({ maxSec, value, onChange, required = false }: { maxSec: number; value: RecordedVideo | null; onChange: (v: RecordedVideo | null) => void; required?: boolean }) {
   const live = useRef<HTMLVideoElement>(null);
   const rec = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -71,8 +71,8 @@ export function VideoCapture({ maxSec, value, onChange }: { maxSec: number; valu
 
   return (
     <div className="space-y-2 rounded-2xl border border-border/70 bg-card shadow-sm p-3">
-      <div className="flex items-center gap-2 text-sm font-semibold"><Video className="h-4 w-4" /> فیلم مصرف (اختیاری)</div>
-      <p className="text-xs leading-6 text-muted-foreground">از باز کردن، ریختن یا مصرف دارو فیلم کوتاه بگیرید؛ حداکثر {fa(maxSec)} ثانیه، بدون صدا. فیلم فقط برای کنترل مصرف نگهداری و پس از مدت مشخص پاک می‌شود.</p>
+      <div className="flex items-center gap-2 text-sm font-semibold"><Video className="h-4 w-4" /> فیلم مصرف ({required ? 'اجباری' : 'اختیاری'})</div>
+      <p className="text-xs leading-6 text-muted-foreground">از باز کردن، ریختن یا مصرف دارو فیلم کوتاه بگیرید؛ حداکثر {fa(maxSec)} ثانیه، بدون صدا.{required ? ' با تنظیم فعلی، ثبت مصرف بدون فیلم ممکن نیست.' : ''} فیلم فقط برای کنترل مصرف نگهداری و پس از مدت مشخص پاک می‌شود.</p>
       <video ref={live} playsInline muted className={on ? 'aspect-video w-full rounded-xl bg-black object-cover' : 'hidden'} />
       {value && !on && url && <video src={url} controls playsInline className="aspect-video w-full rounded-xl bg-black" />}
       {error && <p className="text-xs font-semibold text-destructive">{error}</p>}

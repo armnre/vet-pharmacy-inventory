@@ -34,6 +34,7 @@ const settingsShape = z.object({
   qrAsLink: z.boolean(),
   videoMaxSec: z.number().int().min(5).max(60),
   videoKeepDays: z.number().int().min(7).max(3650),
+  videoRequired: z.boolean(),
   archiveAfterDays: z.number().int().min(30).max(3650),
 });
 
@@ -72,6 +73,7 @@ export const saveSystemSettings = publicFn({ method: 'POST', description: 'Saves
     if (before.labelShowItem !== next.labelShowItem || before.labelShowManufacturer !== next.labelShowManufacturer || before.labelShowBatch !== next.labelShowBatch || before.labelShowExpiry !== next.labelShowExpiry || before.labelShowManual !== next.labelShowManual) flags.push(`فیلدهای برچسب تغییر کرد`);
     if (before.qrAsLink !== next.qrAsLink) flags.push(`QR به‌صورت لینک ${next.qrAsLink ? 'روشن' : 'خاموش'}`);
     if (before.videoMaxSec !== next.videoMaxSec || before.videoKeepDays !== next.videoKeepDays) flags.push(`فیلم مصرف حداکثر ${next.videoMaxSec} ثانیه، نگهداری ${next.videoKeepDays} روز`);
+    if (before.videoRequired !== next.videoRequired) flags.push(`فیلم مصرف ${next.videoRequired ? 'اجباری' : 'اختیاری'}`);
     if (before.archiveAfterDays !== next.archiveAfterDays) flags.push(`آرشیو پس از ${next.archiveAfterDays} روز`);
     if (before.geoOps.join(',') !== next.geoOps.join(',')) flags.push(`عملیات مشمول: ${next.geoOps.map(o => GEO_OP_NAMES[o]).join('، ') || '—'}`);
     await logEvent(staff, { type: 'admin', summary: `به‌روزرسانی تنظیمات سیستم${flags.length ? ` — ${flags.join(' · ')}` : ''}` });

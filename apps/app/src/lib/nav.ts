@@ -1,5 +1,5 @@
 import {
-  Activity, BarChart3, Bell, Boxes, ClipboardList, Factory, Home, KeyRound, Map as MapIcon, MapPin, Menu, PackageCheck, PackageMinus,
+  Activity, BarChart3, Bell, BookOpen, Boxes, ClipboardList, Factory, Home, KeyRound, Map as MapIcon, MapPin, Menu, PackageCheck, PackageMinus,
   PackagePlus, Pill, Printer, Radius, Receipt, ScanLine, Send, Settings2, ShieldAlert, ShoppingCart, SlidersHorizontal,
   Syringe, Thermometer, Truck, Upload, UserCog, Users, Warehouse, type LucideIcon,
 } from 'lucide-react';
@@ -46,6 +46,7 @@ export const PAGES: NavPage[] = [
   { key: 'scan-diagnostics', to: '/more/scan-diagnostics', title: 'عیب‌یابی اسکن', desc: 'وضعیت دوربین، خواننده‌های QR، CSP و نسخه', icon: Activity, category: 'ops', roles: ALL, keywords: 'دوربین خطا نسخه تشخیص' },
   { key: 'cold-chain', to: '/more/cold-chain', title: 'زنجیره‌ی سرد', desc: 'ثبت دمای یخچال', icon: Thermometer, category: 'ops', roles: ALL, keywords: 'یخچال دما' },
   { key: 'controlled', to: '/more/controlled', title: 'داروهای تحت کنترل', desc: 'دفتر موجودی و گردش', icon: ShieldAlert, category: 'ops', roles: STAFF },
+  { key: 'guide', to: '/more/guide', title: 'راهنمای محل‌ها و جریان کار', desc: 'گروه محل، انتقال داخلی، ارسال و دریافت', icon: BookOpen, category: 'ops', roles: ALL, keywords: 'راهنما گروه والد جریان کار geofence' },
 
   { key: 'request', to: '/out', search: { tab: 'requests' }, title: 'درخواست دارو از انبار', desc: 'ثبت درخواست و پیگیری وضعیت آن', icon: ClipboardList, category: 'supply', roles: ['branch'], needs: 'request' },
   { key: 'requests', to: '/out', search: { tab: 'requests' }, title: 'درخواست‌های دارو', desc: 'بررسی، تأیید و آماده‌سازی درخواست‌ها', icon: ClipboardList, category: 'supply', roles: MANAGERS },

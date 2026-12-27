@@ -326,7 +326,7 @@ export type PackageEventsRecordInput = {
 /** A record in the "Settings" table (one row, id = "general"), as it is read back. */
 export type SettingsRecordType = {
   sessionsCleanedAt?: string;
-  key?: string; labelWidthMm?: number; labelHeightMm?: number; labelColumns?: number; labelShowManufacturer?: boolean; qrAsLink?: boolean; videoMaxSec?: number; videoKeepDays?: number; archiveAfterDays?: number; labelRows?: number; labelMarginMm?: number; labelFontPx?: number; labelQrMm?: number; labelShowItem?: boolean; labelShowBatch?: boolean; labelShowExpiry?: boolean; labelShowManual?: boolean;
+  key?: string; labelWidthMm?: number; labelHeightMm?: number; labelColumns?: number; labelShowManufacturer?: boolean; qrAsLink?: boolean; videoMaxSec?: number; videoKeepDays?: number; archiveAfterDays?: number; videoRequired?: boolean; labelRows?: number; labelMarginMm?: number; labelFontPx?: number; labelQrMm?: number; labelShowItem?: boolean; labelShowBatch?: boolean; labelShowExpiry?: boolean; labelShowManual?: boolean;
   id: string;
   nearDays?: number;
   criticalDays?: number;
@@ -346,7 +346,7 @@ export type SettingsRecordType = {
 /** What you may write when creating or updating a record in the "Settings" table. */
 export type SettingsRecordInput = {
   sessionsCleanedAt?: string | null;
-  key?: string | null; labelWidthMm?: string | number | null; labelHeightMm?: string | number | null; labelColumns?: string | number | null; labelShowManufacturer?: string | boolean | null; qrAsLink?: string | boolean | null; videoMaxSec?: string | number | null; videoKeepDays?: string | number | null; archiveAfterDays?: string | number | null; labelRows?: string | number | null; labelMarginMm?: string | number | null; labelFontPx?: string | number | null; labelQrMm?: string | number | null; labelShowItem?: string | boolean | null; labelShowBatch?: string | boolean | null; labelShowExpiry?: string | boolean | null; labelShowManual?: string | boolean | null;
+  key?: string | null; labelWidthMm?: string | number | null; labelHeightMm?: string | number | null; labelColumns?: string | number | null; labelShowManufacturer?: string | boolean | null; qrAsLink?: string | boolean | null; videoMaxSec?: string | number | null; videoKeepDays?: string | number | null; archiveAfterDays?: string | number | null; videoRequired?: string | boolean | null; labelRows?: string | number | null; labelMarginMm?: string | number | null; labelFontPx?: string | number | null; labelQrMm?: string | number | null; labelShowItem?: string | boolean | null; labelShowBatch?: string | boolean | null; labelShowExpiry?: string | boolean | null; labelShowManual?: string | boolean | null;
   nearDays: string | number | null;
   criticalDays: string | number | null;
   unconfirmedBoxDays: string | number | null;
@@ -718,7 +718,7 @@ export const TABLES = {
   },
   "Settings": {
     "sessionsCleanedAt": "text",
-    "key": "text", "labelWidthMm": "number", "labelHeightMm": "number", "labelColumns": "number", "labelShowManufacturer": "boolean", "qrAsLink": "boolean", "videoMaxSec": "number", "videoKeepDays": "number", "archiveAfterDays": "number", "labelRows": "number", "labelMarginMm": "number", "labelFontPx": "number", "labelQrMm": "number", "labelShowItem": "boolean", "labelShowBatch": "boolean", "labelShowExpiry": "boolean", "labelShowManual": "boolean",
+    "key": "text", "labelWidthMm": "number", "labelHeightMm": "number", "labelColumns": "number", "labelShowManufacturer": "boolean", "qrAsLink": "boolean", "videoMaxSec": "number", "videoKeepDays": "number", "archiveAfterDays": "number", "videoRequired": "boolean", "labelRows": "number", "labelMarginMm": "number", "labelFontPx": "number", "labelQrMm": "number", "labelShowItem": "boolean", "labelShowBatch": "boolean", "labelShowExpiry": "boolean", "labelShowManual": "boolean",
     "nearDays": "number",
     "criticalDays": "number",
     "unconfirmedBoxDays": "number",
