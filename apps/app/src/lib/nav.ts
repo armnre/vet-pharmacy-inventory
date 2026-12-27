@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bell, Boxes, ClipboardList, Factory, Home, KeyRound, Map as MapIcon, MapPin, Menu, PackageCheck, PackageMinus,
+  Activity, BarChart3, Bell, Boxes, ClipboardList, Factory, Home, KeyRound, Map as MapIcon, MapPin, Menu, PackageCheck, PackageMinus,
   PackagePlus, Pill, Printer, Radius, Receipt, ScanLine, Send, Settings2, ShieldAlert, ShoppingCart, SlidersHorizontal,
   Syringe, Thermometer, Truck, UserCog, Users, Warehouse, type LucideIcon,
 } from 'lucide-react';
@@ -43,6 +43,7 @@ export const PAGES: NavPage[] = [
   { key: 'box-receive', to: '/receive', search: { mode: 'box' }, title: 'دریافت جعبه', desc: 'تأیید جعبه‌های رسیده', icon: PackageCheck, category: 'ops', roles: WRITERS },
   { key: 'scan', to: '/scan', title: 'اسکن', desc: 'اسکن QR بسته یا جعبه', icon: ScanLine, category: 'ops', roles: ALL, keywords: 'کیوآر بارکد' },
   { key: 'labels', to: '/more/labels', title: 'چاپ دوباره‌ی برچسب', desc: 'برچسب QR تکی یا برای یک بچ', icon: Printer, category: 'ops', roles: MANAGERS },
+  { key: 'scan-diagnostics', to: '/more/scan-diagnostics', title: 'عیب‌یابی اسکن', desc: 'وضعیت دوربین، خواننده‌های QR، CSP و نسخه', icon: Activity, category: 'ops', roles: ALL, keywords: 'دوربین خطا نسخه تشخیص' },
   { key: 'cold-chain', to: '/more/cold-chain', title: 'زنجیره‌ی سرد', desc: 'ثبت دمای یخچال', icon: Thermometer, category: 'ops', roles: ALL, keywords: 'یخچال دما' },
   { key: 'controlled', to: '/more/controlled', title: 'داروهای تحت کنترل', desc: 'دفتر موجودی و گردش', icon: ShieldAlert, category: 'ops', roles: STAFF },
 

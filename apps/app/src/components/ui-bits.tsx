@@ -80,17 +80,25 @@ export function Row({ children, aside }: { children: React.ReactNode; aside?: Re
   );
 }
 
-/** Renders a QR code as inline SVG (generated in the browser). */
-export function Qr({ text, className }: { text: string; className?: string }) {
+/**
+ * Renders a QR code as inline SVG (generated in the browser).
+ * A4: always 4-module quiet zone, pure black modules on pure white in both themes, crisp edges.
+ */
+export function Qr({ text, className, level = 'M', style }: { text: string; className?: string; level?: 'L' | 'M' | 'Q' | 'H'; style?: React.CSSProperties }) {
   const [svg, setSvg] = useState('');
   useEffect(() => {
     let alive = true;
-    import('qrcode').then(m => m.default.toString(text, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })).then(s => {
-      if (alive) setSvg(s);
-    });
+    import('qrcode')
+      .then(m => m.default.toString(text, { type: 'svg', margin: 4, errorCorrectionLevel: level, color: { dark: '#000000', light: '#ffffff' } }))
+      .then(s => {
+        if (!alive) return;
+        // Fixed black-on-white regardless of theme; crispEdges keeps module borders razor sharp when printed.
+        const crisp = s.replace(/\sshape-rendering="[^"]*"/g, '').replace('<svg ', '<svg shape-rendering="crispEdges" ');
+        setSvg(crisp);
+      });
     return () => {
       alive = false;
     };
-  }, [text]);
-  return <div className={cn('aspect-square [&>svg]:h-full [&>svg]:w-full', className)} dangerouslySetInnerHTML={{ __html: svg }} />;
+  }, [text, level]);
+  return <div style={style} className={cn('aspect-square overflow-hidden bg-white [&>svg]:block [&>svg]:h-full [&>svg]:w-full', className)} dangerouslySetInnerHTML={{ __html: svg }} />;
 }

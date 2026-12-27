@@ -8,6 +8,7 @@
  * A code with a wrong signature or control code is always refused.
  */
 import { ZiteError } from 'zitejs/start';
+import { getSettings } from './settings.server';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const DEV_SECRET = 'insecure-dev-qr-secret-change-me';
@@ -41,12 +42,40 @@ export async function controlOf(code: string, key?: string) {
   return (await mac(code, key)).slice(0, 4);
 }
 
+/** Origin used for link-style QR codes; empty when PUBLIC_BASE_URL is unset or not an http(s) origin. */
+export function publicBaseUrl() {
+  const raw = (process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
+  return /^https?:\/\/[^/\s]+$/i.test(raw) ? raw : '';
+}
+
+/**
+ * A5 — what gets printed inside a QR code: the short code by default, or `<PUBLIC_BASE_URL>/q/<code>`
+ * when the admin turned «QR به‌صورت لینک» on. The encoded code itself is unchanged, so both forms verify.
+ */
+export async function qrPayload(code: string): Promise<string> {
+  const st = await getSettings().catch(() => undefined);
+  const base = publicBaseUrl();
+  return st?.qrAsLink && base ? `${base}/q/${encodeURIComponent(code)}` : code;
+}
+
+/** Extracts the code from a link-style QR payload (`https://host/q/<code>`); anything else is returned as typed. */
+export function unwrapQrPayload(raw: string): string {
+  const v = raw.trim();
+  const m = v.match(/^https?:\/\/[^/\s]+\/q\/([^?#\s/]+)\/?(?:[?#]\S*)?$/i);
+  if (!m) return v;
+  try {
+    return decodeURIComponent(m[1]).trim();
+  } catch {
+    return m[1];
+  }
+}
+
 /**
  * Checks a scanned or typed code and returns it without its signature.
  * Case of the code itself is kept (batch ids are case-sensitive); prefixes are matched case-insensitively.
  */
 export async function verifyCode(raw: string, key?: string): Promise<string> {
-  const v = raw.trim();
+  const v = unwrapQrPayload(raw);
   if (/^PK-[A-Z2-9]{16}$/i.test(v)) return v.toUpperCase();
   const dot = v.lastIndexOf('.');
   if (dot > 0) {

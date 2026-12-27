@@ -50,6 +50,8 @@ export type AppSettings = {
   labelHeightMm: number;
   labelColumns: number;
   labelShowManufacturer: boolean;
+  /** A5: print `<PUBLIC_BASE_URL>/q/<code>` in labels instead of the bare code. */
+  qrAsLink: boolean;
   videoMaxSec: number;
   videoKeepDays: number;
   archiveAfterDays: number;
@@ -71,6 +73,7 @@ export const SETTINGS_DEFAULTS: AppSettings = {
   labelHeightMm: 30,
   labelColumns: 4,
   labelShowManufacturer: true,
+  qrAsLink: false,
   videoMaxSec: 30,
   videoKeepDays: 90,
   archiveAfterDays: 365,

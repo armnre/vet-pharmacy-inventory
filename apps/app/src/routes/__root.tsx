@@ -28,6 +28,8 @@ export const Route = createRootRouteWithContext<ZiteRouterContext>()({
 
 // Standalone server only: the Zite platform manages its own manifest and caching.
 const SW_SCRIPT = `if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}`;
+// A1: every CSP violation is kept for the scan diagnostics report (read by /more/scan-diagnostics).
+const CSP_SCRIPT = `(function(){window.__vetCsp=[];document.addEventListener('securitypolicyviolation',function(e){try{if(window.__vetCsp.length<30)window.__vetCsp.push({at:new Date().toISOString(),directive:e.effectiveDirective||e.violatedDirective||'',blocked:e.blockedURI||'',sample:String(e.sample||'').slice(0,200)})}catch(_){}})})();`;
 const standalone = import.meta.env.VITE_STANDALONE === '1';
 
 function RootDocument({ children }: { children: ReactNode }) {
@@ -35,6 +37,7 @@ function RootDocument({ children }: { children: ReactNode }) {
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: CSP_SCRIPT }} />
         {standalone && <link rel="manifest" href="/manifest.webmanifest" />}
         {standalone && <script dangerouslySetInnerHTML={{ __html: SW_SCRIPT }} />}
         <HeadContent />

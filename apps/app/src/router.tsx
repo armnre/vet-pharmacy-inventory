@@ -1,3 +1,4 @@
+import './lib/zod-csp';
 import { createZiteRouter } from 'zitejs/start';
 import { routeTree } from './routeTree.gen';
 

@@ -3,7 +3,7 @@ import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { MANAGERS, requireStaff } from './auth.server';
 import { findBySerial, labelOf, logEvent } from './inventory.server';
-import { signCode } from './qr.server';
+import { qrPayload, signCode } from './qr.server';
 import { labelMeta } from './labels.server';
 
 const base = z.object({ token: z.string(), loc: z.string() });
@@ -47,7 +47,7 @@ export const getReprintLabels = publicFn({ method: 'GET', description: 'Builds Q
           itemName: item?.name ?? '—',
           batchNumber: list[0].batchNumber ?? '',
           expiryDate: list[0].expiryDate ?? '',
-          batchCode: await signCode(`B-${batchId}`),
+          batchCode: await qrPayload(await signCode(`B-${batchId}`)),
           serials: await Promise.all(list.map(p => labelOf(p))),
           ...meta,
         };

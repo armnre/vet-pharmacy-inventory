@@ -72,6 +72,7 @@ systemctl status vet-pharmacy
 curl -s http://127.0.0.1:3000/api/v1/health     # {"status":"ok","db":"ok",...}
 curl -sI https://inv.example.ir | head -1         # HTTP/2 200
 journalctl -u vet-pharmacy -f                     # لاگ زنده
+bash deploy/shared-server/verify.sh --domain inv.example.ir   # بررسی کامل فقط‌خواندنی: نسخه/CSP/wasm/نشانی بیرونی → «سالم» یا «خراب»
 ```
 
 ## ۴. TLS (اگر در نصب انجام نشد)
@@ -193,6 +194,7 @@ docker compose -f deploy/docker/docker-compose.yml up -d --build
 | `PORT` / `HOST` | `3000` / `127.0.0.1` | |
 | `QR_SECRET` | — (اجباری) | امضای برچسب‌های QR؛ تغییرش برچسب‌های چاپ‌شده را باطل می‌کند. در `NODE_ENV=production` اگر خالی یا کوتاه‌تر از ۳۲ کاراکتر باشد، برنامه بالا نمی‌آید |
 | `QR_REQUIRE_SIGNED` | `false` | با `true` کد تایپ‌شده‌ی بدون امضا پذیرفته نمی‌شود |
+| `PUBLIC_BASE_URL` | خالی | نشانی عمومی سایت مثل `https://inv.example.ir`؛ فقط وقتی تنظیم «QR به‌صورت لینک» روشن باشد در برچسب‌ها به کار می‌رود (`/q/<code>`). پیش‌فرض: کد کوتاه `PK-…` |
 | `SMS_PROVIDER` | — (اجباری در تولید) | `demo` یا `kavenegar`. در `NODE_ENV=production` اگر تنظیم نشده باشد برنامه بالا نمی‌آید |
 | `NPM_REGISTRY` | خالی | mirror برای npm |
 

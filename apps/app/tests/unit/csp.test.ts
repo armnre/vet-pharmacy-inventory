@@ -22,6 +22,18 @@ describe.each(CONFIGS.filter(existsSync))('nginx CSP for the QR reader: %s', fil
   it("connect-src is only 'self' (no CDN, no outside service)", () => {
     expect(csp(file)['connect-src']).toEqual(["'self'"]);
   });
+  it("worker-src allows 'self' blob: and media-src allows camera streams", () => {
+    const c = csp(file);
+    expect(c['worker-src']).toEqual(["'self'", 'blob:']);
+    expect(c['media-src']).toEqual(["'self'", 'blob:']);
+    expect(c['frame-ancestors']).toEqual(["'none'"]);
+  });
+  it('Permissions-Policy opens the camera for self and nothing else', () => {
+    const pp = /add_header Permissions-Policy "([^"]+)"/.exec(readFileSync(file, 'utf8'));
+    expect(pp, 'Permissions-Policy header').toBeTruthy();
+    expect(pp![1]).toMatch(/camera=\(self\)/);
+    expect(pp![1]).not.toMatch(/camera=\*/);
+  });
   it('serves .wasm as application/wasm only inside a wasm-only location', () => {
     const conf = readFileSync(file, 'utf8');
     const block = /location ~\* \\\.wasm\$ \{([\s\S]*?)\n\s*\}/.exec(conf);
@@ -48,6 +60,16 @@ const files = (d: string): string[] => readdirSync(d).flatMap(f => (statSync(joi
 describe.skipIf(!existsSync(dist))('production bundle (run after `npm run build:node`)', () => {
   it('contains the QR reader wasm locally', () => {
     expect(files(dist).some(f => f.endsWith('.wasm'))).toBe(true);
+  });
+  it('ships the pure-JS jsQR fallback in the client bundle (works without wasm)', () => {
+    const js = files(dist).filter(f => f.endsWith('.js'));
+    expect(js.some(f => readFileSync(f, 'utf8').includes('attemptBoth'))).toBe(true);
+  });
+  it('does not reference any CDN or external script origin', () => {
+    for (const f of files(dist).filter(f => /\.(js|css|html)$/.test(f))) {
+      const text = readFileSync(f, 'utf8');
+      expect(text, f).not.toMatch(/cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|fastly\.jsdelivr\.net/);
+    }
   });
   it('contains no outside URL the app could fetch', () => {
     const hosts = new Set<string>();
