@@ -13,14 +13,14 @@ const READERS = ['admin', 'keeper', 'viewer'] as const;
 export const getInvoiceConfig = publicFn({ method: 'GET', description: 'Tells the receive page whether invoice photo reading is set up' })
   .validator(tok)
   .handler(async ({ data }) => {
-    await requireStaff(data.token, { roles: MANAGERS });
+    await requireStaff(data.token, { perm: 'invoices', roles: MANAGERS });
     return { ocr: ocrConfigured() };
   });
 
 export const scanInvoice = publicFn({ method: 'POST', description: 'Reads an invoice photo into header fields and line items matched to the catalog' })
   .validator(tok.extend({ image: z.string().max(12_000_000).regex(/^data:image\/(jpeg|png|webp);base64,/, { error: 'فقط عکس (JPG/PNG/WebP) قابل خواندن است' }) }))
   .handler(async ({ data }) => {
-    await requireStaff(data.token, { roles: MANAGERS });
+    await requireStaff(data.token, { perm: 'invoices', roles: MANAGERS });
     if (!ocrConfigured()) throw new ZiteError('BAD_REQUEST', 'خواندن خودکار فاکتور روی سرور فعال نشده است؛ اقلام را دستی وارد کنید');
     const [r, items, sups] = await Promise.all([readInvoiceImage(data.image), zite.items.findAll({ filters: { active: true }, limit: 2000 }), zite.suppliers.findAll({ limit: 1000 })]);
     return {
@@ -63,7 +63,7 @@ export const receiveInvoice = publicFn({ method: 'POST', description: 'Receives 
     }),
   )
   .handler(async ({ data }) => {
-    const { staff, loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
+    const { staff, loc } = await requireStaff(data.token, { perm: 'invoices', roles: MANAGERS, loc: data.loc });
     const invoiceNo = normDigits(data.invoiceNo).trim();
     const supplier = await zite.suppliers.findOne({ id: data.supplierId });
     if (!supplier) throw new ZiteError('BAD_REQUEST', 'تامین‌کننده پیدا نشد');
@@ -134,7 +134,7 @@ const view = (inv: Awaited<ReturnType<typeof zite.invoices.findOne>> & object, l
 export const listInvoices = publicFn({ method: 'GET', description: 'Lists received supplier invoices, newest first' })
   .validator(tok)
   .handler(async ({ data }) => {
-    const { locs } = await requireStaff(data.token, { roles: [...READERS] });
+    const { locs } = await requireStaff(data.token, { perm: 'invoices', roles: [...READERS] });
     const { records } = await zite.invoices.findAll({ sort: [{ field: 'createdAt', direction: 'desc' }], limit: 1000 });
     return records.map(r => view(r, locs));
   });
@@ -142,7 +142,7 @@ export const listInvoices = publicFn({ method: 'GET', description: 'Lists receiv
 export const listInvoiceFiles = publicFn({ method: 'GET', description: 'Lists the scans attached to one invoice' })
   .validator(tok.extend({ id: z.string() }))
   .handler(async ({ data }) => {
-    await requireStaff(data.token, { roles: [...READERS] });
+    await requireStaff(data.token, { perm: 'invoices', roles: [...READERS] });
     const { records } = await zite.invoiceFiles.findAll({ filters: { invoiceId: data.id }, fields: ['name', 'mimeType', 'size'], sort: [{ field: 'createdAt', direction: 'asc' }], limit: 20 });
     return records.map(f => ({ id: f.id, name: f.name ?? '', mimeType: f.mimeType ?? '', size: Number(f.size ?? 0) }));
   });
@@ -150,7 +150,7 @@ export const listInvoiceFiles = publicFn({ method: 'GET', description: 'Lists th
 export const getInvoiceFile = publicFn({ method: 'GET', description: 'Returns one attached invoice scan' })
   .validator(tok.extend({ id: z.string() }))
   .handler(async ({ data }) => {
-    await requireStaff(data.token, { roles: [...READERS] });
+    await requireStaff(data.token, { perm: 'invoices', roles: [...READERS] });
     const f = await zite.invoiceFiles.findOne({ id: data.id });
     if (!f) throw new ZiteError('NOT_FOUND', 'فایل پیدا نشد');
     return { name: f.name ?? 'invoice', mimeType: f.mimeType ?? '', data: f.data ?? '' };

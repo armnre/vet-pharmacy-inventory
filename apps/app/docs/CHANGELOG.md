@@ -1,5 +1,18 @@
 # تغییرات
 
+## مگاپرامپت ۵ — PR-3c: جاروی C (C12 نقش‌ساز با ماتریس مجوز + C3 محافظت بازنشانی رمز خود مدیر) — ۱۴۰۵/۱۰/۰۶
+- کاتالوگ مرکزی مجوزها (`src/lib/permissions.ts`): ۲۶ مجوز در ۵ گروه (عملیات انبار، موجودی و کالا، خرید و تأمین، گزارش‌ها و راهنما، مدیریت سامانه) با سقف هر الگوی پایه (`allowedForBase`) و محاسبه‌ی `effective = granted ∩ base` (پیش‌فرض رد).
+- مهاجرت `018_role_permissions.sql`: ستون‌های `Roles.permissions` (ماتریس JSON)، `Roles.locationIds` (دامنه‌ی محلی نقش) و `Roles.deletedAt` (حذف نرم) — افزایشی با `IF NOT EXISTS`؛ `standalone/platform/db/schema.ts` به‌روز شد.
+- `saveRole`: اعتبارسنجی ماتریس در برابر سقف الگوی پایه (رد ارتقای دسترسی و کلید ناشناخته)، ذخیره‌ی ماتریس صریح، دامنه‌ی محلی، همگام‌سازی `Staff.role` کاربران در تغییر الگوی پایه، رد ویرایش شناسه‌های `system:`. مسیر قدیمی بدون ماتریس (تیک‌های `canConsume`/`canRequest`) حفظ شد.
+- `deleteRole` حذف نرم شد (`active=false` + `deletedAt`)؛ ردیف هرگز حذف فیزیکی نمی‌شود؛ نقش در حال استفاده رد می‌شود؛ نقش حذف‌شده در `saveStaff` و `resolveRole` نادیده گرفته می‌شود.
+- `listRoles`: چهار نقش سیستمی فقط‌خواندنی (`system:admin|keeper|branch|viewer`، `system: true`، `deletable: false`) + نقش‌های سفارشی با `permissions`، `locationIds`، `explicit`، `deletedAt`، `users`؛ فقط مدیر.
+- سرور: `Staff.permissions`/`Staff.roleLocations` در `resolveRole`؛ `requireStaff(token, { perm })`؛ `getMe` فهرست مجوزها را برمی‌گرداند؛ دامنه‌ی محلی نقش با محل‌های کاربر اشتراک می‌گیرد.
+- بررسی مجوز در توابع کلیدی: `attachUsageVideo`، `receiveGoods`، `shipping` (ارسال/دریافت جعبه)، `labels`، `reports`، `map`، `requests`، `procurement`، `invoices`، `compliance` (زنجیره‌ی سرد/داروهای تحت کنترل)، `import`، `admin.functions` (نوشتن‌های کاربر/نقش/محل/دارو)، `settings`، `geofence`، `apikeys`.
+- ناوبری مجوزمحور: هر صفحه‌ی `nav.ts` یک `perm` دارد؛ `canSee`/`tabsFor`/`menuFor`/`searchPages` از `permissions` نشست استفاده می‌کنند (با سازگاری عقب‌رو از روی تیک‌ها وقتی ماتریس نباشد)؛ `AppShell` و `/more/index` مجوزهای نشست را پاس می‌دهند.
+- رابط نقش‌ساز `/more/roles`: بخش نقش‌های سیستمی فقط‌خواندنی، فرم با ماتریس چک‌باکسی گروه‌بندی‌شده (خارج از الگو غیرفعال)، «همهٔ مجازها»/«هیچ‌کدام»، دامنه‌ی محلی، غیرفعال‌سازی با دیالوگ درون‌برنامه‌ای به‌جای حذف؛ `users.tsx`/`geofences.tsx` ردیف‌های سیستمی را حذف می‌کنند.
+- C3: `resetStaffPassword` برای حساب خود مدیر رد می‌شود («رمز خودتان را از «تغییر رمز» عوض کنید…»).
+- تست: `tests/unit/permissions.test.ts` (۷)، `tests/api/role-builder.test.ts` (۹)، `e2e/role-builder.spec.ts` (۲ پروژه)؛ `vitest` کامل ۲۰۵/۲۰۵ روی PG 14 و 18؛ اسکرین‌شات‌ها در `docs/screenshots/pr3c/`.
+
 ## مگاپرامپت ۴ — PR-3b: بخش C (C5 فیلم مصرف اختیاری/اجباری، C6/C7 راهنمای محل‌ها و جریان کار) — ۱۴۰۵/۱۰/۰۶
 - تنظیم «فیلم مصرف اجباری» (مهاجرت `017_usage_video_required.sql`، `Settings.videoRequired`، پیش‌فرض خاموش = اختیاری): سوییچ در «تنظیمات» (فقط مدیر، ثبت در لاگ سیستم «فیلم مصرف اجباری/اختیاری»).
 - در حالت اجباری، «ثبت مصرف» بدون فیلم هم در سرور رد می‌شود («با تنظیم فعلی، ثبت مصرف بدون فیلم مجاز نیست») و هم در صفحه دکمه‌ی «ادامه»/«ثبت مصرف» غیرفعال است؛ فیلم در همان درخواست مصرف ذخیره و به رکورد مصرف پیوند می‌شود (`UsageVideos.usageId`، `Usages.hasVideo`). اگر سهمیه‌ی ذخیره‌ی فیلم پر باشد، در حالت اجباری مصرف ثبت نمی‌شود و در حالت اختیاری مصرف بدون فیلم ثبت می‌شود (رفتار قبلی).

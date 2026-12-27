@@ -29,7 +29,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
     }),
   )
   .handler(async ({ data }) => {
-    const { allowed, locs, staff: me } = await requireStaff(data.token, { roles: ['admin', 'keeper', 'viewer'] });
+    const { allowed, locs, staff: me } = await requireStaff(data.token, { perm: 'reports', roles: ['admin', 'keeper', 'viewer'] });
     const st = await getSettings();
     const allowedIds = allowed.map(l => l.id);
     const locIds = data.locationId ? allowedIds.filter(id => id === data.locationId) : allowedIds;

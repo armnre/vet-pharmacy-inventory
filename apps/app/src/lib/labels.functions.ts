@@ -12,7 +12,7 @@ const base = z.object({ token: z.string(), loc: z.string() });
 export const listLabelBatches = publicFn({ method: 'GET', description: 'Lists batches with packages at a location for label reprint' })
   .validator(base)
   .handler(async ({ data }) => {
-    const { loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
+    const { loc } = await requireStaff(data.token, { perm: 'labels', roles: MANAGERS, loc: data.loc });
     const { rows } = await zite.sql({
       query: `SELECT p."batchId", p."batchNumber", p."expiryDate", p."itemId", i."name" AS "itemName", count(*)::int AS n FROM "Packages" p LEFT JOIN "Items" i ON i."id" = p."itemId" WHERE p."locationId" = $1 AND p."status" IN ('active', 'boxed', 'recalled') GROUP BY 1, 2, 3, 4, 5 ORDER BY 5, 3`,
       params: [loc!.id],
@@ -31,7 +31,7 @@ export const getReprintLabels = publicFn({ method: 'GET', description: 'Builds Q
     }),
   )
   .handler(async ({ data }) => {
-    const { staff, loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
+    const { staff, loc } = await requireStaff(data.token, { perm: 'labels', roles: MANAGERS, loc: data.loc });
     const copies = data.copies ?? 1;
     let pk;
     if (data.batchId) {

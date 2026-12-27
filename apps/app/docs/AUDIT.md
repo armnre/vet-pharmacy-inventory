@@ -137,3 +137,18 @@
 | اجرای کامل مجموعه‌ی Playwright پس از PR-3b / دوربین واقعی گوشی / فیلم نزدیک سقف ۱۲MB | **آزموده نشده** (فقط spec جدید ۶/۶ روی build تولید پشت CSP واقعی، و vitest کامل) |
 
 مهاجرت جدید: `017_usage_video_required.sql` (افزایشی، `ADD COLUMN IF NOT EXISTS ... DEFAULT false`). متغیر محیطی جدید: ندارد. روی گوشی/سرور واقعی: ضبط با دوربین/میکروفون واقعی آزموده نشده است.
+
+## مگاپرامپت ۵ — PR-3c (جاروی C: C12 نقش‌ساز با ماتریس مجوز، C3 محافظت بازنشانی رمز خود مدیر) — `fix/section-c-role-builder`
+جدول کامل با مدرک: [PROGRESS.md › PR-3c](./PROGRESS.md). خلاصه:
+
+| مورد | وضعیت |
+|---|---|
+| C12 نقش‌ساز با ماتریس مجوز (۲۶ مجوز، ۵ گروه)، سقف الگوی پایه، رد ارتقای دسترسی، پیش‌فرض رد | **انجام شد** — `src/lib/permissions.ts`، مهاجرت `018_role_permissions.sql`، `admin.functions.ts`؛ `tests/unit/permissions.test.ts` (۷)، `tests/api/role-builder.test.ts` (۹) |
+| C12 اعمال سمت سرور + ناوبری مجوزمحور + دامنه‌ی محلی نقش | **انجام شد** — `auth.server.ts` (`Staff.permissions`/`roleLocations`، `requireStaff({ perm })`)، `nav.ts`، ۱۳ فایل `*.functions.ts`؛ تست API رد/پذیرش مجوز و محل |
+| C12 حذف نرم نقش‌ها (بدون حذف فیزیکی)، نقش‌های سیستمی فقط‌خواندنی، همگام‌سازی کاربران با تغییر الگو | **انجام شد** — `deleteRole`/`saveRole`/`listRoles`؛ تست API ماندن ردیف با `deletedAt`، CONFLICT برای نقش در استفاده |
+| C12 رابط `/more/roles` (نقش‌های سیستمی، ماتریس چک‌باکسی، دامنه‌ی محلی، غیرفعال‌سازی با دیالوگ، axe تمیز) | **انجام شد** — `roles.tsx`، `users.tsx`، `geofences.tsx`؛ `e2e/role-builder.spec.ts` (۲ پروژه) |
+| C3 مدیر نتواند از صفحه‌ی کاربران رمز خودش را بازنشانی کند | **انجام شد** — `resetStaffPassword` + تست API |
+| تست | **انجام شد** — ۱۶ تست جدید (۷ واحد + ۹ API)، `vitest` کامل ۲۰۵/۲۰۵ روی PG 14 و 18، `roles.spec.ts` + `role-builder.spec.ts` روی build تولید پشت CSP: ۱۳ موفق / ۱ رد عمدی / ۰ ناموفق |
+| اجرای کامل مجموعه‌ی Playwright / نقش سفارشی با پایه‌ی مدیر / آزمون کاربران واقعی | **آزموده نشده** (فقط دو spec نام‌برده روی build تولید؛ محدودیت نقش پایه‌ی مدیر در PROGRESS ثبت شده) |
+
+مهاجرت جدید: `018_role_permissions.sql` (افزایشی: سه ستون با `IF NOT EXISTS`). متغیر محیطی جدید: ندارد. روی گوشی/سرور واقعی: آزموده نشده است.

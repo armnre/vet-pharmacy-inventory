@@ -43,7 +43,7 @@ export const listGeofences = publicFn({ method: 'GET', description: 'Lists geofe
 export const saveGeofence = publicFn({ method: 'POST', description: 'Creates or updates a geofence (admin)' })
   .validator(tok.extend({ fence: fenceShape }))
   .handler(async ({ data }) => {
-    const { staff } = await requireStaff(data.token, { roles: ['admin'] });
+    const { staff } = await requireStaff(data.token, { perm: 'geofences-manage', roles: ['admin'] });
     const f = data.fence;
     if (f.scopeType === 'site') {
       const locs = await allLocations();
@@ -63,7 +63,7 @@ export const saveGeofence = publicFn({ method: 'POST', description: 'Creates or 
 export const deleteGeofence = publicFn({ method: 'POST', description: 'Deletes a geofence (admin)' })
   .validator(tok.extend({ id: z.string().min(1) }))
   .handler(async ({ data }) => {
-    const { staff } = await requireStaff(data.token, { roles: ['admin'] });
+    const { staff } = await requireStaff(data.token, { perm: 'geofences-manage', roles: ['admin'] });
     const f = await zite.geofences.findOne({ id: data.id });
     if (!f) throw new ZiteError('NOT_FOUND', 'محدوده پیدا نشد');
     await zite.geofences.delete({ id: data.id });

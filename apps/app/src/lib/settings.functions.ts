@@ -50,7 +50,7 @@ export const getSystemSettings = publicFn({ method: 'GET', description: 'Reads t
 export const saveSystemSettings = publicFn({ method: 'POST', description: 'Saves the system settings (admin only)' })
   .validator(tok.extend({ settings: settingsShape }))
   .handler(async ({ data }) => {
-    const { staff } = await requireStaff(data.token, { roles: ['admin'] });
+    const { staff } = await requireStaff(data.token, { perm: 'settings-manage', roles: ['admin'] });
     const s = data.settings;
     if (s.criticalDays > s.nearDays) throw new ZiteError('BAD_REQUEST', 'آستانهٔ بحران نباید بزرگ‌تر از آستانهٔ نزدیک انقضا باشد');
     if ((s.geoEnforce || s.geoRecord) && !s.geoOps.length) throw new ZiteError('BAD_REQUEST', 'حداقل یک نوع عملیات مشمول موقعیت مکانی را انتخاب کنید');

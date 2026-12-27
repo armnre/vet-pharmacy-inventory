@@ -19,7 +19,7 @@ export const listApiKeys = publicFn({ method: 'GET', description: 'Lists API key
 export const createApiKey = publicFn({ method: 'POST', description: 'Creates an API key and shows it once' })
   .validator(tok.extend({ name: z.string().trim().min(2).max(80), scopes: z.array(z.enum(API_SCOPES)).min(1) }))
   .handler(async ({ data }) => {
-    const { staff } = await requireStaff(data.token, { roles: ['admin'] });
+    const { staff } = await requireStaff(data.token, { perm: 'api-keys-manage', roles: ['admin'] });
     const bytes = crypto.getRandomValues(new Uint8Array(20));
     const key = 'vp_' + [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
     await zite.apiKeys.create({ record: { name: data.name, prefix: key.slice(0, 10), keyHash: await sha256(key), scopes: data.scopes.join(','), active: true } });
@@ -30,7 +30,7 @@ export const createApiKey = publicFn({ method: 'POST', description: 'Creates an 
 export const revokeApiKey = publicFn({ method: 'POST', description: 'Revokes an API key' })
   .validator(tok.extend({ id: z.string() }))
   .handler(async ({ data }) => {
-    const { staff } = await requireStaff(data.token, { roles: ['admin'] });
+    const { staff } = await requireStaff(data.token, { perm: 'api-keys-manage', roles: ['admin'] });
     await zite.apiKeys.update({ id: data.id, record: { active: false } });
     await logEvent(staff, { type: 'admin', summary: 'ابطال کلید API' });
     return { ok: true };

@@ -148,6 +148,7 @@ export const getMe = publicFn({ method: 'GET', description: 'Returns the signed-
       roleTitle: staff.roleTitle,
       canConsume: staff.canConsume,
       canRequest: staff.canRequest,
+      permissions: staff.permissions,
       geoRequired: staff.geoRequired,
       mustChangePassword: Boolean(staff.mustChangePassword),
       allowed: allowed.map(l => ({ id: l.id, name: l.name, kind: l.kind, isCentral: l.isCentral, parentId: l.parentId })),

@@ -89,7 +89,7 @@ const line = z.object({ itemId: z.string().min(1, { error: 'دارو را انت
 export const createRequest = publicFn({ method: 'POST', description: 'Sends a drug request (one or more drugs) to a chosen source warehouse, optionally with a prescription attached' })
   .validator(base.extend({ toLocationId: z.string().min(1, { error: 'مقصد درخواست را انتخاب کنید' }), lines: z.array(line).max(20).optional(), itemId: z.string().optional(), quantity: qty.optional(), note: z.string().max(1000).optional(), files: z.array(file).max(3).default([]) }))
   .handler(async ({ data }) => {
-    const { staff, loc, locs } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
+    const { staff, loc, locs } = await requireStaff(data.token, { perm: 'request', roles: WRITERS, loc: data.loc });
     if (!staff.canRequest) throw new ZiteError('FORBIDDEN', `نقش «${staff.roleTitle}» اجازهٔ ثبت درخواست دارو ندارد`);
     if (loc!.isCentral) throw new ZiteError('BAD_REQUEST', 'انبار مرکزی درخواست ثبت نمی‌کند');
     const to = sourcesFor(locs, loc!).find(l => l.id === data.toLocationId);
@@ -123,7 +123,7 @@ export const createRequest = publicFn({ method: 'POST', description: 'Sends a dr
 export const editRequest = publicFn({ method: 'POST', description: 'Lets the requester change or cancel a request that has not been reviewed yet' })
   .validator(base.extend({ requestId: z.string(), quantity: qty.optional(), note: z.string().max(1000).optional(), cancel: z.boolean().optional() }))
   .handler(async ({ data }) => {
-    const { staff, loc } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
+    const { staff, loc } = await requireStaff(data.token, { perm: 'request', roles: WRITERS, loc: data.loc });
     const r = await loadRequest(data.requestId);
     if (r.locationId !== loc!.id) throw new ZiteError('FORBIDDEN', 'این درخواست مربوط به این محل نیست');
     if (r.status !== 'new') throw new ZiteError('CONFLICT', 'درخواست بررسی شده و دیگر قابل تغییر نیست');
@@ -141,7 +141,7 @@ export const editRequest = publicFn({ method: 'POST', description: 'Lets the req
 export const decideRequest = publicFn({ method: 'POST', description: 'The source warehouse approves (optionally with a changed quantity) or rejects a request with a reason' })
   .validator(base.extend({ requestId: z.string(), decision: z.enum(['approve', 'reject']), approvedQty: qty.optional(), note: z.string().max(1000).optional() }))
   .handler(async ({ data }) => {
-    const { staff, loc } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
+    const { staff, loc } = await requireStaff(data.token, { perm: 'requests-review', roles: MANAGERS, loc: data.loc });
     const r = await loadRequest(data.requestId);
     if (!isSource(r, loc!)) throw new ZiteError('FORBIDDEN', 'این درخواست به این محل ارسال نشده');
     if (r.status !== 'new' && r.status !== 'ok') throw new ZiteError('CONFLICT', 'این درخواست دیگر قابل بررسی نیست');
@@ -161,7 +161,7 @@ export const decideRequest = publicFn({ method: 'POST', description: 'The source
 export const prepareRequest = publicFn({ method: 'POST', description: 'Starts preparing an approved request by opening a box addressed to the requester' })
   .validator(base.extend({ requestId: z.string() }))
   .handler(async ({ data }) => {
-    const { staff, loc, locs } = await requireStaff(data.token, { roles: MANAGERS, loc: data.loc });
+    const { staff, loc, locs } = await requireStaff(data.token, { perm: 'requests-review', roles: MANAGERS, loc: data.loc });
     const r = await loadRequest(data.requestId);
     if (!isSource(r, loc!)) throw new ZiteError('FORBIDDEN', 'این درخواست به این محل ارسال نشده');
     if (r.status !== 'ok' && r.status !== 'new') throw new ZiteError('CONFLICT', 'ابتدا درخواست را تایید کنید');
