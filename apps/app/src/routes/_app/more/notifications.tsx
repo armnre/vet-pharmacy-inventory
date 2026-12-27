@@ -26,7 +26,7 @@ function Notifications() {
   });
   return (
     <div>
-      <BackHeader title="اعلان‌ها" subtitle="کمبود، انقضای نزدیک و هشدار زنجیرهٔ سرد" action={unread.length > 0 && <Button variant="outline" className="h-11 rounded-xl" disabled={mark.isPending} onClick={() => mark.mutate(unread.slice(0, 200))}>خواندن همه</Button>} />
+      <BackHeader title="اعلان‌ها" subtitle="کمبود، انقضای نزدیک، درخواست‌ها و هشدار زنجیرهٔ سرد" action={unread.length > 0 && <Button variant="outline" className="h-11 rounded-xl" disabled={mark.isPending} onClick={() => mark.mutate(unread.slice(0, 200))}>خواندن همه</Button>} />
       {list.isError ? <ErrorState onRetry={() => list.refetch()} /> : !list.data ? <ListSkeleton /> : list.data.length ? (
         <div className="space-y-2">
           {list.data.map(n => (
@@ -34,7 +34,7 @@ function Notifications() {
               <div className="flex items-center gap-2">
                 {!n.read && <span aria-label="خوانده‌نشده" className="h-2 w-2 shrink-0 rounded-full bg-primary" />}
                 <b className="min-w-0 flex-1 truncate">{n.title}</b>
-                <Tag tone={TONE[n.severity as keyof typeof TONE] ?? 'info'}>{n.kind === 'cold' ? 'سرد' : n.kind === 'low' ? 'کمبود' : 'انقضا'}</Tag>
+                <Tag tone={TONE[n.severity as keyof typeof TONE] ?? 'info'}>{n.kind === 'cold' ? 'سرد' : n.kind === 'low' ? 'کمبود' : n.kind === 'request' ? 'درخواست' : 'انقضا'}</Tag>
               </div>
               <div className="mt-1 text-xs text-muted-foreground">{n.body} · {dateTimeFa(n.createdAt)}</div>
             </Card>
