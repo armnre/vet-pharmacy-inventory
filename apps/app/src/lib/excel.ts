@@ -21,3 +21,11 @@ export async function exportXlsxMulti(fileName: string, sheets: { name: string; 
   }
   XLSX.writeFile(wb, `${fileName}.xlsx`);
 }
+
+/** Reads the first sheet of an .xlsx/.csv file in the browser into rows keyed by the header row. */
+export async function readSheet(file: File): Promise<Record<string, string | number | boolean>[]> {
+  const XLSX = await import('xlsx');
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  return ws ? (XLSX.utils.sheet_to_json(ws, { defval: '' }) as Record<string, string | number | boolean>[]) : [];
+}

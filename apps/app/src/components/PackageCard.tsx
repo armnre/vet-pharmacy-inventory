@@ -54,6 +54,9 @@ export function PackageCard({ data }: { data: Data }) {
         <div className="mt-1 grid gap-0.5 text-sm text-muted-foreground">
           <span>سریال <Serial>{p.serial}</Serial> · بچ <span dir="ltr" className="font-mono">{p.batchNumber}</span></span>
           <span>انقضا {isoToJalali(p.expiryDate)} · محل: {p.locationName}</span>
+          {(p.manufacturer || p.supplier) && (
+            <span>{[p.manufacturer && `شرکت سازنده: ${p.manufacturer}`, p.supplier && `تامین‌کننده: ${p.supplier}`].filter(Boolean).join(' · ')}</span>
+          )}
           {p.withdrawalDays > 0 && (
             <span className="flex items-center gap-1 font-semibold text-warning">
               <Timer className="h-4 w-4" /> دوره منع مصرف: {fa(p.withdrawalDays)} روز

@@ -145,3 +145,31 @@ export const createDraftsFromSuggestions = publicFn({ method: 'POST', descriptio
     await logEvent(staff, { type: 'purchase', summary: `${bySup.size} پیش‌نویس سفارش خرید از پیشنهاد سیستم`, locationId: data.locationId });
     return { count: bySup.size };
   });
+
+const foldName = (v: string) => v.trim().replace(/\s+/g, ' ').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').toLowerCase();
+
+export const quickAddSupplier = publicFn({ method: 'POST', description: 'Adds a supplier by name from inside goods receipt and returns it' })
+  .validator(tok.extend({ name: z.string().trim().min(2, { error: 'نام تامین‌کننده را وارد کنید' }).max(120) }))
+  .handler(async ({ data }) => {
+    const { staff } = await requireStaff(data.token, { roles: MANAGERS });
+    const name = data.name.trim().replace(/\s+/g, ' ');
+    const { records } = await zite.suppliers.findAll({ limit: 2000 });
+    const found = records.find(s => foldName(s.name ?? '') === foldName(name) && s.active !== false);
+    if (found) return { id: found.id, name: found.name ?? name, existing: true };
+    const created = await zite.suppliers.create({ record: { name, phone: '', contact: '', notes: '', active: true } });
+    await logEvent(staff, { type: 'admin', summary: `تعریف سریع تامین‌کننده ${name}` });
+    return { id: created.id, name: created.name ?? name, existing: false };
+  });
+
+export const quickAddManufacturer = publicFn({ method: 'POST', description: 'Adds a drug manufacturer (brand) by name from inside goods receipt and returns it' })
+  .validator(tok.extend({ name: z.string().trim().min(2, { error: 'نام شرکت سازنده را وارد کنید' }).max(120) }))
+  .handler(async ({ data }) => {
+    const { staff } = await requireStaff(data.token, { roles: MANAGERS });
+    const name = data.name.trim().replace(/\s+/g, ' ');
+    const { records } = await zite.manufacturers.findAll({ limit: 2000 });
+    const found = records.find(m => foldName(m.name ?? '') === foldName(name) && m.active !== false);
+    if (found) return { id: found.id, name: found.name ?? name, existing: true };
+    const created = await zite.manufacturers.create({ record: { name, country: '', phone: '', notes: '', active: true } });
+    await logEvent(staff, { type: 'admin', summary: `تعریف سریع شرکت سازنده ${name}` });
+    return { id: created.id, name: created.name ?? name, existing: false };
+  });

@@ -16,19 +16,45 @@ import { hasCode, inTransaction } from './tx.server';
 
 const base = z.object({ token: z.string(), loc: z.string() });
 
-const pkgView = (p: Awaited<ReturnType<typeof findBySerial>>, items: Map<string, { name?: string; withdrawalDays?: number }>, st?: Pick<AppSettings, 'nearDays'>) => ({
-  id: p.id,
-  serial: serialOf(p.serialNo),
-  itemId: p.itemId ?? '',
-  itemName: items.get(p.itemId ?? '')?.name ?? '—',
-  withdrawalDays: items.get(p.itemId ?? '')?.withdrawalDays ?? 0,
-  batchNumber: p.batchNumber ?? '',
-  expiryDate: p.expiryDate ?? '',
-  locationId: p.locationId ?? '',
-  status: effStatus(p, st),
-  recallFlag: Boolean(p.recallFlag),
-});
+type ItemLite = { name?: string; withdrawalDays?: number; manufacturerId?: string };
+export type Parties = { makers: Map<string, string>; suppliers: Map<string, string>; batches: Map<string, { supplierId?: string; supplier?: string }> };
+const noParties: Parties = { makers: new Map(), suppliers: new Map(), batches: new Map() };
+const pkgView = (p: Awaited<ReturnType<typeof findBySerial>>, items: Map<string, ItemLite>, st?: Pick<AppSettings, 'nearDays'>, parties: Parties = noParties) => {
+  const it = items.get(p.itemId ?? '');
+  const b = p.batchId ? parties.batches.get(p.batchId) : undefined;
+  const manufacturerId = it?.manufacturerId ?? '';
+  const supplierId = b?.supplierId ?? '';
+  return {
+    id: p.id,
+    serial: serialOf(p.serialNo),
+    itemId: p.itemId ?? '',
+    itemName: it?.name ?? '—',
+    withdrawalDays: it?.withdrawalDays ?? 0,
+    manufacturerId,
+    manufacturer: manufacturerId ? (parties.makers.get(manufacturerId) ?? '') : '',
+    supplierId,
+    supplier: (supplierId ? (parties.suppliers.get(supplierId) ?? '') : '') || b?.supplier || '',
+    batchNumber: p.batchNumber ?? '',
+    expiryDate: p.expiryDate ?? '',
+    locationId: p.locationId ?? '',
+    status: effStatus(p, st),
+    recallFlag: Boolean(p.recallFlag),
+  };
+};
 export type PkgView = ReturnType<typeof pkgView>;
+
+async function loadParties(): Promise<Parties> {
+  const [mk, sp, bt] = await Promise.all([
+    fetchAll(offset => zite.manufacturers.findAll({ limit: 1000, offset })),
+    fetchAll(offset => zite.suppliers.findAll({ limit: 1000, offset })),
+    fetchAll(offset => zite.batches.findAll({ limit: 2000, offset })),
+  ]);
+  return {
+    makers: new Map(mk.map(m => [m.id, m.name ?? ''])),
+    suppliers: new Map(sp.map(s => [s.id, s.name ?? ''])),
+    batches: new Map(bt.map(b => [b.id, { supplierId: b.supplierId ?? '', supplier: b.supplier ?? '' }])),
+  };
+}
 
 export const getCatalog = publicFn({ method: 'GET', description: 'Lists active drug items for pickers' })
   .validator(z.object({ token: z.string() }))
@@ -53,6 +79,8 @@ export const getCatalog = publicFn({ method: 'GET', description: 'Lists active d
       coldChain: Boolean(i.coldChain),
       supplierId: i.supplierId ?? '',
       manufacturerId: i.manufacturerId ?? '',
+      form: i.form ?? '',
+      strength: i.strength ?? '',
       active: i.active !== false,
     }));
   });
@@ -133,24 +161,33 @@ export const getDashboard = publicFn({ method: 'GET', description: 'KPIs, alerts
     };
   });
 
-export const getStock = publicFn({ method: 'GET', description: 'Stock at a location grouped by drug and batch (FEFO ordered)' })
-  .validator(base)
+export const getStock = publicFn({ method: 'GET', description: 'Stock at a location grouped by drug and batch (FEFO ordered), filterable by manufacturer and supplier' })
+  .validator(base.extend({ manufacturerId: z.string().optional(), supplierId: z.string().optional() }))
   .handler(async ({ data }) => {
     const { staff, loc } = await requireStaff(data.token, { loc: data.loc });
     const seesPrice = staff.role === 'admin' || staff.role === 'keeper';
     const st = await getSettings();
-    const [pk, items] = await Promise.all([
+    const [pk, items, parties] = await Promise.all([
       fetchAll(offset => zite.packages.findAll({ filters: { locationId: loc!.id, status: { in: ['active', 'boxed', 'recalled'] } }, sort: [{ field: 'expiryDate', direction: 'asc' }], limit: 2000, offset })),
       itemsById(),
+      loadParties(),
     ]);
-    const groups = new Map<string, { itemId: string; itemName: string; category: string; minStock: number; batches: Map<string, { batchNumber: string; expiryDate: string; packages: ReturnType<typeof pkgView>[] }> }>();
+    type StockBatch = { batchNumber: string; expiryDate: string; supplierId: string; supplier: string; packages: ReturnType<typeof pkgView>[] };
+    type StockGroup = { itemId: string; itemName: string; category: string; minStock: number; manufacturerId: string; manufacturer: string; batches: Map<string, StockBatch> };
+    const groups = new Map<string, StockGroup>();
     pk.forEach(p => {
       const it = items.get(p.itemId ?? '');
-      const g = groups.get(p.itemId ?? '') ?? { itemId: p.itemId ?? '', itemName: it?.name ?? '—', category: it?.category ?? '', minStock: it?.minStock ?? 0, batches: new Map() };
+      const manufacturerId = it?.manufacturerId ?? '';
+      if (data.manufacturerId && manufacturerId !== data.manufacturerId) return;
+      const batchRecord = p.batchId ? parties.batches.get(p.batchId) : undefined;
+      const bsupId = batchRecord?.supplierId ?? '';
+      const bsupName = (bsupId ? (parties.suppliers.get(bsupId) ?? '') : '') || batchRecord?.supplier || '';
+      if (data.supplierId && bsupId !== data.supplierId) return;
+      const g = groups.get(p.itemId ?? '') ?? { itemId: p.itemId ?? '', itemName: it?.name ?? '—', category: it?.category ?? '', minStock: it?.minStock ?? 0, manufacturerId, manufacturer: manufacturerId ? (parties.makers.get(manufacturerId) ?? '') : '', batches: new Map() };
       groups.set(g.itemId, g);
-      const b = g.batches.get(p.batchNumber ?? '') ?? { batchNumber: p.batchNumber ?? '', expiryDate: p.expiryDate ?? '', packages: [] };
-      g.batches.set(b.batchNumber, b);
-      b.packages.push(pkgView(p, items, st));
+      const b = g.batches.get(p.batchNumber ?? '') ?? { batchNumber: p.batchNumber ?? '', expiryDate: p.expiryDate ?? '', supplierId: bsupId, supplier: bsupName, packages: [] };
+      g.batches.set(p.batchNumber, b);
+      b.packages.push(pkgView(p, items, st, parties));
     });
     return [...groups.values()]
       .map(g => {
@@ -166,10 +203,17 @@ export const receiveGoods = publicFn({ method: 'POST', description: 'Registers i
   .validator(
     base.extend({
       itemId: z.string().optional(),
-      newItem: z.object({ name: z.string().min(2), category: z.string(), unit: z.string(), minStock: z.number().min(0), withdrawalDays: z.number().min(0), storage: z.string() }).optional(),
+      newItem: z
+        .object({
+          name: z.string().min(2), category: z.string(), unit: z.string(), minStock: z.number().min(0), withdrawalDays: z.number().min(0), storage: z.string(),
+          manufacturerId: z.string().optional(), supplierId: z.string().optional(), controlled: z.boolean().optional(), coldChain: z.boolean().optional(),
+          form: z.string().max(80).optional(), strength: z.string().max(80).optional(),
+        })
+        .optional(),
       batchNumber: z.string().min(1),
       expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
       supplier: z.string().optional(),
+      supplierId: z.string().optional(),
       count: z.number().int().min(1).max(500),
     }),
   )
@@ -182,7 +226,7 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
   .validator(z.object({ token: z.string(), code: z.string() }))
   .handler(async ({ data }) => {
     const { locs, allowed, staff } = await requireStaff(data.token);
-    const [items, st] = await Promise.all([itemsById(), getSettings()]);
+    const [items, st, parties] = await Promise.all([itemsById(), getSettings(), loadParties()]);
     const raw = normDigits(data.code).trim();
     const code = await verifyCode(raw);
     const boxNo = parseBox(code);
@@ -193,7 +237,7 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
       const records = await fetchAll(offset => zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 2000, offset }));
       return {
         kind: 'box' as const,
-        box: { id: b.id, code: await signCode(boxCodeOf(b.boxNo)), status: b.status ?? 'pack', from: locName(locs, b.fromLocationId), to: locName(locs, b.toLocationId), sentAt: b.sentAt ?? '', receivedAt: b.receivedAt ?? '', packages: records.map(p => pkgView(p, items, st)) },
+        box: { id: b.id, code: await signCode(boxCodeOf(b.boxNo)), status: b.status ?? 'pack', from: locName(locs, b.fromLocationId), to: locName(locs, b.toLocationId), sentAt: b.sentAt ?? '', receivedAt: b.receivedAt ?? '', packages: records.map(p => pkgView(p, items, st, parties)) },
       };
     }
     if (code.startsWith('B-')) {
@@ -211,7 +255,7 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
           itemName: items.get(records[0].itemId ?? '')?.name ?? '—',
           expiryDate: records[0].expiryDate ?? '',
           recalled: records.some(r => r.recallFlag),
-          packages: records.filter(p => seesAll(staff) || allowedIds.includes(p.locationId ?? '')).map(p => ({ ...pkgView(p, items, st), locationName: locName(locs, p.locationId) })),
+          packages: records.filter(p => seesAll(staff) || allowedIds.includes(p.locationId ?? '')).map(p => ({ ...pkgView(p, items, st, parties), locationName: locName(locs, p.locationId) })),
         },
       };
     }
@@ -223,7 +267,7 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
     const transferTargets = loc ? groupOf(loc, locs).filter(l => l.id !== loc.id && l.active).map(l => ({ id: l.id, name: l.name })) : [];
     return {
       kind: 'package' as const,
-      pkg: { ...pkgView(p, items, st), locationName: locName(locs, p.locationId), transferTargets, inMyLocations: allowed.some(l => l.id === p.locationId) },
+      pkg: { ...pkgView(p, items, st, parties), locationName: locName(locs, p.locationId), transferTargets, inMyLocations: allowed.some(l => l.id === p.locationId) },
       history: ev.records.map(e => ({ id: e.id, text: e.text ?? '', staffName: e.staffName ?? '', createdAt: e.createdAt ?? '', location: locName(locs, e.locationId) })),
     };
   });
@@ -238,7 +282,8 @@ export const checkForUse = publicFn({ method: 'GET', description: 'Validates tha
     if (p.status === 'recalled' || p.recallFlag) throw new ZiteError('CONFLICT', 'این بسته فراخوان شده و مسدود است');
     if (p.status !== 'active') throw new ZiteError('CONFLICT', 'این بسته قابل خروج نیست');
     if (effStatus(p, st) === 'expired') throw new ZiteError('CONFLICT', 'بسته منقضی است و قابل مصرف نیست');
-    return pkgView(p, await itemsById(), st);
+    const [items, parties] = await Promise.all([itemsById(), loadParties()]);
+    return pkgView(p, items, st, parties);
   });
 
 const geoShape = z

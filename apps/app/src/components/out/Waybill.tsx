@@ -39,15 +39,15 @@ export function Waybill({ shipmentId, reprint, onClose }: { shipmentId: string; 
         </header>
         <div className="overflow-x-auto">
           <table className="mt-3 w-full text-sm">
-            <thead><tr className="border-b border-border text-right"><th className="py-1">دارو</th><th>شرکت</th><th>بچ</th><th>انقضا</th><th>تعداد</th></tr></thead>
+            <thead><tr className="border-b border-border text-right"><th className="py-1">دارو</th><th>شرکت سازنده</th><th>بچ</th><th>تامین‌کننده</th><th>انقضا</th><th>تعداد</th></tr></thead>
             <tbody>
               {d.lines.map(l => (
                 <tr key={l.item + l.batch} className="border-b border-border/60">
-                  <td className="py-1">{l.item}</td><td>{l.maker || '—'}</td><td dir="ltr" className="font-mono">{l.batch}</td><td>{isoToJalali(l.expiry)}</td><td>{fa(l.count)}</td>
+                  <td className="py-1">{l.item}</td><td>{l.maker || '—'}</td><td dir="ltr" className="font-mono">{l.batch}</td><td>{l.supplier || '—'}</td><td>{isoToJalali(l.expiry)}</td><td>{fa(l.count)}</td>
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr><td colSpan={4} className="py-1 font-semibold">جمع بسته‌ها</td><td className="font-semibold">{fa(d.total)}</td></tr></tfoot>
+            <tfoot><tr><td colSpan={5} className="py-1 font-semibold">جمع بسته‌ها</td><td className="font-semibold">{fa(d.total)}</td></tr></tfoot>
           </table>
         </div>
         <div className="mt-8 grid grid-cols-2 gap-6 text-sm"><div>امضای فرستنده:</div><div>امضای گیرنده:</div></div>

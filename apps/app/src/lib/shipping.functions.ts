@@ -249,21 +249,20 @@ export const getWaybill = publicFn({ method: 'GET', description: 'Printable wayb
     const b = await zite.shipments.findOne({ id: data.shipmentId });
     if (!b || (b.fromLocationId !== loc!.id && b.toLocationId !== loc!.id)) throw new ZiteError('NOT_FOUND', 'حواله پیدا نشد');
     const [records, items] = await Promise.all([fetchAll(offset => zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 2000, offset })), itemsById()]);
-    const lines = new Map<string, { item: string; maker: string; batch: string; expiry: string; count: number }>();
+    const lines = new Map<string, { item: string; maker: string; supplier: string; batch: string; expiry: string; count: number }>();
     for (const p of records) {
       const k = `${p.itemId}|${p.batchNumber}`;
       const it = items.get(p.itemId ?? '');
-      const l = lines.get(k) ?? { item: it?.name ?? '—', maker: '', batch: p.batchNumber ?? '', expiry: p.expiryDate ?? '', count: 0 };
+      const l = lines.get(k) ?? { item: it?.name ?? '—', maker: '', supplier: '', batch: p.batchNumber ?? '', expiry: p.expiryDate ?? '', count: 0 };
       l.count++;
       lines.set(k, l);
     }
-    const makerIds = [...new Set(records.map(p => items.get(p.itemId ?? '')?.manufacturerId).filter(Boolean))] as string[];
-    if (makerIds.length) {
-      const { records: makers } = await zite.manufacturers.findAll({ limit: 2000, fields: ['name'] });
-      for (const [k, l] of lines) {
-        const mid = items.get(k.split('|')[0])?.manufacturerId;
-        l.maker = makers.find(m => m.id === mid)?.name ?? '';
-      }
+    const [makers, sups, batches] = await Promise.all([zite.manufacturers.findAll({ limit: 2000 }), zite.suppliers.findAll({ limit: 2000 }), zite.batches.findAll({ limit: 2000 })]);
+    for (const [k, l] of lines) {
+      const sample = records.find(p => `${p.itemId}|${p.batchNumber}` === k);
+      l.maker = makers.records.find(m => m.id === items.get(k.split('|')[0])?.manufacturerId)?.name ?? '';
+      const batch = (sample?.batchId ? batches.records.find(b => b.id === sample.batchId) : undefined) ?? batches.records.find(b => b.itemId === sample?.itemId && b.batchNumber === sample?.batchNumber);
+      l.supplier = (batch?.supplierId ? (sups.records.find(s => s.id === batch.supplierId)?.name ?? '') : '') || batch?.supplier || '';
     }
     if (data.reprint) await logEvent(staff, { type: 'label_reprint', summary: `چاپ مجدد حواله ${waybillOf(b.boxNo, b.sentAt || b.createdAt)}`, locationId: loc!.id });
     return {

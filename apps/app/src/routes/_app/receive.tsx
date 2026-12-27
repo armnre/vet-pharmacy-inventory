@@ -1,13 +1,14 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { useDraft } from '../../lib/useDraft';
-import { FileText, Inbox, Package, QrCode } from 'lucide-react';
+import { Factory, FileText, Inbox, Package, Plus, QrCode } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { getCatalog, receiveGoods } from '../../lib/ops.functions';
+import { listManufacturers, listSuppliers, quickAddSupplier } from '../../lib/procurement.functions';
 import { useSession } from '../../lib/session';
 import { jalaliToIso, jalaliToday, normDigits, todayIso, fa } from '../../lib/jalali';
 import { JalaliPicker } from '../../components/JalaliPicker';
@@ -17,6 +18,7 @@ import { PackagePlus } from 'lucide-react';
 import { RoleGate } from '../../components/RoleGate';
 import { Segmented } from '../../components/Segmented';
 import { InvoiceReceive } from '../../components/invoice/InvoiceReceive';
+import { NewItemDialog, emptyNewItemDraft, intOf, normNewItemDraft, type NewItemDraft } from '../../components/invoice/NewItemDialog';
 import { InboundTab } from '../../components/out/InboundTab';
 import { getShipping } from '../../lib/shipping.functions';
 
@@ -66,15 +68,39 @@ function SingleReceive() {
   const { q } = useSession();
   const qc = useQueryClient();
   const catalog = useQuery({ queryKey: ['items', 'catalog'], queryFn: () => getCatalog({ data: { token: q.token } }) });
+  const sups = useQuery({ queryKey: ['suppliers'], queryFn: () => listSuppliers({ data: { token: q.token } }) });
+  const makersQ = useQuery({ queryKey: ['manufacturers'], queryFn: () => listManufacturers({ data: { token: q.token } }) });
   const [itemId, setItemId] = useDraft(`single-item:${q.loc}`, '');
-  const [nw, setNw] = useDraft(`single-new:${q.loc}`, { name: '', category: '', unit: '', minStock: '', withdrawalDays: '', storage: '' });
+  const [nwRaw, setNwRaw] = useDraft<NewItemDraft>(`single-new:${q.loc}`, emptyNewItemDraft());
+  // Stable reference: the dialog re-seeds its state when this prop changes, so a fresh object each render would wipe quick-added choices.
+  const nw = useMemo(() => normNewItemDraft(nwRaw), [nwRaw]);
   const [batch, setBatch, clearBatch] = useDraft(`single-batch:${q.loc}`, '');
-  const [supplier, setSupplier] = useDraft(`single-supplier:${q.loc}`, '');
+  const [supplierDraft, setSupplierId] = useDraft(`single-supplier:${q.loc}`, '');
   const [count, setCount, clearCount] = useDraft(`single-count:${q.loc}`, '1');
   const today = jalaliToday();
   const [date, setDate] = useState<[number, number, number]>([today[0] + 1, today[1], today[2]]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [result, setResult] = useState<Awaited<ReturnType<typeof receiveGoods>> | null>(null);
+  const [newOpen, setNewOpen] = useState(false);
+  const [qSup, setQSup] = useState(false);
+  const [qSupName, setQSupName] = useState('');
+  // A draft saved before suppliers were a select holds a free-text name; only accept real ids.
+  const supId = (sups.data ?? []).some(s => s.id === supplierDraft) ? supplierDraft : '';
+  const makerName = (id: string) => (makersQ.data ?? []).find(m => m.id === id)?.name ?? '';
+  const selItem = catalog.data?.find(i => i.id === itemId);
+  const selMaker = makerName(selItem?.manufacturerId ?? '');
+
+  const addSup = useMutation({
+    mutationFn: (name: string) => quickAddSupplier({ data: { token: q.token, name } }),
+    onSuccess: r => {
+      toast.success(r.existing ? 'این تأمین‌کننده از قبل بود و انتخاب شد.' : 'تأمین‌کننده اضافه شد.');
+      setSupplierId(r.id);
+      setQSup(false);
+      setQSupName('');
+      return qc.invalidateQueries({ queryKey: ['suppliers'] });
+    },
+    onError: e => toast.error(e.message),
+  });
 
   const save = useMutation({
     mutationFn: (v: Parameters<typeof receiveGoods>[0]['data']) => receiveGoods({ data: v }),
@@ -94,19 +120,30 @@ function SingleReceive() {
     if (!p.success) p.error.issues.forEach(i => (errs[String(i.path[0])] = i.message));
     const isNew = itemId === 'new';
     if (!itemId) errs.item = 'دارو را انتخاب کنید';
-    if (isNew && nw.name.trim().length < 2) errs.name = 'نام دارو را وارد کنید';
+    if (isNew) {
+      if (nw.name.trim().length < 2) errs.name = 'نام دارو را وارد کنید';
+      if (!nw.manufacturerId) errs.maker = 'شرکت سازنده را انتخاب کنید';
+    }
     const iso = jalaliToIso(...date);
     if (!iso) errs.date = 'این تاریخ در تقویم وجود ندارد';
     else if (iso < todayIso()) errs.date = 'تاریخ انقضا گذشته است';
     setErrors(errs);
     if (Object.keys(errs).length) return;
+    const sup = (sups.data ?? []).find(s => s.id === supId);
     save.mutate({
       ...q,
       itemId: isNew ? undefined : itemId,
-      newItem: isNew ? { name: nw.name.trim(), category: nw.category, unit: nw.unit, storage: nw.storage, minStock: num(nw.minStock), withdrawalDays: num(nw.withdrawalDays) } : undefined,
+      newItem: isNew
+        ? {
+            name: nw.name.trim(), category: nw.category, unit: nw.unit, storage: nw.storage, minStock: intOf(nw.minStock), withdrawalDays: intOf(nw.withdrawalDays),
+            manufacturerId: nw.manufacturerId, supplierId: nw.supplierId || undefined, controlled: nw.controlled, coldChain: nw.coldChain,
+            form: nw.form || undefined, strength: nw.strength || undefined,
+          }
+        : undefined,
       batchNumber: batch.trim(),
       expiryDate: iso!,
-      supplier,
+      supplier: sup?.name,
+      supplierId: supId || undefined,
       count: num(count),
     });
   };
@@ -119,7 +156,19 @@ function SingleReceive() {
       <div className="no-print space-y-1.5 rounded-3xl border border-border/60 bg-card p-4 shadow-sm sm:p-6">
         <p className="text-caption text-muted-foreground">پیش‌نویس این فرم در همین مرورگر نگه داشته می‌شود.</p>
         {label('دارو', 'r-item')}
-        <select id="r-item" className={`${field} w-full border-input bg-card px-3`} value={itemId} onChange={e => setItemId(e.target.value)}>
+        <select
+          id="r-item"
+          className={`${field} w-full border-input bg-card px-3`}
+          value={itemId}
+          onChange={e => {
+            const v = e.target.value;
+            setItemId(v);
+            if (v === 'new') {
+              if (!nwRaw?.name && !nwRaw?.manufacturerId) setNwRaw(normNewItemDraft(nwRaw, supId));
+              setNewOpen(true);
+            }
+          }}
+        >
           <option value="">انتخاب کنید…</option>
           {catalog.data?.filter(i => i.active).map(i => (
             <option key={i.id} value={i.id}>
@@ -129,25 +178,47 @@ function SingleReceive() {
           <option value="new">+ تعریف داروی جدید</option>
         </select>
         {err('item')}
-        {itemId === 'new' && (
-          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-secondary/60 p-3">
-            <Input className={`${field} col-span-2`} placeholder="نام دارو" value={nw.name} onChange={e => setNw({ ...nw, name: e.target.value })} />
-            <Input className={field} placeholder="دسته (مثلاً واکسن)" value={nw.category} onChange={e => setNw({ ...nw, category: e.target.value })} />
-            <Input className={field} placeholder="واحد (ویال ۵۰ میلی)" value={nw.unit} onChange={e => setNw({ ...nw, unit: e.target.value })} />
-            <Input className={field} inputMode="numeric" placeholder="حداقل موجودی" value={nw.minStock} onChange={e => setNw({ ...nw, minStock: e.target.value })} />
-            <Input className={field} inputMode="numeric" placeholder="منع مصرف (روز)" value={nw.withdrawalDays} onChange={e => setNw({ ...nw, withdrawalDays: e.target.value })} />
-            <Input className={`${field} col-span-2`} placeholder="شرایط نگهداری (مثلاً یخچال ۲ تا ۸)" value={nw.storage} onChange={e => setNw({ ...nw, storage: e.target.value })} />
+        {itemId === 'new' ? (
+          <div className="rounded-2xl bg-secondary/60 p-3">
+            <Button type="button" variant="outline" onClick={() => setNewOpen(true)} className="h-[52px] w-full justify-between rounded-2xl">
+              <span className="min-w-0 flex-1 truncate text-right text-sm">
+                {nw.name ? `${nw.name}${makerName(nw.manufacturerId) ? ` · ${makerName(nw.manufacturerId)}` : ''}` : 'قلم جدید: نام و شرکت سازنده…'}
+              </span>
+              <span className="shrink-0 text-xs font-semibold text-primary">{nw.name ? 'ویرایش' : 'تعریف'}</span>
+            </Button>
+            <p className="mt-2 text-xs text-muted-foreground">شرکت سازنده (برند) ویژگی خود دارو است و برای قلم جدید الزامی است.</p>
             {err('name')}
+            {err('maker')}
           </div>
-        )}
+        ) : itemId ? (
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Factory className="h-4 w-4 shrink-0" aria-hidden /> شرکت سازنده: {selMaker || 'تعیین نشده (از کاتالوگ داروها تنظیم کنید)'}
+          </p>
+        ) : null}
         {label('شماره بچ', 'r-batch')}
         <Input id="r-batch" dir="ltr" className={`${field} text-left font-mono uppercase`} value={batch} onChange={e => setBatch(e.target.value)} placeholder="OX-2291" />
         {err('batchNumber')}
         {label('تاریخ انقضا (شمسی)')}
         <JalaliPicker value={date} onChange={setDate} years={Array.from({ length: 9 }, (_, k) => today[0] + k)} />
         {err('date')}
-        {label('تأمین‌کننده (اختیاری)', 'r-supplier')}
-        <Input id="r-supplier" className={field} value={supplier} onChange={e => setSupplier(e.target.value)} />
+        {label('تأمین‌کننده (فروشنده، اختیاری)', 'r-supplier')}
+        <div className="flex gap-2">
+          <select id="r-supplier" className={`${field} min-w-0 flex-1 border-input bg-card px-3`} value={supId} onChange={e => setSupplierId(e.target.value)}>
+            <option value="">بدون تأمین‌کننده</option>
+            {sups.data?.filter(s => s.active || s.id === supId).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <Button type="button" variant="outline" className="h-[52px] shrink-0 rounded-2xl px-3" onClick={() => setQSup(v => !v)}>
+            <Plus className="h-4 w-4" /> تأمین‌کننده
+          </Button>
+        </div>
+        {qSup && (
+          <div className="mt-2 flex gap-2 rounded-2xl bg-secondary/60 p-2">
+            <Input aria-label="نام تأمین‌کننده جدید" className={`${field} min-w-0 flex-1 bg-card`} placeholder="نام تأمین‌کننده جدید" value={qSupName} onChange={e => setQSupName(e.target.value)} />
+            <Button type="button" className="h-[52px] shrink-0 rounded-2xl" disabled={qSupName.trim().length < 2 || addSup.isPending} onClick={() => addSup.mutate(qSupName.trim())}>
+              {addSup.isPending ? '…' : 'افزودن'}
+            </Button>
+          </div>
+        )}
         {label('تعداد بسته', 'r-count')}
         <Input id="r-count" className={field} inputMode="numeric" value={count} onChange={e => setCount(e.target.value)} />
         {err('count')}
@@ -155,6 +226,19 @@ function SingleReceive() {
           <QrCode className="h-5 w-5" /> {save.isPending ? 'در حال ثبت…' : 'ثبت ورود و ساخت QR'}
         </Button>
       </div>
+      <NewItemDialog
+        open={newOpen}
+        onOpenChange={setNewOpen}
+        initial={nw}
+        defaultSupplierId={supId}
+        idPrefix="sn"
+        onSave={d => {
+          setNwRaw(d);
+          setItemId('new');
+          setErrors(prev => ({ ...prev, name: '', maker: '' }));
+          setNewOpen(false);
+        }}
+      />
       {result && <LabelSheet {...result} />}
     </div>
   );

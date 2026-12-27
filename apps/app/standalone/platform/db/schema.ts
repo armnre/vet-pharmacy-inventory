@@ -150,6 +150,8 @@ export type ItemsRecordType = {
   controlled?: boolean;
   coldChain?: boolean;
   supplierId?: string;
+  form?: string;
+  strength?: string;
 };
 
 /** What you may write when creating or updating a record in the "Items" table. */
@@ -169,6 +171,8 @@ export type ItemsRecordInput = {
   controlled?: string | boolean | null;
   coldChain?: string | boolean | null;
   supplierId?: string | null;
+  form?: string | null;
+  strength?: string | null;
 };
 
 export type SuppliersRecordType = { id: string; name?: string; phone?: string; contact?: string; notes?: string; active?: boolean; createdAt?: string };
@@ -195,6 +199,7 @@ export type BatchesRecordType = {
   /** "Expiry Date". Date-only field (YYYY-MM-DD string), null when unset, display as "local" format */
   expiryDate?: string;
   supplier?: string;
+  supplierId?: string;
   recalled?: boolean;
 };
 
@@ -204,6 +209,7 @@ export type BatchesRecordInput = {
   itemId: string | null;
   expiryDate: string | Date | null;
   supplier: string | null;
+  supplierId?: string | null;
   recalled: string | boolean | null;
 };
 
@@ -606,13 +612,16 @@ export const TABLES = {
     "maxStock": "number",
     "controlled": "boolean",
     "coldChain": "boolean",
-    "supplierId": "text"
+    "supplierId": "text",
+    "form": "text",
+    "strength": "text"
   },
   "Batches": {
     "batchNumber": "text",
     "itemId": "text",
     "expiryDate": "text",
     "supplier": "text",
+    "supplierId": "text",
     "recalled": "boolean"
   },
   "Packages": {

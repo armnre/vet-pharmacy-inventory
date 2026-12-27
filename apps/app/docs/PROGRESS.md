@@ -47,6 +47,36 @@
 ### روی گوشی واقعی آزموده نشده
 دوربین/فوکوس/نور/لرزش واقعی و مرورگرهای داخل‌برنامه (تلگرام، ایتا، بله، اینستاگرام) فقط کاربر با جدول `docs/QA-DEVICES.md` می‌تواند تأیید کند. تا آن زمان بخش A روی دستگاه واقعی «تاییدنشده» است.
 
+## مگاپرامپت ۴ — PR-2: بخش B (تفکیک «شرکت سازنده» از «تامین‌کننده» در ورود کالا) — شاخه‌ی `fix/manufacturer-supplier-receive`
+
+این شاخه روی `fix/qr-scanner-layers-diagnostics` (PR-1 / PR #19) سوار شده (stacked) چون هر دو `routeTree.gen.ts` و `docs/` را تغییر می‌دهند. محیط مدرک: build تولید (`npm run build:node`) روی سرور Node، PostgreSQL 18.7 / 14.25 محلی، Chromium 147، پشت پراکسی CSP. اسکرین‌شات‌ها: `docs/screenshots/pr2/` (۲۰ فایل، موبایل + دسکتاپ).
+
+| کار | وضعیت | مدرک |
+|---|---|---|
+| B1 مدل داده: `Items.form`/`strength` و `Batches.supplierId` | **انجام شد** | مهاجرت `015_batch_supplier_id.sql` (ستون‌ها + ایندکس + backfill نام تامین‌کننده‌ی متنی بچ‌های قدیمی به `Suppliers` با تطبیق دقیقِ trim و بی‌توجه به بزرگی/کوچکی حروف)؛ `standalone/platform/db/schema.ts` هم‌گام؛ `tests/unit/standalone-schema.test.ts` سبز. `Batches.supplier` متنی برای نمایش/سازگاری حفظ شد. |
+| B2 ثبت داروی جدید در ورود کالا (تک‌تک/فاکتور) | **انجام شد** | `NewItemDialog.tsx` (مشترک تک‌تک و فاکتور) با انتخاب/افزودن سریع شرکت سازنده، افزودن سریع تامین‌کننده در سربرگ، فیلد فرم/قدرت؛ «شرکت سازنده» برای داروی جدید اجباری است (`checkLine`، `invoices.functions.ts`، `importCatalog`). `tests/api/manufacturer-supplier.test.ts`. |
+| B3 ورود کالا با فاکتور چندردیفی | **انجام شد** | `InvoiceReceive.tsx`/`LineRow.tsx`: تامین‌کننده در سربرگ فاکتور (فروشنده‌ی همین بچ‌ها)، سازنده برای هر ردیف؛ «تامین‌کننده‌ی پیش‌فرض دارو» فقط پیشنهاد است و هرگز فروشنده‌ی بچ ذخیره نمی‌شود (تست `receiveGoods: the drug default supplier …`). `receiveLine` تنها مسیر نوشتن است؛ بچ قدیمی بدون `supplierId` در نخستین دریافت از تامین‌کننده‌ی شناخته‌شده لینک می‌شود. |
+| B4 نمایش و گزارش‌ها | **انجام شد** | `stock.tsx`: فیلترهای جدا `فیلتر شرکت سازنده`/`فیلتر تامینکننده`، نمایش «شرکت سازنده» و «تامینکننده» هر بچ، ستون‌های خروجی Excel؛ `reports.tsx`: دو نوع گزارش جدید «موجودی بر اساس شرکت» و «خرید از هر تامین‌کننده» با فیلتر جدا. اسکرین‌شات‌های `stock-filter-maker-supplier-*`, `report-stock-by-manufacturer-*`, `report-supplier-purchases-*`. |
+| B5 برچسب، حواله و ورود از فایل | **انجام شد** | برچسب فقط شرکت سازنده را چاپ می‌کند (`labelMeta` سازنده از دارو، تامین‌کننده از بچ)؛ حواله: `maker` و `supplier` جدا؛ صفحه‌ی `/more/import` (`more/import.tsx` + `import.functions.ts`): ورود کاتالوگ (حداکثر ۲۰۰۰ ردیف) و ورود کالا (حداکثر ۵۰۰ ردیف) از xlsx/xls/csv با خواندن در مرورگر، پیش‌نمایش، اعتبارسنجی فارسی، افزودن خودکار سازنده/تامین‌کننده با نام یکسان‌سازی‌شده (ي/ك عربی، فاصله‌های اضافه)، نتیجه‌ی جزئی، سقف حجم فایل ۸ مگابایت. `e2e/manufacturer-supplier.spec.ts` + `src/lib/excel.ts` (`readSheet`). |
+
+### خروجی‌های واقعی PR-2
+- مهاجرت‌ها روی پایگاه تازه: `15 migration(s) applied` (شامل `015_batch_supplier_id.sql`) روی PG 18.7 و 14.25.
+- `vitest` (واحد + API) روی پایگاه تازه‌ی PG 18.7: **174/174** در ۲۴ فایل؛ PG 14.25: **174/174** در ۲۴ فایل (`tests/api/manufacturer-supplier.test.ts` ۱۱ تست). لاگ‌ها: `.pgtest/vitest-pr2-pg55418.log`, `.pgtest/vitest-pr2-pg55414.log` (خارج از ریپو).
+- Playwright کامل (موبایل + دسکتاپ، یک worker، پشت CSP واقعی، پایگاه تازه + seed، با `PUBLIC_BASE_URL=http://127.0.0.1:3000` تا تست QR لینکی هم اجرا شود): **۴۱ موفق، ۹ رد عمدی، ۰ ناموفق** (`7.3m`؛ شامل تست «برچسب QR لینکی» که این بار با `PUBLIC_BASE_URL=http://127.0.0.1:3000` اجرا شد و پاس شد؛ `E2E_EXIT=0`).
+- `eslint` روی همه‌ی فایل‌های تغییرکرده: بدون خطا. `npm run build:node`: exit 0.
+- اسکرین‌شات‌ها: `docs/screenshots/pr2/` — `import-page`, `import-preview`, `import-result`, `invoice-filled`, `invoice-labels`, `invoice-new-item-dialog`, `report-stock-by-manufacturer`, `report-supplier-purchases`, `single-labels`, `stock-filter-maker-supplier` (هرکدام موبایل + دسکتاپ).
+
+### باگ‌های واقعی که PR-2 پیدا کرد
+1. در `src/routes/_app/receive.tsx` مقدار `normNewItemDraft(nwRaw)` در هر رندر با شیء تازه ساخته می‌شد و دیالوگ داروی جدید را دوباره seed می‌کرد (ورودی‌های کاربر پاک می‌شد)؛ با `useMemo` رفع شد.
+2. نام پیش‌فرض تامین‌کننده‌ی دارو (`newItem.supplierId`) به‌عنوان فروشنده‌ی بچ ذخیره می‌شد، در حالی که تامین‌کننده‌ی هر بچ باید از سربرگ همان ورود بیاید؛ در `receive.server.ts` رفع و تست رگرسیون اضافه شد.
+3. انتخاب فایل بسیار بزرگ در صفحه‌ی ورود از فایل می‌توانست مرورگر را قفل کند؛ سقف ۸ مگابایت پیش از خواندن فایل اضافه شد.
+
+### آزموده‌نشده و ریسک‌های PR-2
+- فایل‌های واقعی `.xls` (BIFF) و CSV با کدگذاری غیر UTF-8 در مرورگر آزموده نشده (xlsx فقط CSV ساده/UTF-8 و xlsx آزموده شد).
+- چاپ فیزیکی برچسب/حواله با پرینتر واقعی آزموده نشده (فقط رندر در مرورگر و دیکود QR).
+- سقف ۸ مگابایت فقط در سمت مرورگر است؛ سقف تعداد ردیف (۲۰۰۰/۵۰۰) سمت سرور اعمال می‌شود.
+- `importCatalog`/`importBulkReceipt` ردیف‌ها را یکی‌یکی می‌نویسند؛ برای فایل‌های نزدیک به سقف ممکن است طول بکشد (بدون timeout تست نشده).
+
 ## مگاپرامپت ۳ — وضعیت با مدرک (۱۴۰۵/۰۹/۲۹)
 
 محیط اجرای مدارک: sandbox، PostgreSQL **18.7** و **14.25** (embedded-postgres)، Chromium 147 (Playwright 1.59)، build تولید (`npm run build:node`) پشت پراکسی‌ای که CSP را **از خودِ** `deploy/nginx/vet-pharmacy-common.conf` می‌خواند (`e2e/support/csp-proxy.mjs`).

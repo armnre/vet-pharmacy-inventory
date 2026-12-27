@@ -42,7 +42,7 @@ export const getReprintLabels = publicFn({ method: 'GET', description: 'Builds Q
       [...byBatch.entries()].map(async ([batchId, list]) => {
         const batch = batchId ? await zite.batches.findOne({ id: batchId }) : undefined;
         const item = await zite.items.findOne({ id: list[0].itemId ?? '' });
-        const meta = await labelMeta(list[0].itemId, batch?.supplier);
+        const meta = await labelMeta(list[0].itemId, batch?.supplier, batch?.supplierId);
         return {
           itemName: item?.name ?? '—',
           batchNumber: list[0].batchNumber ?? '',

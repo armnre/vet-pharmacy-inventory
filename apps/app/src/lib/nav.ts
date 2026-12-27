@@ -1,7 +1,7 @@
 import {
   Activity, BarChart3, Bell, Boxes, ClipboardList, Factory, Home, KeyRound, Map as MapIcon, MapPin, Menu, PackageCheck, PackageMinus,
   PackagePlus, Pill, Printer, Radius, Receipt, ScanLine, Send, Settings2, ShieldAlert, ShoppingCart, SlidersHorizontal,
-  Syringe, Thermometer, Truck, UserCog, Users, Warehouse, type LucideIcon,
+  Syringe, Thermometer, Truck, Upload, UserCog, Users, Warehouse, type LucideIcon,
 } from 'lucide-react';
 import type { Role } from './constants';
 
@@ -54,6 +54,7 @@ export const PAGES: NavPage[] = [
   { key: 'suppliers', to: '/more/suppliers', title: 'تأمین‌کنندگان', desc: 'شرکت‌های پخش و فروشندگان', icon: Truck, category: 'supply', roles: STAFF },
   { key: 'manufacturers', to: '/more/manufacturers', title: 'شرکت‌های سازنده', desc: 'برند دارو', icon: Factory, category: 'supply', roles: STAFF },
   { key: 'items', to: '/more/items', title: 'فهرست داروها', desc: 'حداقل موجودی، نگهداری و دوره‌ی منع مصرف', icon: Pill, category: 'supply', roles: MANAGERS, keywords: 'کاتالوگ' },
+  { key: 'import', to: '/more/import', title: 'ورود از فایل', desc: 'ورود گروهی کاتالوگ و بچ‌ها از اکسل یا CSV با ستون شرکت سازنده و تامین‌کننده', icon: Upload, category: 'supply', roles: MANAGERS, keywords: 'اکسل csv ایمپورت دسته‌ای کاتالوگ' },
 
   { key: 'reports', to: '/more/reports', title: 'گزارش‌ها', desc: 'گزارش موجودی، گردش، انقضا و خروجی اکسل', icon: BarChart3, category: 'reports', roles: STAFF, keywords: 'اکسل' },
   { key: 'notifications', to: '/more/notifications', title: 'اعلان‌ها', desc: 'کمبود، انقضای نزدیک و دمای یخچال', icon: Bell, category: 'reports', roles: ALL, keywords: 'هشدار' },
