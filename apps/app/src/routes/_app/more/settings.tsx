@@ -15,6 +15,7 @@ import { fa } from '../../../lib/jalali';
 import { BackHeader } from '../../../components/BackHeader';
 import { RoleGate, ListSkeleton } from '../../../components/RoleGate';
 import { Section } from '../../../components/ui-bits';
+import { SAMPLE_BATCH_QR, SAMPLE_PACKAGE_QR, qrLevelFor, qrMinSizeMm, qrSideMm } from '../../../lib/qr-geometry';
 
 export const Route = createFileRoute('/_app/more/settings')({
   component: () => (
@@ -133,6 +134,8 @@ function SettingsPage() {
           {num('labelHeightMm', 'ارتفاع برچسب (میلی‌متر)', 'پیش‌فرض ۳۰.')}
           {num('labelColumns', 'تعداد ستون در چاپ A4', 'پیش‌فرض ۴.')}
           {toggle('labelShowManufacturer', 'نمایش شرکت سازنده روی برچسب', 'نام برند دارو زیر نام دارو چاپ می‌شود.')}
+          {toggle('qrAsLink', 'QR به‌صورت لینک', 'به‌جای کد کوتاه، نشانی کامل صفحهٔ اسکن چاپ می‌شود: PUBLIC_BASE_URL/q/<کد>. با دوربین معمولی گوشی هم باز می‌شود و کد داخل لینک همان کد امضاشده است. نیازمند تنظیم PUBLIC_BASE_URL روی سرور است؛ اگر خالی باشد کد کوتاه چاپ می‌شود.')}
+          <LabelSizeHint w={form.labelWidthMm} h={form.labelHeightMm} columns={form.labelColumns} />
         </Section>
 
         <Section title="فیلم مصرف و آرشیو">
@@ -154,6 +157,26 @@ function SettingsPage() {
           <SlidersHorizontal className="h-3.5 w-3.5" /> تغییرات در لاگ ممیزی ثبت می‌شود · {fa(form.nearDays)}/{fa(form.criticalDays)} روز انقضا
         </p>
       </div>
+    </div>
+  );
+}
+
+/** A4 — live size preview: warns right in the settings when the chosen label size makes the QR too small to scan. */
+function LabelSizeHint({ w, h, columns }: { w: number; h: number; columns: number }) {
+  const mm = (v: number) => fa(String(v).replace('.', '٫'));
+  const side = qrSideMm('roll', w, h);
+  const sideA4 = qrSideMm('a4', w, h, columns);
+  const needPkg = qrMinSizeMm(SAMPLE_PACKAGE_QR, qrLevelFor(side));
+  const needBatch = qrMinSizeMm(SAMPLE_BATCH_QR, qrLevelFor(side));
+  const need = Math.max(needPkg, needBatch);
+  const bad = side + 0.05 < need;
+  const badA4 = sideA4 + 0.05 < need;
+  return (
+    <div role={bad || badA4 ? 'alert' : 'status'} className={`rounded-2xl border p-4 text-xs leading-6 shadow-sm ${bad || badA4 ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-border/70 bg-card text-muted-foreground'}`}>
+      <b className="block text-sm text-foreground">اندازهٔ QR در این تنظیمات (پیش‌نمایش)</b>
+      برچسب {fa(w)}×{fa(h)} میلی‌متر: مربع QR {mm(side)} میلی‌متر · چاپ A4 با {fa(columns)} ستون: مربع QR {mm(sideA4)} میلی‌متر.
+      برای اسکن مطمئن، هر خانهٔ QR باید حداقل ۰٫۴ میلی‌متر باشد: برای کد بسته حداقل {mm(needPkg)} و برای کد بچ حداکثر {mm(needBatch)} میلی‌متر لازم است.
+      {(bad || badA4) && <span className="mt-1 block font-semibold text-amber-900">در این اندازه ممکن است خوانده نشود؛ اندازهٔ برچسب را بزرگ‌تر یا تعداد ستون‌های A4 را کم کنید.</span>}
     </div>
   );
 }

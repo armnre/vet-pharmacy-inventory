@@ -13,6 +13,10 @@ describe('scanner errors', () => {
   });
   it('detects in-app browsers', () => {
     expect(isInAppBrowser('Mozilla/5.0 (Linux; Android 13; wv) Telegram-Android/10')).toBe(true);
+    expect(isInAppBrowser('Mozilla/5.0 (iPhone) Eitaa/1.0')).toBe(true);
+    expect(isInAppBrowser('Mozilla/5.0 (Linux; Android 13) Bale/2.1')).toBe(true);
+    expect(isInAppBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Instagram 300.0')).toBe(true);
     expect(isInAppBrowser('Mozilla/5.0 (iPhone) Version/17 Mobile Safari/604.1')).toBe(false);
+    expect(isInAppBrowser('Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/159.0 Mobile Safari/537.36')).toBe(false);
   });
 });

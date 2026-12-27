@@ -37,6 +37,7 @@
     "barcode-detector": "^2.2.10",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "jsqr": "^1.4.0",
     "leaflet": "^1.9.4",
     "leaflet.heat": "^1.0.1",
     "lucide-react": "^0.476.0",

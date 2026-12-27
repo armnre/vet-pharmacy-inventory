@@ -18,6 +18,7 @@ import { Route as AppOutRouteImport } from './routes/_app/out'
 import { Route as AppReceiveRouteImport } from './routes/_app/receive'
 import { Route as AppScanRouteImport } from './routes/_app/scan'
 import { Route as AppStockRouteImport } from './routes/_app/stock'
+import { Route as QCodeRouteImport } from './routes/q.$code'
 import { Route as AppMoreIndexRouteImport } from './routes/_app/more/index'
 import { Route as AppMoreApiKeysRouteImport } from './routes/_app/more/api-keys'
 import { Route as AppMoreColdChainRouteImport } from './routes/_app/more/cold-chain'
@@ -32,6 +33,7 @@ import { Route as AppMoreNotificationsRouteImport } from './routes/_app/more/not
 import { Route as AppMorePurchasingRouteImport } from './routes/_app/more/purchasing'
 import { Route as AppMoreReportsRouteImport } from './routes/_app/more/reports'
 import { Route as AppMoreRolesRouteImport } from './routes/_app/more/roles'
+import { Route as AppMoreScanDiagnosticsRouteImport } from './routes/_app/more/scan-diagnostics'
 import { Route as AppMoreSettingsRouteImport } from './routes/_app/more/settings'
 import { Route as AppMoreSuppliersRouteImport } from './routes/_app/more/suppliers'
 import { Route as AppMoreUsersRouteImport } from './routes/_app/more/users'
@@ -83,6 +85,11 @@ const AppStockRoute = AppStockRouteImport.update({
   id: '/stock',
   path: '/stock',
   getParentRoute: () => AppRoute,
+} as any)
+const QCodeRoute = QCodeRouteImport.update({
+  id: '/q/$code',
+  path: '/q/$code',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AppMoreIndexRoute = AppMoreIndexRouteImport.update({
   id: '/more/',
@@ -154,6 +161,11 @@ const AppMoreRolesRoute = AppMoreRolesRouteImport.update({
   path: '/more/roles',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMoreScanDiagnosticsRoute = AppMoreScanDiagnosticsRouteImport.update({
+  id: '/more/scan-diagnostics',
+  path: '/more/scan-diagnostics',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMoreSettingsRoute = AppMoreSettingsRouteImport.update({
   id: '/more/settings',
   path: '/more/settings',
@@ -199,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/receive': typeof AppReceiveRoute
   '/scan': typeof AppScanRoute
   '/stock': typeof AppStockRoute
+  '/q/$code': typeof QCodeRoute
   '/more/api-keys': typeof AppMoreApiKeysRoute
   '/more/cold-chain': typeof AppMoreColdChainRoute
   '/more/controlled': typeof AppMoreControlledRoute
@@ -212,6 +225,7 @@ export interface FileRoutesByFullPath {
   '/more/purchasing': typeof AppMorePurchasingRoute
   '/more/reports': typeof AppMoreReportsRoute
   '/more/roles': typeof AppMoreRolesRoute
+  '/more/scan-diagnostics': typeof AppMoreScanDiagnosticsRoute
   '/more/settings': typeof AppMoreSettingsRoute
   '/more/suppliers': typeof AppMoreSuppliersRoute
   '/more/users': typeof AppMoreUsersRoute
@@ -229,6 +243,7 @@ export interface FileRoutesByTo {
   '/receive': typeof AppReceiveRoute
   '/scan': typeof AppScanRoute
   '/stock': typeof AppStockRoute
+  '/q/$code': typeof QCodeRoute
   '/': typeof AppIndexRoute
   '/more/api-keys': typeof AppMoreApiKeysRoute
   '/more/cold-chain': typeof AppMoreColdChainRoute
@@ -243,6 +258,7 @@ export interface FileRoutesByTo {
   '/more/purchasing': typeof AppMorePurchasingRoute
   '/more/reports': typeof AppMoreReportsRoute
   '/more/roles': typeof AppMoreRolesRoute
+  '/more/scan-diagnostics': typeof AppMoreScanDiagnosticsRoute
   '/more/settings': typeof AppMoreSettingsRoute
   '/more/suppliers': typeof AppMoreSuppliersRoute
   '/more/users': typeof AppMoreUsersRoute
@@ -262,6 +278,7 @@ export interface FileRoutesById {
   '/_app/receive': typeof AppReceiveRoute
   '/_app/scan': typeof AppScanRoute
   '/_app/stock': typeof AppStockRoute
+  '/q/$code': typeof QCodeRoute
   '/_app/': typeof AppIndexRoute
   '/_app/more/api-keys': typeof AppMoreApiKeysRoute
   '/_app/more/cold-chain': typeof AppMoreColdChainRoute
@@ -276,6 +293,7 @@ export interface FileRoutesById {
   '/_app/more/purchasing': typeof AppMorePurchasingRoute
   '/_app/more/reports': typeof AppMoreReportsRoute
   '/_app/more/roles': typeof AppMoreRolesRoute
+  '/_app/more/scan-diagnostics': typeof AppMoreScanDiagnosticsRoute
   '/_app/more/settings': typeof AppMoreSettingsRoute
   '/_app/more/suppliers': typeof AppMoreSuppliersRoute
   '/_app/more/users': typeof AppMoreUsersRoute
@@ -296,6 +314,7 @@ export interface FileRouteTypes {
     | '/receive'
     | '/scan'
     | '/stock'
+    | '/q/$code'
     | '/more/api-keys'
     | '/more/cold-chain'
     | '/more/controlled'
@@ -309,6 +328,7 @@ export interface FileRouteTypes {
     | '/more/purchasing'
     | '/more/reports'
     | '/more/roles'
+    | '/more/scan-diagnostics'
     | '/more/settings'
     | '/more/suppliers'
     | '/more/users'
@@ -326,6 +346,7 @@ export interface FileRouteTypes {
     | '/receive'
     | '/scan'
     | '/stock'
+    | '/q/$code'
     | '/'
     | '/more/api-keys'
     | '/more/cold-chain'
@@ -340,6 +361,7 @@ export interface FileRouteTypes {
     | '/more/purchasing'
     | '/more/reports'
     | '/more/roles'
+    | '/more/scan-diagnostics'
     | '/more/settings'
     | '/more/suppliers'
     | '/more/users'
@@ -358,6 +380,7 @@ export interface FileRouteTypes {
     | '/_app/receive'
     | '/_app/scan'
     | '/_app/stock'
+    | '/q/$code'
     | '/_app/'
     | '/_app/more/api-keys'
     | '/_app/more/cold-chain'
@@ -372,6 +395,7 @@ export interface FileRouteTypes {
     | '/_app/more/purchasing'
     | '/_app/more/reports'
     | '/_app/more/roles'
+    | '/_app/more/scan-diagnostics'
     | '/_app/more/settings'
     | '/_app/more/suppliers'
     | '/_app/more/users'
@@ -386,6 +410,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   AdminRoute: typeof AdminRoute
   LoginRoute: typeof LoginRoute
+  QCodeRoute: typeof QCodeRoute
   ApiV1HealthRoute: typeof ApiV1HealthRoute
   ApiV1ItemsRoute: typeof ApiV1ItemsRoute
   ApiV1PurchaseOrdersRoute: typeof ApiV1PurchaseOrdersRoute
@@ -456,6 +481,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/stock'
       preLoaderRoute: typeof AppStockRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/q/$code': {
+      id: '/q/$code'
+      path: '/q/$code'
+      fullPath: '/q/$code'
+      preLoaderRoute: typeof QCodeRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_app/more/': {
       id: '/_app/more/'
@@ -555,6 +587,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMoreRolesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/more/scan-diagnostics': {
+      id: '/_app/more/scan-diagnostics'
+      path: '/more/scan-diagnostics'
+      fullPath: '/more/scan-diagnostics'
+      preLoaderRoute: typeof AppMoreScanDiagnosticsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/more/settings': {
       id: '/_app/more/settings'
       path: '/more/settings'
@@ -627,6 +666,7 @@ interface AppRouteChildren {
   AppMorePurchasingRoute: typeof AppMorePurchasingRoute
   AppMoreReportsRoute: typeof AppMoreReportsRoute
   AppMoreRolesRoute: typeof AppMoreRolesRoute
+  AppMoreScanDiagnosticsRoute: typeof AppMoreScanDiagnosticsRoute
   AppMoreSettingsRoute: typeof AppMoreSettingsRoute
   AppMoreSuppliersRoute: typeof AppMoreSuppliersRoute
   AppMoreUsersRoute: typeof AppMoreUsersRoute
@@ -653,6 +693,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMorePurchasingRoute: AppMorePurchasingRoute,
   AppMoreReportsRoute: AppMoreReportsRoute,
   AppMoreRolesRoute: AppMoreRolesRoute,
+  AppMoreScanDiagnosticsRoute: AppMoreScanDiagnosticsRoute,
   AppMoreSettingsRoute: AppMoreSettingsRoute,
   AppMoreSuppliersRoute: AppMoreSuppliersRoute,
   AppMoreUsersRoute: AppMoreUsersRoute,
@@ -665,6 +706,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AdminRoute: AdminRoute,
   LoginRoute: LoginRoute,
+  QCodeRoute: QCodeRoute,
   ApiV1HealthRoute: ApiV1HealthRoute,
   ApiV1ItemsRoute: ApiV1ItemsRoute,
   ApiV1PurchaseOrdersRoute: ApiV1PurchaseOrdersRoute,

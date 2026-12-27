@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { MANAGERS, WRITERS, groupOf, locName, parseIds, requireStaff, resolveRole } from './auth.server';
-import { newPublicId, signCode, verifyCode } from './qr.server';
+import { newPublicId, qrPayload, signCode, verifyCode } from './qr.server';
 import { claimPackage, fetchAll, findBySerial, itemsById, logEvent, nextStatus, parseBox, updatePackages } from './inventory.server';
 import { inTransaction } from './tx.server';
 import { canTransition, transition } from './package-state';
@@ -151,7 +151,7 @@ export const generateBoxLabels = publicFn({ method: 'POST', description: 'Makes 
     await requireStaff(data.token, { roles: MANAGERS });
     return Promise.all(Array.from({ length: data.count }, async () => {
       const code = `TAG-${newPublicId().slice(0, 8)}`;
-      return { code, qr: await signCode(code) };
+      return { code, qr: await qrPayload(await signCode(code)) };
     }));
   });
 
@@ -268,7 +268,7 @@ export const getWaybill = publicFn({ method: 'GET', description: 'Printable wayb
     if (data.reprint) await logEvent(staff, { type: 'label_reprint', summary: `چاپ مجدد حواله ${waybillOf(b.boxNo, b.sentAt || b.createdAt)}`, locationId: loc!.id });
     return {
       waybill: waybillOf(b.boxNo, b.sentAt || b.createdAt),
-      qr: await signCode(boxCodeOf(b.boxNo)),
+      qr: await qrPayload(await signCode(boxCodeOf(b.boxNo))),
       from: locName(locs, b.fromLocationId),
       to: locName(locs, b.toLocationId),
       date: dateTimeFa(b.sentAt || b.createdAt),

@@ -24,7 +24,15 @@ function AdminLogin() {
     mutationFn: () => passwordSignIn({ data: { username, password } }),
     onSuccess: r => {
       saveToken(r.token);
-      nav({ to: '/' });
+      let next: string | null = null;
+      try {
+        next = sessionStorage.getItem('vet_next');
+        sessionStorage.removeItem('vet_next');
+      } catch {
+        next = null;
+      }
+      if (next && next.startsWith('/') && !next.startsWith('//')) window.location.replace(next);
+      else nav({ to: '/' });
     },
     onError: e => setError(e.message),
   });

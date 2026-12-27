@@ -3,11 +3,22 @@
  * `npm run build:node` → dist/ (client assets + server/server.js), served by server/index.mjs.
  */
 import path from 'node:path';
+import { execSync } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import viteReact from '@vitejs/plugin-react';
 
 const src = (p: string) => path.resolve(__dirname, p);
+
+/** A7: build identity baked into the bundle and reported by /api/health (verify.sh compares it with main). */
+const buildCommit = (() => {
+  try {
+    return execSync('git rev-parse --short=12 HEAD', { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || 'unknown';
+  } catch {
+    return 'unknown';
+  }
+})();
+const buildTime = new Date().toISOString();
 
 /** `publicFn({ method, description })` → TanStack's `createServerFn({ method, description })`. */
 function publicFnToCreateServerFn(): Plugin {
@@ -38,7 +49,11 @@ export default defineConfig({
       { find: /^@\/(.*)$/, replacement: src('src/$1') },
     ],
   },
-  define: { 'import.meta.env.VITE_STANDALONE': JSON.stringify('1') },
+  define: {
+    'import.meta.env.VITE_STANDALONE': JSON.stringify('1'),
+    __BUILD_COMMIT__: JSON.stringify(buildCommit),
+    __BUILD_TIME__: JSON.stringify(buildTime),
+  },
   server: { port: Number(process.env.PORT || 3000) },
   plugins: [noExternalCdn(), publicFnToCreateServerFn(), tanstackStart(), viteReact()],
 });

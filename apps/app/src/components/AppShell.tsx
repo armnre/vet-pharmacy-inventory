@@ -10,6 +10,7 @@ import { signOut } from '../lib/auth.functions';
 import { useConfirm } from './useConfirm';
 import { ChangePassword } from './ChangePassword';
 import { InstallPrompt, OfflineBanner } from './PwaBits';
+import { UpdateNotice } from './UpdateNotice';
 import { CommandPalette } from './CommandPalette';
 import { useQuery } from '@tanstack/react-query';
 import { listNotifications } from '../lib/compliance.functions';
@@ -67,6 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <BottomNav user={user} />
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} user={user} />
       <InstallPrompt />
+      <UpdateNotice />
     </div>
   );
 }

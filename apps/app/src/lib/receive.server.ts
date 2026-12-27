@@ -2,7 +2,7 @@ import { ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import type { Loc, Staff } from './auth.server';
 import { labelOf, logEvent, type Pkg } from './inventory.server';
-import { newPublicId, signCode } from './qr.server';
+import { newPublicId, qrPayload, signCode } from './qr.server';
 import { normDigits, todayIso } from './jalali';
 import { labelMeta } from './labels.server';
 
@@ -51,7 +51,7 @@ export async function receiveLine(staff: Staff, loc: Loc, l: ReceiveLine, note =
     itemName,
     batchNumber,
     expiryDate: l.expiryDate,
-    batchCode: await signCode(`B-${batch.id}`),
+    batchCode: await qrPayload(await signCode(`B-${batch.id}`)),
     ...(await labelMeta(itemId, batch.supplier)),
     serials: await Promise.all([...created].sort((a, b) => (a.serialNo ?? 0) - (b.serialNo ?? 0)).map(p => labelOf(p))),
   };

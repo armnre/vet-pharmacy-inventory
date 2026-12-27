@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createClientIpResolver, CLIENT_IP_HEADER } from './client-ip.mjs';
 import { assertProductionEnv } from './env-check.mjs';
 
@@ -17,7 +17,7 @@ try {
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const clientDir = path.join(root, 'dist', 'client');
-const { default: app } = await import(path.join(root, 'dist', 'server', 'server.js'));
+const { default: app } = await import(pathToFileURL(path.join(root, 'dist', 'server', 'server.js')).href);
 
 const TYPES = {
   '.wasm': 'application/wasm',

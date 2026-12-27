@@ -23,6 +23,7 @@ const settingsShape = z.object({
   labelHeightMm: z.number().min(15).max(297),
   labelColumns: z.number().int().min(1).max(8),
   labelShowManufacturer: z.boolean(),
+  qrAsLink: z.boolean(),
   videoMaxSec: z.number().int().min(5).max(60),
   videoKeepDays: z.number().int().min(7).max(3650),
   archiveAfterDays: z.number().int().min(30).max(3650),
@@ -58,6 +59,7 @@ export const saveSystemSettings = publicFn({ method: 'POST', description: 'Saves
     if (before.geoAllowException !== next.geoAllowException) flags.push(`ثبت استثنا ${next.geoAllowException ? 'روشن' : 'خاموش'}`);
     if (before.geoAdminExempt !== next.geoAdminExempt) flags.push(`معافیت مدیر ${next.geoAdminExempt ? 'روشن' : 'خاموش'}`);
     if (before.labelWidthMm !== next.labelWidthMm || before.labelHeightMm !== next.labelHeightMm || before.labelColumns !== next.labelColumns) flags.push(`برچسب ${next.labelWidthMm}×${next.labelHeightMm} میلی‌متر`);
+    if (before.qrAsLink !== next.qrAsLink) flags.push(`QR به‌صورت لینک ${next.qrAsLink ? 'روشن' : 'خاموش'}`);
     if (before.videoMaxSec !== next.videoMaxSec || before.videoKeepDays !== next.videoKeepDays) flags.push(`فیلم مصرف حداکثر ${next.videoMaxSec} ثانیه، نگهداری ${next.videoKeepDays} روز`);
     if (before.archiveAfterDays !== next.archiveAfterDays) flags.push(`آرشیو پس از ${next.archiveAfterDays} روز`);
     if (before.geoOps.join(',') !== next.geoOps.join(',')) flags.push(`عملیات مشمول: ${next.geoOps.map(o => GEO_OP_NAMES[o]).join('، ') || '—'}`);

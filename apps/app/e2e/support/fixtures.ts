@@ -41,7 +41,8 @@ export async function writeQrVideo(text: string, path: string, w = 640, h = 480,
   const qr = QRCode.create(text, { errorCorrectionLevel: 'M' });
   const size = qr.modules.size;
   const quiet = 4;
-  const cell = Math.floor((Math.min(w, h) * 0.8) / (size + quiet * 2));
+  // Keep the whole symbol inside the scanner's central 70% region (the app only decodes that crop).
+  const cell = Math.floor((Math.min(w, h) * 0.6) / (size + quiet * 2));
   const total = cell * (size + quiet * 2);
   const ox = Math.floor((w - total) / 2), oy = Math.floor((h - total) / 2);
   const y = Buffer.alloc(w * h, 0x60); // grey background around a white label
