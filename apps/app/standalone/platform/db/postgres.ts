@@ -19,6 +19,9 @@ export function getPool() {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error('DATABASE_URL is not set');
     pool = new pg.Pool({ connectionString: url, max: Number(process.env.DB_POOL_MAX || 10) });
+    // Idle clients terminated by PostgreSQL (restart, admin command, network drop) emit 'error' on the pool;
+    // without a listener Node treats it as unhandled and exits. The pool discards the broken client itself.
+    pool.on('error', err => console.error('postgres pool idle client error:', err.message));
   }
   return pool;
 }

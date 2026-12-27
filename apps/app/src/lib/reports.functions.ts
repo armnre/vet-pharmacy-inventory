@@ -18,7 +18,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
   .validator(
     z.object({
       token: z.string(),
-      kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system', 'outflow', 'usage', 'supplierPurchases', 'stockByManufacturer']),
+      kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system', 'outflow', 'usage', 'requests', 'receives', 'supplierPurchases', 'stockByManufacturer']),
       from: z.string().optional(),
       to: z.string().optional(),
       locationId: z.string().optional(),
@@ -26,6 +26,8 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
       category: z.string().optional(),
       manufacturerId: z.string().optional(),
       supplierId: z.string().optional(),
+      consumer: z.string().max(200).optional(),
+      reason: z.string().max(200).optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -104,13 +106,13 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
         .map(l => [dateTimeFa(l.createdAt), LABELS[l.type ?? ''] ?? (String(l.type ?? '').includes('login') || String(l.type ?? '').includes('otp') ? 'ورود کاربر' : l.type ?? ''), l.summary ?? '', l.staffName ?? '']);
     } else if (data.kind === 'outflow' || data.kind === 'usage') {
       const range = `($2::text IS NULL OR "createdAt" >= ($2::date)::timestamp AT TIME ZONE 'Asia/Tehran') AND ($3::text IS NULL OR "createdAt" < ($3::date + 1)::timestamp AT TIME ZONE 'Asia/Tehran')`;
-      const params = [locIds, data.from || null, data.to || null];
+      const params = [locIds, data.from || null, data.to || null, data.consumer?.trim() || null, data.reason?.trim() || null];
       if (data.kind === 'outflow') {
         columns = ['زمان', 'نوع خروج', 'دارو', 'بچ', 'سریال', 'محل', 'کاربر', 'شرح'];
         const OUT: Record<string, string> = { use: 'مصرف', send: 'ارسال جعبه', dispose: 'معدوم‌سازی' };
         const { rows: r } = await zite.sql({
           query: `SELECT e."createdAt", e."type", e."locationId", e."staffName", e."text", p."itemId", p."batchNumber", p."serialNo" FROM "PackageEvents" e JOIN "Packages" p ON p."id" = e."packageId" WHERE e."type" IN ('use', 'send', 'dispose') AND e."locationId" = ANY($1) AND ${range.replaceAll('"createdAt"', 'e."createdAt"')} ORDER BY e."createdAt" DESC LIMIT 5000`,
-          params,
+          params: params.slice(0, 3),
         });
         rows = (r as { createdAt: string; type: string; locationId: string; staffName: string | null; text: string | null; itemId: string | null; batchNumber: string | null; serialNo: number | null }[])
           .filter(x => itemOk(x.itemId ?? undefined))
@@ -118,7 +120,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
       } else {
         columns = ['زمان', 'محل', 'داروها', 'تعداد بسته', 'مصرف‌کننده', 'علت', 'محل/دام مصرف', 'ثبت‌کننده', 'نقش', 'موقعیت', 'فیلم', 'توضیح'];
         const { rows: r } = await zite.sql({
-          query: `SELECT "createdAt", "locationId", "summary", "packageCount", "consumer", "reason", "usedFor", "staffName", "roleTitle", "insideFlag", "hasVideo", "note" FROM "Usages" WHERE "locationId" = ANY($1) AND ${range} ORDER BY "createdAt" DESC LIMIT 5000`,
+          query: `SELECT "createdAt", "locationId", "summary", "packageCount", "consumer", "reason", "usedFor", "staffName", "roleTitle", "insideFlag", "hasVideo", "note" FROM "Usages" WHERE "locationId" = ANY($1) AND ${range} AND ($4::text IS NULL OR "consumer" ILIKE '%' || $4 || '%') AND ($5::text IS NULL OR "reason" ILIKE '%' || $5 || '%') ORDER BY "createdAt" DESC LIMIT 5000`,
           params,
         });
         rows = (r as { createdAt: string; locationId: string; summary: string | null; packageCount: number | null; consumer: string | null; reason: string | null; usedFor: string | null; staffName: string | null; roleTitle: string | null; insideFlag: boolean | null; hasVideo: boolean | null; note: string | null }[])
@@ -134,7 +136,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
         .filter(l => !data.locationId || l.locationId === data.locationId || l.toLocationId === data.locationId)
         .map(l => [dateTimeFa(l.createdAt), GOODS_TYPES[l.type ?? ''] ?? l.type ?? '', l.summary ?? '', L(l.locationId), l.toLocationId ? L(l.toLocationId) : '', l.staffName ?? '', l.packageCount ?? 0]);
     } else if (data.kind === 'shipments') {
-      columns = ['جعبه', 'مبدا', 'مقصد', 'وضعیت', 'ارسال', 'دریافت', 'نوع دریافت', 'بسته‌ها', 'مفقود'];
+      columns = ['جعبه', 'مبدا', 'مقصد', 'وضعیت', 'ارسال', 'دریافت', 'نوع دریافت', 'بسته‌ها', 'مفقود', 'فرستنده', 'دریافت‌کننده'];
       const [ships, pk] = await Promise.all([
         fetchAll(offset => zite.shipments.findAll({ sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset })),
         fetchAll(offset => zite.packages.findAll({ filters: { shipmentId: { not: null } }, limit: 2000, offset, fields: ['shipmentId', 'status'] })),
@@ -144,8 +146,30 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
         .filter(b => !data.from && !data.to ? true : inRange(b.sentAt ?? b.createdAt))
         .map(b => {
           const ps = pk.filter(p => p.shipmentId === b.id);
-          return [boxCodeOf(b.boxNo), L(b.fromLocationId), L(b.toLocationId), SHIP_STATUS[b.status ?? ''] ?? '', dateTimeFa(b.sentAt), dateTimeFa(b.receivedAt), b.receiveMode === 'all' ? 'کلی' : b.receiveMode === 'single' ? 'تکی' : '', ps.length, ps.filter(p => p.status === 'missing').length];
+          return [boxCodeOf(b.boxNo), L(b.fromLocationId), L(b.toLocationId), SHIP_STATUS[b.status ?? ''] ?? '', dateTimeFa(b.sentAt), dateTimeFa(b.receivedAt), b.receiveMode === 'all' ? 'کلی' : b.receiveMode === 'single' ? 'تکی' : '', ps.length, ps.filter(p => p.status === 'missing').length, b.senderName ? `${b.senderName} (${b.senderRole ?? ''})` : '', b.receiverName ? `${b.receiverName} (${b.receiverRole ?? ''})` : ''];
         });
+    } else if (data.kind === 'receives') {
+      columns = ['زمان دریافت', 'جعبه', 'مبدا', 'مقصد', 'وضعیت', 'نوع دریافت', 'بسته‌ها', 'دریافت‌شده', 'مفقود', 'سریال‌های مفقود', 'فرستنده', 'دریافت‌کننده'];
+      const [ships, pk] = await Promise.all([
+        fetchAll(offset => zite.shipments.findAll({ filters: { toLocationId: { in: locIds }, status: { in: ['done', 'partial'] } }, sort: [{ field: 'receivedAt', direction: 'desc' }], limit: 2000, offset })),
+        fetchAll(offset => zite.packages.findAll({ filters: { shipmentId: { not: null } }, limit: 2000, offset, fields: ['shipmentId', 'status', 'serialNo', 'itemId'] })),
+      ]);
+      rows = ships
+        .filter(b => !data.from && !data.to ? true : inRange(b.receivedAt))
+        .map(b => {
+          const ps = pk.filter(p => p.shipmentId === b.id && itemOk(p.itemId ?? undefined));
+          const miss = ps.filter(p => p.status === 'missing');
+          return [dateTimeFa(b.receivedAt), boxCodeOf(b.boxNo), L(b.fromLocationId), L(b.toLocationId), SHIP_STATUS[b.status ?? ''] ?? '', b.receiveMode === 'all' ? 'کلی' : b.receiveMode === 'single' ? 'تکی' : '', ps.length, ps.length - miss.length, miss.length, miss.map(p => serialOf(p.serialNo)).join('، '), b.senderName ? `${b.senderName} (${b.senderRole ?? ''})` : '', b.receiverName ? `${b.receiverName} (${b.receiverRole ?? ''})` : ''] as Row;
+        })
+        .filter(r => !data.itemId || Number(r[6]) > 0);
+    } else if (data.kind === 'requests') {
+      columns = ['شماره', 'زمان', 'درخواست‌کننده', 'مقصد', 'دارو', 'تعداد درخواستی', 'تعداد تاییدی', 'وضعیت', 'ثبت‌کننده', 'تصمیم‌گیرنده', 'یادداشت تصمیم', 'زمان تصمیم'];
+      const rq = await fetchAll(offset => zite.requests.findAll({ sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset }));
+      rows = rq
+        .filter(r => locIds.includes(r.locationId ?? '') || locIds.includes(r.toLocationId ?? ''))
+        .filter(r => itemOk(r.itemId ?? undefined))
+        .filter(r => !data.from && !data.to ? true : inRange(r.createdAt))
+        .map(r => [fa(r.requestNo ?? ''), dateTimeFa(r.createdAt), L(r.locationId), r.toLocationId ? L(r.toLocationId) : 'انبار مرکزی', name(r.itemId ?? undefined), r.quantity ?? 0, r.approvedQty ?? '', REQ_STATUS[r.status ?? ''] ?? r.status ?? '', r.staffName ?? '', r.decidedBy ?? '', r.decisionNote ?? '', r.decidedAt ? dateTimeFa(r.decidedAt) : '']);
     } else if (data.kind === 'recalls') {
       columns = ['زمان', 'دارو', 'بچ', 'علت', 'کاربر', 'تعداد بسته'];
       const rc = await fetchAll(offset => zite.recalls.findAll({ sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset }));

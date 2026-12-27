@@ -22,6 +22,8 @@ const KINDS = {
   movements: 'گردش کالا',
   outflow: 'خروج کالا (مصرف، ارسال، معدوم)',
   usage: 'ثبت‌های مصرف (مصرف‌کننده، علت، فیلم)',
+  requests: 'درخواست‌های دارو',
+  receives: 'دریافت جعبه و مغایرت‌ها',
   expiry: 'نزدیک انقضا و منقضی',
   low: 'کمبود موجودی',
   shipments: 'جعبه‌ها و مغایرت‌ها',
@@ -34,10 +36,10 @@ const KINDS = {
   system: 'لاگ سیستم (ورود کاربران و تغییرات مدیریتی)',
 } as const;
 type Kind = keyof typeof KINDS;
-const DATED: Kind[] = ['movements', 'outflow', 'usage', 'shipments', 'recalls', 'counts', 'purchases', 'supplierPurchases', 'cold', 'system'];
+const DATED: Kind[] = ['movements', 'outflow', 'usage', 'requests', 'receives', 'shipments', 'recalls', 'counts', 'purchases', 'supplierPurchases', 'cold', 'system'];
 
 export const Route = createFileRoute('/_app/more/reports')({
-  validateSearch: z.object({ kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'supplierPurchases', 'stockByManufacturer', 'cold', 'system', 'outflow', 'usage']).optional() }),
+  validateSearch: z.object({ kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'supplierPurchases', 'stockByManufacturer', 'cold', 'system', 'outflow', 'usage', 'requests', 'receives']).optional() }),
   component: () => (
     <RoleGate roles={['admin', 'keeper', 'viewer']}>
       <Reports />
@@ -60,12 +62,14 @@ function Reports() {
   const [category, setCat] = useState('');
   const [makerId, setMaker] = useState('');
   const [supId, setSup] = useState('');
+  const [consumer, setConsumer] = useState('');
+  const [reason, setReason] = useState('');
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null);
   const catalog = useQuery({ queryKey: ['items', 'catalog'], queryFn: () => getCatalog({ data: { token: q.token } }) });
   const makers = useQuery({ queryKey: ['manufacturers'], queryFn: () => listManufacturers({ data: { token: q.token } }) });
   const sups = useQuery({ queryKey: ['suppliers'], queryFn: () => listSuppliers({ data: { token: q.token } }) });
   const dated = DATED.includes(kind) && useDates;
-  const filters = { token: q.token, kind, locationId: locationId || undefined, itemId: itemId || undefined, category: category || undefined, manufacturerId: makerId || undefined, supplierId: supId || undefined, from: dated ? jalaliToIso(...from) ?? undefined : undefined, to: dated ? jalaliToIso(...to) ?? undefined : undefined };
+  const filters = { token: q.token, kind, locationId: locationId || undefined, itemId: itemId || undefined, category: category || undefined, manufacturerId: makerId || undefined, supplierId: supId || undefined, consumer: kind === 'usage' ? consumer.trim() || undefined : undefined, reason: kind === 'usage' ? reason.trim() || undefined : undefined, from: dated ? jalaliToIso(...from) ?? undefined : undefined, to: dated ? jalaliToIso(...to) ?? undefined : undefined };
   const rep = useQuery({ queryKey: ['reports', filters], queryFn: () => getReport({ data: filters }) });
   const cats = [...new Set((catalog.data ?? []).map(i => i.category).filter(Boolean))];
   const years = Array.from({ length: 5 }, (_, k) => t[0] - 3 + k);
@@ -115,6 +119,12 @@ function Reports() {
           {sups.data?.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       </div>
+      {kind === 'usage' && (
+        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <input className={sel} value={consumer} onChange={e => setConsumer(e.target.value)} placeholder="فیلتر مصرف‌کننده (بخشی از نام)" aria-label="مصرف‌کننده" />
+          <input className={sel} value={reason} onChange={e => setReason(e.target.value)} placeholder="فیلتر علت (مثلاً درمان)" aria-label="علت" />
+        </div>
+      )}
       {DATED.includes(kind) && (
         <div className="mt-2 space-y-2 rounded-2xl bg-muted/60 p-3">
           <label className="flex items-center gap-2 text-sm font-semibold">

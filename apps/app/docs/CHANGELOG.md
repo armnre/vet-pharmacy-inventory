@@ -1,5 +1,14 @@
 # تغییرات
 
+## مگاپرامپت ۵ — PR-3d: جاروی باقی‌ماندهٔ بخش C (C3، C4، C8–C11، C14، C15، C17) + راهنمای پذیرش کارفرما — ۱۴۰۵/۱۰/۰۶
+- مهاجرت `019_one_open_draft_per_destination.sql`: ایندکس یکتای `Shipments_one_open_box` از `("fromLocationId")` به `("fromLocationId","toLocationId") WHERE "status" = 'pack'` تغییر کرد تا چند پیش‌نویس باز برای مقصدهای مختلف هم‌زمان ممکن باشد (رفع خطای `duplicate key` در «شروع اسکن بسته‌ها» برای مقصد دوم)؛ `createShipment` برای همان مقصد همان پیش‌نویس باز را برمی‌گرداند.
+- `standalone/platform/db/postgres.ts`: `pool.on('error', …)` اضافه شد تا قطع اتصال بی‌کار توسط PostgreSQL (reset/restart) سرور را با unhandled error خارج نکند.
+- گزارش‌ها (`reports.functions.ts`، `reports.tsx`): دو نوع جدید «درخواست‌های دارو» (`requests`) و «دریافت جعبه و مغایرت‌ها» (`receives`)؛ ستون‌های «فرستنده»/«دریافت‌کننده» (نام + نقش) در گزارش‌های جعبه‌ها و دریافت‌ها؛ فیلترهای «مصرف‌کننده» و «علت» (بخشی از متن) برای گزارش مصرف؛ اعمال بازهٔ تاریخ بر مبنای روزهای تهران؛ بازهٔ شمسی شامل گزارش‌های جدید؛ رفع رگرسیون پارامترهای `outflow` (`params.slice(0, 3)`).
+- اعلان‌ها (`more/notifications.tsx`): برچسب «درخواست» برای اعلان‌های درخواست و زیرعنوان «کمبود، انقضای نزدیک، درخواست‌ها و هشدار زنجیرهٔ سرد».
+- `docs/ACCEPTANCE-CLIENT.md` (جدید): ۱۸ ردیف C1–C18 با پیش‌نیاز، مراحل کلیک‌به‌کلیک، نتیجهٔ مورد انتظار و خانهٔ «قبول/رد».
+- تست‌ها: `tests/api/section-c-reports.test.ts` (۶ تست)، `e2e/section-c.spec.ts` (C3، C4/C8/C10، C9/C15، C11/C14، C17)؛ `vitest` کامل ۲۱۱/۲۱۱ روی PG 14 و 18؛ Playwright کامل ۶۳ موفق/۱۳ رد عمدی/۰ ناموفق روی build تولید پشت CSP؛ اصلاح لوکیتور `e2e/role-builder.spec.ts` (PR #22) با `exact: true`.
+- اسکرین‌شات‌ها: `docs/screenshots/pr3c/` (c3، c4، c10، c11، c14، c15، c17).
+
 ## مگاپرامپت ۵ — PR-3c: جاروی C (C12 نقش‌ساز با ماتریس مجوز + C3 محافظت بازنشانی رمز خود مدیر) — ۱۴۰۵/۱۰/۰۶
 - کاتالوگ مرکزی مجوزها (`src/lib/permissions.ts`): ۲۶ مجوز در ۵ گروه (عملیات انبار، موجودی و کالا، خرید و تأمین، گزارش‌ها و راهنما، مدیریت سامانه) با سقف هر الگوی پایه (`allowedForBase`) و محاسبه‌ی `effective = granted ∩ base` (پیش‌فرض رد).
 - مهاجرت `018_role_permissions.sql`: ستون‌های `Roles.permissions` (ماتریس JSON)، `Roles.locationIds` (دامنه‌ی محلی نقش) و `Roles.deletedAt` (حذف نرم) — افزایشی با `IF NOT EXISTS`؛ `standalone/platform/db/schema.ts` به‌روز شد.
