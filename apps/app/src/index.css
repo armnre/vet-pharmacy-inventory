@@ -166,6 +166,7 @@
   body {
     background: #fff !important;
   }
+  body:has([role='dialog']) > *:not([role='dialog']) { display: none !important; }
   .print-area {
     padding: 0 !important;
   }

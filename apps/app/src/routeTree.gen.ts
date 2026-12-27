@@ -24,6 +24,8 @@ import { Route as AppMoreApiKeysRouteImport } from './routes/_app/more/api-keys'
 import { Route as AppMoreColdChainRouteImport } from './routes/_app/more/cold-chain'
 import { Route as AppMoreControlledRouteImport } from './routes/_app/more/controlled'
 import { Route as AppMoreGeofencesRouteImport } from './routes/_app/more/geofences'
+import { Route as AppMoreGuideRouteImport } from './routes/_app/more/guide'
+import { Route as AppMoreImportRouteImport } from './routes/_app/more/import'
 import { Route as AppMoreInvoicesRouteImport } from './routes/_app/more/invoices'
 import { Route as AppMoreItemsRouteImport } from './routes/_app/more/items'
 import { Route as AppMoreLabelsRouteImport } from './routes/_app/more/labels'
@@ -114,6 +116,16 @@ const AppMoreControlledRoute = AppMoreControlledRouteImport.update({
 const AppMoreGeofencesRoute = AppMoreGeofencesRouteImport.update({
   id: '/more/geofences',
   path: '/more/geofences',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMoreGuideRoute = AppMoreGuideRouteImport.update({
+  id: '/more/guide',
+  path: '/more/guide',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMoreImportRoute = AppMoreImportRouteImport.update({
+  id: '/more/import',
+  path: '/more/import',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMoreInvoicesRoute = AppMoreInvoicesRouteImport.update({
@@ -216,6 +228,8 @@ export interface FileRoutesByFullPath {
   '/more/cold-chain': typeof AppMoreColdChainRoute
   '/more/controlled': typeof AppMoreControlledRoute
   '/more/geofences': typeof AppMoreGeofencesRoute
+  '/more/guide': typeof AppMoreGuideRoute
+  '/more/import': typeof AppMoreImportRoute
   '/more/invoices': typeof AppMoreInvoicesRoute
   '/more/items': typeof AppMoreItemsRoute
   '/more/labels': typeof AppMoreLabelsRoute
@@ -249,6 +263,8 @@ export interface FileRoutesByTo {
   '/more/cold-chain': typeof AppMoreColdChainRoute
   '/more/controlled': typeof AppMoreControlledRoute
   '/more/geofences': typeof AppMoreGeofencesRoute
+  '/more/guide': typeof AppMoreGuideRoute
+  '/more/import': typeof AppMoreImportRoute
   '/more/invoices': typeof AppMoreInvoicesRoute
   '/more/items': typeof AppMoreItemsRoute
   '/more/labels': typeof AppMoreLabelsRoute
@@ -284,6 +300,8 @@ export interface FileRoutesById {
   '/_app/more/cold-chain': typeof AppMoreColdChainRoute
   '/_app/more/controlled': typeof AppMoreControlledRoute
   '/_app/more/geofences': typeof AppMoreGeofencesRoute
+  '/_app/more/guide': typeof AppMoreGuideRoute
+  '/_app/more/import': typeof AppMoreImportRoute
   '/_app/more/invoices': typeof AppMoreInvoicesRoute
   '/_app/more/items': typeof AppMoreItemsRoute
   '/_app/more/labels': typeof AppMoreLabelsRoute
@@ -319,6 +337,8 @@ export interface FileRouteTypes {
     | '/more/cold-chain'
     | '/more/controlled'
     | '/more/geofences'
+    | '/more/guide'
+    | '/more/import'
     | '/more/invoices'
     | '/more/items'
     | '/more/labels'
@@ -352,6 +372,8 @@ export interface FileRouteTypes {
     | '/more/cold-chain'
     | '/more/controlled'
     | '/more/geofences'
+    | '/more/guide'
+    | '/more/import'
     | '/more/invoices'
     | '/more/items'
     | '/more/labels'
@@ -386,6 +408,8 @@ export interface FileRouteTypes {
     | '/_app/more/cold-chain'
     | '/_app/more/controlled'
     | '/_app/more/geofences'
+    | '/_app/more/guide'
+    | '/_app/more/import'
     | '/_app/more/invoices'
     | '/_app/more/items'
     | '/_app/more/labels'
@@ -524,6 +548,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMoreGeofencesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/more/guide': {
+      id: '/_app/more/guide'
+      path: '/more/guide'
+      fullPath: '/more/guide'
+      preLoaderRoute: typeof AppMoreGuideRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/more/import': {
+      id: '/_app/more/import'
+      path: '/more/import'
+      fullPath: '/more/import'
+      preLoaderRoute: typeof AppMoreImportRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/more/invoices': {
       id: '/_app/more/invoices'
       path: '/more/invoices'
@@ -657,6 +695,8 @@ interface AppRouteChildren {
   AppMoreColdChainRoute: typeof AppMoreColdChainRoute
   AppMoreControlledRoute: typeof AppMoreControlledRoute
   AppMoreGeofencesRoute: typeof AppMoreGeofencesRoute
+  AppMoreGuideRoute: typeof AppMoreGuideRoute
+  AppMoreImportRoute: typeof AppMoreImportRoute
   AppMoreInvoicesRoute: typeof AppMoreInvoicesRoute
   AppMoreItemsRoute: typeof AppMoreItemsRoute
   AppMoreLabelsRoute: typeof AppMoreLabelsRoute
@@ -684,6 +724,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppMoreColdChainRoute: AppMoreColdChainRoute,
   AppMoreControlledRoute: AppMoreControlledRoute,
   AppMoreGeofencesRoute: AppMoreGeofencesRoute,
+  AppMoreGuideRoute: AppMoreGuideRoute,
+  AppMoreImportRoute: AppMoreImportRoute,
   AppMoreInvoicesRoute: AppMoreInvoicesRoute,
   AppMoreItemsRoute: AppMoreItemsRoute,
   AppMoreLabelsRoute: AppMoreLabelsRoute,

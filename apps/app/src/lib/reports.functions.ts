@@ -18,12 +18,14 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
   .validator(
     z.object({
       token: z.string(),
-      kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system', 'outflow', 'usage']),
+      kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system', 'outflow', 'usage', 'supplierPurchases', 'stockByManufacturer']),
       from: z.string().optional(),
       to: z.string().optional(),
       locationId: z.string().optional(),
       itemId: z.string().optional(),
       category: z.string().optional(),
+      manufacturerId: z.string().optional(),
+      supplierId: z.string().optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -31,8 +33,25 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
     const st = await getSettings();
     const allowedIds = allowed.map(l => l.id);
     const locIds = data.locationId ? allowedIds.filter(id => id === data.locationId) : allowedIds;
-    const items = await itemsById();
-    const itemOk = (id?: string) => (!data.itemId || id === data.itemId) && (!data.category || items.get(id ?? '')?.category === data.category);
+    const [items, makers, sups, batchRecs] = await Promise.all([
+      itemsById(),
+      fetchAll(offset => zite.manufacturers.findAll({ limit: 1000, offset })),
+      fetchAll(offset => zite.suppliers.findAll({ limit: 1000, offset })),
+      fetchAll(offset => zite.batches.findAll({ limit: 2000, offset })),
+    ]);
+    const makerNames = new Map(makers.map(m => [m.id, m.name ?? '']));
+    const supNames = new Map(sups.map(x => [x.id, x.name ?? '']));
+    const batchById = new Map(batchRecs.map(b => [b.id, b]));
+    const batchByKey = new Map(batchRecs.map(b => [`${b.itemId}|${b.batchNumber}`, b]));
+    /** Seller of a package: the batch's supplier link first, then its snapshot name. */
+    const sellerOf = (p: { batchId?: string; itemId?: string; batchNumber?: string }) => {
+      const b = (p.batchId ? batchById.get(p.batchId) : undefined) ?? batchByKey.get(`${p.itemId ?? ''}|${p.batchNumber ?? ''}`);
+      const sid = b?.supplierId ?? '';
+      return { supplierId: sid, supplier: (sid ? supNames.get(sid) ?? '' : '') || b?.supplier || '' };
+    };
+    const makerOf = (id?: string) => makerNames.get(items.get(id ?? '')?.manufacturerId ?? '') ?? '';
+    const itemOk = (id?: string) => (!data.itemId || id === data.itemId) && (!data.category || items.get(id ?? '')?.category === data.category) && (!data.manufacturerId || items.get(id ?? '')?.manufacturerId === data.manufacturerId);
+    const sellerOk = (p: { batchId?: string; itemId?: string; batchNumber?: string }) => !data.supplierId || sellerOf(p).supplierId === data.supplierId;
     const inRange = (ts?: string) => {
       if (!ts) return false;
       const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date(ts));
@@ -48,30 +67,30 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
       const pk = await fetchAll(offset =>
         zite.packages.findAll({ filters: { locationId: { in: locIds }, status: { in: ['active', 'boxed', 'recalled'] } }, sort: [{ field: 'expiryDate', direction: 'asc' }], limit: 2000, offset }),
       );
-      const list = pk.filter(p => itemOk(p.itemId));
+      const list = pk.filter(p => itemOk(p.itemId) && sellerOk(p));
       if (data.kind === 'stock') {
-        columns = ['دارو', 'دسته', 'بچ', 'محل', 'انقضا', 'وضعیت', 'تعداد بسته'];
+        columns = ['دارو', 'شرکت سازنده', 'دسته', 'بچ', 'تامین‌کننده', 'محل', 'انقضا', 'وضعیت', 'تعداد بسته'];
         const m = new Map<string, Row>();
         list.forEach(p => {
           const s = STATUS_NAMES[effStatus(p, st)];
           const k = [p.itemId, p.batchNumber, p.locationId, s].join('|');
-          const r = m.get(k) ?? [name(p.itemId), items.get(p.itemId ?? '')?.category ?? '', p.batchNumber ?? '', L(p.locationId), isoToJalali(p.expiryDate), s, 0];
-          r[6] = Number(r[6]) + 1;
+          const r = m.get(k) ?? [name(p.itemId), makerOf(p.itemId) || '—', items.get(p.itemId ?? '')?.category ?? '', p.batchNumber ?? '', sellerOf(p).supplier || '—', L(p.locationId), isoToJalali(p.expiryDate), s, 0];
+          r[8] = Number(r[8]) + 1;
           m.set(k, r);
         });
         rows = [...m.values()];
       } else if (data.kind === 'expiry') {
-        columns = ['سریال', 'دارو', 'بچ', 'محل', 'انقضا', 'روز مانده', 'وضعیت'];
+        columns = ['سریال', 'دارو', 'شرکت سازنده', 'بچ', 'تامین‌کننده', 'محل', 'انقضا', 'روز مانده', 'وضعیت'];
         rows = list
           .filter(p => p.status === 'active' && daysUntil(p.expiryDate) <= st.nearDays)
-          .map(p => [serialOf(p.serialNo), name(p.itemId), p.batchNumber ?? '', L(p.locationId), isoToJalali(p.expiryDate), daysUntil(p.expiryDate), daysUntil(p.expiryDate) < 0 ? 'منقضی معدوم‌نشده' : 'نزدیک انقضا']);
+          .map(p => [serialOf(p.serialNo), name(p.itemId), makerOf(p.itemId) || '—', p.batchNumber ?? '', sellerOf(p).supplier || '—', L(p.locationId), isoToJalali(p.expiryDate), daysUntil(p.expiryDate), daysUntil(p.expiryDate) < 0 ? 'منقضی معدوم‌نشده' : 'نزدیک انقضا']);
       } else {
-        columns = ['محل', 'دارو', 'موجودی قابل مصرف', 'حداقل', 'کسری'];
+        columns = ['محل', 'دارو', 'شرکت سازنده', 'موجودی قابل مصرف', 'حداقل', 'کسری'];
         for (const lid of locIds) {
           for (const it of items.values()) {
             if (it.active === false || !(it.minStock ?? 0) || !itemOk(it.id)) continue;
             const have = list.filter(p => p.locationId === lid && p.itemId === it.id && p.status === 'active' && daysUntil(p.expiryDate) >= 0).length;
-            if (have < (it.minStock ?? 0)) rows.push([L(lid), it.name ?? '', have, it.minStock ?? 0, (it.minStock ?? 0) - have]);
+            if (have < (it.minStock ?? 0)) rows.push([L(lid), it.name ?? '', makerOf(it.id) || '—', have, it.minStock ?? 0, (it.minStock ?? 0) - have]);
           }
         }
       }
@@ -137,12 +156,51 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
       const sup = new Map(sups.records.map(x => [x.id, x.name ?? '']));
       const PO: Record<string, string> = { draft: 'پیش‌نویس', ordered: 'سفارش داده شد', received: 'دریافت شد', cancelled: 'لغو شد' };
       rows = pos
-        .filter(p => locIds.includes(p.locationId ?? '') && (!data.from && !data.to ? true : inRange(p.createdAt)))
+        .filter(p => locIds.includes(p.locationId ?? '') && (!data.supplierId || p.supplierId === data.supplierId) && (!data.from && !data.to ? true : inRange(p.createdAt)))
         .map(p => {
           const lines = parseLines(p.lines).filter(l => itemOk(l.itemId));
           return [fa(p.poNo ?? ''), dateTimeFa(p.createdAt), sup.get(p.supplierId ?? '') ?? '—', L(p.locationId), PO[p.status ?? ''] ?? '', lines.length, lines.reduce((t, l) => t + l.qty, 0), lines.reduce((t, l) => t + l.qty * l.unitPrice, 0)] as Row;
         })
         .filter(r => Number(r[5]) > 0);
+    } else if (data.kind === 'supplierPurchases') {
+      columns = ['تامین‌کننده', 'تعداد بچ', 'تعداد بسته', 'تعداد محل', 'آخرین ورود'];
+      const pk = await fetchAll(offset => zite.packages.findAll({ filters: { locationId: { in: locIds } }, limit: 2000, offset }));
+      const bySup = new Map<string, { label: string; batches: Set<string>; packages: number; locations: Set<string>; last: string }>();
+      for (const p of pk) {
+        if (!itemOk(p.itemId)) continue;
+        if ((data.from || data.to) && !inRange(p.createdAt)) continue;
+        const seller = sellerOf(p);
+        if (data.supplierId && seller.supplierId !== data.supplierId) continue;
+        const label = seller.supplier || 'نامشخص';
+        const key = seller.supplierId || `name:${label}`;
+        const g = bySup.get(key) ?? { label, batches: new Set<string>(), packages: 0, locations: new Set<string>(), last: '' };
+        g.batches.add(`${p.itemId}|${p.batchNumber}`);
+        g.packages += 1;
+        if (p.locationId) g.locations.add(p.locationId);
+        if (!g.last || String(p.createdAt ?? '') > g.last) g.last = String(p.createdAt ?? '');
+        bySup.set(key, g);
+      }
+      rows = [...bySup.values()]
+        .sort((a, b) => b.packages - a.packages || a.label.localeCompare(b.label, 'fa'))
+        .map(g => [g.label, g.batches.size, g.packages, g.locations.size, g.last ? dateTimeFa(g.last) : '—']);
+    } else if (data.kind === 'stockByManufacturer') {
+      columns = ['شرکت سازنده', 'تعداد دارو', 'تعداد بچ', 'تعداد بسته', 'قابل مصرف'];
+      const pk = await fetchAll(offset => zite.packages.findAll({ filters: { locationId: { in: locIds }, status: { in: ['active', 'boxed', 'recalled'] } }, limit: 2000, offset }));
+      const byMk = new Map<string, { label: string; items: Set<string>; batches: Set<string>; total: number; usable: number }>();
+      for (const p of pk) {
+        if (!itemOk(p.itemId) || !sellerOk(p)) continue;
+        const mkId = items.get(p.itemId ?? '')?.manufacturerId ?? '';
+        if (data.manufacturerId && mkId !== data.manufacturerId) continue;
+        const key = mkId || 'none';
+        const g = byMk.get(key) ?? { label: makerNames.get(mkId) || 'نامشخص', items: new Set<string>(), batches: new Set<string>(), total: 0, usable: 0 };
+        g.items.add(p.itemId ?? '');
+        g.batches.add(`${p.itemId}|${p.batchNumber}`);
+        g.total += 1;
+        const es = effStatus(p, st);
+        if (es === 'active' || es === 'near') g.usable += 1;
+        byMk.set(key, g);
+      }
+      rows = [...byMk.values()].sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, 'fa')).map(g => [g.label, g.items.size, g.batches.size, g.total, g.usable]);
     } else if (data.kind === 'cold') {
       columns = ['زمان', 'محل', 'دما °C', 'وضعیت', 'کاربر', 'یادداشت'];
       const rs = await fetchAll(offset => zite.coldReadings.findAll({ filters: { locationId: { in: locIds } }, sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset }));

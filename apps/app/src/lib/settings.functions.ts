@@ -23,9 +23,18 @@ const settingsShape = z.object({
   labelHeightMm: z.number().min(15).max(297),
   labelColumns: z.number().int().min(1).max(8),
   labelShowManufacturer: z.boolean(),
+  labelRows: z.number().int().min(1).max(20),
+  labelMarginMm: z.number().min(0).max(25),
+  labelFontPx: z.number().int().min(6).max(16),
+  labelQrMm: z.number().min(0).max(80),
+  labelShowItem: z.boolean(),
+  labelShowBatch: z.boolean(),
+  labelShowExpiry: z.boolean(),
+  labelShowManual: z.boolean(),
   qrAsLink: z.boolean(),
   videoMaxSec: z.number().int().min(5).max(60),
   videoKeepDays: z.number().int().min(7).max(3650),
+  videoRequired: z.boolean(),
   archiveAfterDays: z.number().int().min(30).max(3650),
 });
 
@@ -58,9 +67,13 @@ export const saveSystemSettings = publicFn({ method: 'POST', description: 'Saves
     if (before.geoAccuracyM !== next.geoAccuracyM) flags.push(`آستانهٔ دقت ${next.geoAccuracyM} متر`);
     if (before.geoAllowException !== next.geoAllowException) flags.push(`ثبت استثنا ${next.geoAllowException ? 'روشن' : 'خاموش'}`);
     if (before.geoAdminExempt !== next.geoAdminExempt) flags.push(`معافیت مدیر ${next.geoAdminExempt ? 'روشن' : 'خاموش'}`);
-    if (before.labelWidthMm !== next.labelWidthMm || before.labelHeightMm !== next.labelHeightMm || before.labelColumns !== next.labelColumns) flags.push(`برچسب ${next.labelWidthMm}×${next.labelHeightMm} میلی‌متر`);
+    if (before.labelWidthMm !== next.labelWidthMm || before.labelHeightMm !== next.labelHeightMm || before.labelColumns !== next.labelColumns || before.labelRows !== next.labelRows || before.labelMarginMm !== next.labelMarginMm) flags.push(`برچسب ${next.labelWidthMm}×${next.labelHeightMm} میلی‌متر · A4 ${next.labelColumns}×${next.labelRows} با حاشیه ${next.labelMarginMm}`);
+    if (before.labelFontPx !== next.labelFontPx) flags.push(`اندازهٔ قلم برچسب ${next.labelFontPx} پیکسل`);
+    if (before.labelQrMm !== next.labelQrMm) flags.push(`اندازهٔ QR برچسب ${next.labelQrMm > 0 ? `${next.labelQrMm} میلی‌متر` : 'خودکار'}`);
+    if (before.labelShowItem !== next.labelShowItem || before.labelShowManufacturer !== next.labelShowManufacturer || before.labelShowBatch !== next.labelShowBatch || before.labelShowExpiry !== next.labelShowExpiry || before.labelShowManual !== next.labelShowManual) flags.push(`فیلدهای برچسب تغییر کرد`);
     if (before.qrAsLink !== next.qrAsLink) flags.push(`QR به‌صورت لینک ${next.qrAsLink ? 'روشن' : 'خاموش'}`);
     if (before.videoMaxSec !== next.videoMaxSec || before.videoKeepDays !== next.videoKeepDays) flags.push(`فیلم مصرف حداکثر ${next.videoMaxSec} ثانیه، نگهداری ${next.videoKeepDays} روز`);
+    if (before.videoRequired !== next.videoRequired) flags.push(`فیلم مصرف ${next.videoRequired ? 'اجباری' : 'اختیاری'}`);
     if (before.archiveAfterDays !== next.archiveAfterDays) flags.push(`آرشیو پس از ${next.archiveAfterDays} روز`);
     if (before.geoOps.join(',') !== next.geoOps.join(',')) flags.push(`عملیات مشمول: ${next.geoOps.map(o => GEO_OP_NAMES[o]).join('، ') || '—'}`);
     await logEvent(staff, { type: 'admin', summary: `به‌روزرسانی تنظیمات سیستم${flags.length ? ` — ${flags.join(' · ')}` : ''}` });

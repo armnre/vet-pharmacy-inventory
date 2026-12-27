@@ -21,14 +21,39 @@ export function qrLevelFor(qrMm: number): QrLevel {
 }
 
 export type LabelTemplate = 'a4' | 'roll';
-/** A4 sheet printable width (210 mm) minus its 6 mm side margins. */
-export const A4_PRINT_WIDTH_MM = 198;
+/** A4 sheet geometry (mm). */
+export const A4_SHEET_W_MM = 210;
+export const A4_SHEET_H_MM = 297;
+export const A4_MARGIN_MM = 6;
+export const A4_ROWS = 8;
+/** A4 printable width (210 mm) minus its default 6 mm side margins. */
+export const A4_PRINT_WIDTH_MM = A4_SHEET_W_MM - 2 * A4_MARGIN_MM;
 export const A4_GAP_MM = 3;
+export type LabelLayoutOptions = { rows?: number; marginMm?: number; qrMm?: number };
+export type LabelGeometry = { side: number; colW: number; rowH: number; maxSide: number };
 
-/** Printed side of the QR square in mm: exact for the roll template, bounded by the A4 column width. */
-export function qrSideMm(tpl: LabelTemplate, w: number, h: number, columns = 4): number {
-  const raw = tpl === 'roll' ? Math.min(h - 4, w * 0.42) : Math.min(26, (A4_PRINT_WIDTH_MM - (columns - 1) * A4_GAP_MM) / columns - 4);
-  return Math.max(1, Math.round(raw * 10) / 10);
+/** Printed geometry of one label: QR side plus the A4 cell used by the grid. The qrMm option overrides the QR size (0 = automatic). */
+export function labelGeometry(tpl: LabelTemplate, w: number, h: number, columns = 4, opts: LabelLayoutOptions = {}): LabelGeometry {
+  const rows = Math.max(1, Math.min(20, opts.rows ?? A4_ROWS));
+  const margin = Math.max(0, Math.min(25, opts.marginMm ?? A4_MARGIN_MM));
+  const round = (v: number) => Math.max(1, Math.round(Math.max(1, v) * 10) / 10);
+  if (tpl === 'roll') {
+    const maxSide = Math.max(1, Math.min(h - 4, w - 4));
+    const auto = Math.min(h - 4, w * 0.42);
+    const raw = opts.qrMm && opts.qrMm > 0 ? Math.min(opts.qrMm, maxSide) : auto;
+    return { side: round(raw), colW: round(w), rowH: round(h), maxSide: round(maxSide) };
+  }
+  const colW = (A4_SHEET_W_MM - 2 * margin - (columns - 1) * A4_GAP_MM) / columns;
+  const rowH = (A4_SHEET_H_MM - 2 * margin - (rows - 1) * A4_GAP_MM) / rows;
+  const maxSide = Math.min(colW - 4, rowH - 4);
+  const auto = Math.min(26, maxSide);
+  const raw = opts.qrMm && opts.qrMm > 0 ? Math.min(opts.qrMm, maxSide) : auto;
+  return { side: round(raw), colW: round(colW), rowH: round(rowH), maxSide: round(maxSide) };
+}
+
+/** Printed side of the QR square in mm: exact for the roll template, bounded by the A4 cell. */
+export function qrSideMm(tpl: LabelTemplate, w: number, h: number, columns = 4, opts: LabelLayoutOptions = {}): number {
+  return labelGeometry(tpl, w, h, columns, opts).side;
 }
 
 /** Longest code a label can carry (a signed batch code) — used for the size warnings. */

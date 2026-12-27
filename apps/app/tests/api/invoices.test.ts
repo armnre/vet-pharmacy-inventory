@@ -16,6 +16,7 @@ describe.skipIf(!enabled)('receive by invoice on PostgreSQL', async () => {
   let loc = '';
   let itemId = '';
   let supplierId = '';
+  let makerId = '';
 
   const session = async (role: string) => {
     const s = await zite.staff.create({ record: { name: `inv-${role}`, phone: null, role, locationIds: JSON.stringify([loc]), active: true, username: null, passwordHash: null } as any });
@@ -30,6 +31,7 @@ describe.skipIf(!enabled)('receive by invoice on PostgreSQL', async () => {
     viewer = await session('viewer');
     itemId = (await zite.items.create({ record: { name: 'inv-drug', category: '', unit: '', minStock: 0, storage: '', withdrawalDays: 0, active: true } as any })).id;
     supplierId = (await zite.suppliers.create({ record: { name: 'inv-supplier', active: true } })).id;
+    makerId = (await zite.manufacturers.create({ record: { name: 'inv-maker', active: true } })).id;
   });
   afterAll(async () => closePool());
 
@@ -39,10 +41,21 @@ describe.skipIf(!enabled)('receive by invoice on PostgreSQL', async () => {
   it('receives every line, stores lines, totals and the scan', async () => {
     const r = await fn(inv.receiveInvoice)({ data: { ...base(), files: [{ name: 'f.png', data: PNG }], lines: [
       { itemId, invoiceName: 'روی فاکتور', batchNumber: 'inv-b1', expiryDate: future, count: 3, unitPrice: 10000 },
-      { newItem: { name: 'inv-new-drug', category: '', unit: '', storage: '', minStock: 0, withdrawalDays: 0 }, invoiceName: '', batchNumber: 'inv-b2', expiryDate: future, count: 2, unitPrice: 5000 },
+      { newItem: { name: 'inv-new-drug', category: '', unit: '', storage: '', minStock: 0, withdrawalDays: 0, manufacturerId: makerId }, invoiceName: '', batchNumber: 'inv-b2', expiryDate: future, count: 2, unitPrice: 5000 },
     ] } });
     expect(r.results).toHaveLength(2);
     expect(r.results[0].serials).toHaveLength(3);
+    expect(r.results[0].manufacturer).toBe('');
+    expect(r.results[0].supplier).toBe('inv-supplier');
+    expect(r.results[1].manufacturer).toBe('inv-maker');
+    expect(r.results[1].supplier).toBe('inv-supplier');
+    const made = (await zite.items.findAll({ filters: { name: 'inv-new-drug' }, limit: 10 })).records[0];
+    expect(made.manufacturerId).toBe(makerId);
+    const b2 = await zite.batches.findOne({ id: r.results[1].batchId });
+    expect(b2.supplierId).toBe(supplierId);
+    expect(b2.supplier).toBe('inv-supplier');
+    const b1 = await zite.batches.findOne({ id: r.results[0].batchId });
+    expect(b1.supplierId).toBe(supplierId);
     const list = await fn(inv.listInvoices)({ data: { token: viewer } });
     const row = list.find((x: any) => x.id === r.invoiceId);
     expect(row.packages).toBe(5);

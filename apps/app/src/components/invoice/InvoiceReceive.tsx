@@ -7,7 +7,7 @@ import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Textarea } from '@project/components/ui/textarea';
 import { getCatalog } from '../../lib/ops.functions';
-import { listPurchaseOrders, listSuppliers } from '../../lib/procurement.functions';
+import { listManufacturers, listPurchaseOrders, listSuppliers, quickAddSupplier } from '../../lib/procurement.functions';
 import { getInvoiceConfig, receiveInvoice, scanInvoice } from '../../lib/invoices.functions';
 import { useSession } from '../../lib/session';
 import { dateToJalali, fa, isoToJalali, jalaliToIso, jalaliToday, normDigits, todayIso } from '../../lib/jalali';
@@ -17,6 +17,7 @@ import { LabelSheet } from '../LabelSheet';
 import { InvoiceFiles } from './InvoiceFiles';
 import type { PickedFile } from './files';
 import { LineRow, emptyLine, type Line } from './LineRow';
+import { NewItemDialog, emptyNewItemDraft, intOf, normNewItemDraft, type NewItemDraft } from './NewItemDialog';
 
 const field = 'h-[52px] rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30';
 const num = (s: string) => Number(normDigits(s).replace(/[^0-9.]/g, '') || 0);
@@ -30,6 +31,7 @@ export function InvoiceReceive() {
   const cfg = useQuery({ queryKey: ['invoices', 'config'], queryFn: () => getInvoiceConfig({ data: { token: q.token } }) });
   const catalog = useQuery({ queryKey: ['items', 'catalog'], queryFn: () => getCatalog({ data: { token: q.token } }) });
   const sups = useQuery({ queryKey: ['suppliers'], queryFn: () => listSuppliers({ data: { token: q.token } }) });
+  const makersQ = useQuery({ queryKey: ['manufacturers'], queryFn: () => listManufacturers({ data: { token: q.token } }) });
   const pos = useQuery({ queryKey: ['purchaseOrders', 'ordered'], queryFn: () => listPurchaseOrders({ data: { token: q.token, status: 'ordered' } }) });
   const today = jalaliToday();
   const blank = (): Head => ({ supplierId: '', invoiceNo: '', date: today, poId: '', discount: '', tax: '', note: '' });
@@ -39,7 +41,23 @@ export function InvoiceReceive() {
   const [ocrUsed, setOcrUsed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<Awaited<ReturnType<typeof receiveInvoice>> | null>(null);
-  const items = (catalog.data ?? []).filter(i => i.active).map(i => ({ id: i.id, name: i.name }));
+  const [newFor, setNewFor] = useState<string | null>(null);
+  const [qSup, setQSup] = useState(false);
+  const [qSupName, setQSupName] = useState('');
+  const items = (catalog.data ?? []).filter(i => i.active).map(i => ({ id: i.id, name: i.name, manufacturerId: i.manufacturerId }));
+  const makers = (makersQ.data ?? []).map(m => ({ id: m.id, name: m.name }));
+
+  const addSup = useMutation({
+    mutationFn: (name: string) => quickAddSupplier({ data: { token: q.token, name } }),
+    onSuccess: r => {
+      toast.success(r.existing ? 'این تأمین‌کننده از قبل بود و انتخاب شد.' : 'تأمین‌کننده اضافه شد.');
+      setH(p => ({ ...p, supplierId: r.id, poId: '' }));
+      setQSup(false);
+      setQSupName('');
+      return qc.invalidateQueries({ queryKey: ['suppliers'] });
+    },
+    onError: e => toast.error(e.message),
+  });
 
   const scan = useMutation({
     mutationFn: (f: PickedFile) => scanInvoice({ data: { token: q.token, image: f.data } }),
@@ -70,6 +88,18 @@ export function InvoiceReceive() {
   const subtotal = lines.reduce((t, l) => t + num(l.count) * num(l.unitPrice), 0);
   const total = Math.max(0, subtotal - num(h.discount) + num(h.tax));
 
+  const onLineChange = (l: Line, nl: Line) => {
+    let next = nl;
+    if (next.itemId === 'new' && !next.newItem) next = { ...next, newItem: normNewItemDraft(null, h.supplierId) };
+    if (next.itemId === 'new' && l.itemId !== 'new') setNewFor(l.key);
+    setLines(lines.map(x => (x.key === l.key ? next : x)));
+  };
+  const editing = newFor ? lines.find(x => x.key === newFor) : undefined;
+  const saveNewItem = (d: NewItemDraft) => {
+    setLines(lines.map(x => (x.key === newFor ? { ...x, itemId: 'new', newItem: d } : x)));
+    setNewFor(null);
+  };
+
   const submit = () => {
     const errs: Record<string, string> = {};
     if (!h.supplierId) errs.supplier = 'تامین‌کننده را انتخاب کنید';
@@ -81,15 +111,23 @@ export function InvoiceReceive() {
       const count = num(l.count);
       let e = '';
       if (!l.itemId) e = 'دارو را انتخاب کنید';
-      else if (l.itemId === 'new' && l.newName.trim().length < 2) e = 'نام داروی جدید را وارد کنید';
+      else if (l.itemId === 'new' && (!l.newItem || l.newItem.name.trim().length < 2)) e = 'قلم جدید را تعریف کنید';
+      else if (l.itemId === 'new' && !l.newItem?.manufacturerId) e = 'شرکت سازنده را انتخاب کنید';
       else if (!l.batchNumber.trim()) e = 'شماره بچ را وارد کنید';
       else if (!expiryDate) e = 'تاریخ انقضا را مثل ۱۴۰۵/۰۶/۳۱ وارد کنید';
       else if (expiryDate < todayIso()) e = 'تاریخ انقضا گذشته است';
       else if (!Number.isInteger(count) || count < 1 || count > 500) e = 'تعداد بین ۱ تا ۵۰۰';
       if (e) errs[l.key] = e;
+      const ni = l.itemId === 'new' && l.newItem ? l.newItem : null;
       return {
         itemId: l.itemId && l.itemId !== 'new' ? l.itemId : undefined,
-        newItem: l.itemId === 'new' ? { name: l.newName.trim(), category: '', unit: '', storage: '', minStock: 0, withdrawalDays: 0 } : undefined,
+        newItem: ni
+          ? {
+              name: ni.name.trim(), category: ni.category, unit: ni.unit, storage: ni.storage, minStock: intOf(ni.minStock), withdrawalDays: intOf(ni.withdrawalDays),
+              manufacturerId: ni.manufacturerId, supplierId: ni.supplierId || undefined, controlled: ni.controlled, coldChain: ni.coldChain,
+              form: ni.form || undefined, strength: ni.strength || undefined,
+            }
+          : undefined,
         invoiceName: l.invoiceName,
         batchNumber: l.batchNumber.trim(),
         expiryDate,
@@ -113,11 +151,24 @@ export function InvoiceReceive() {
         {scan.isPending && <p className="flex items-center gap-2 text-sm text-primary"><Loader2 className="h-4 w-4 animate-spin" /> در حال خواندن اقلام فاکتور…</p>}
         <div className="grid gap-x-3 sm:grid-cols-2">
           <div>
-            {label('تأمین‌کننده', 'i-supplier')}
-            <select id="i-supplier" className={`${field} w-full border-input bg-card px-3`} value={h.supplierId} onChange={e => setH({ ...h, supplierId: e.target.value, poId: '' })}>
-              <option value="">انتخاب کنید…</option>
-              {sups.data?.filter(s => s.active).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+            {label('تأمین‌کننده (فروشنده)', 'i-supplier')}
+            <div className="flex gap-2">
+              <select id="i-supplier" className={`${field} min-w-0 flex-1 border-input bg-card px-3`} value={h.supplierId} onChange={e => setH({ ...h, supplierId: e.target.value, poId: '' })}>
+                <option value="">انتخاب کنید…</option>
+                {sups.data?.filter(s => s.active || s.id === h.supplierId).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+              <Button type="button" variant="outline" className="h-[52px] shrink-0 rounded-2xl px-3" onClick={() => setQSup(v => !v)}>
+                <Plus className="h-4 w-4" /> تأمین‌کننده
+              </Button>
+            </div>
+            {qSup && (
+              <div className="mt-2 flex gap-2 rounded-2xl bg-secondary/60 p-2">
+                <Input aria-label="نام تأمین‌کننده جدید" className={`${field} min-w-0 flex-1 bg-card`} placeholder="نام تأمین‌کننده جدید" value={qSupName} onChange={e => setQSupName(e.target.value)} />
+                <Button type="button" className="h-[52px] shrink-0 rounded-2xl" disabled={qSupName.trim().length < 2 || addSup.isPending} onClick={() => addSup.mutate(qSupName.trim())}>
+                  {addSup.isPending ? '…' : 'افزودن'}
+                </Button>
+              </div>
+            )}
             {err('supplier')}
           </div>
           <div>
@@ -142,8 +193,24 @@ export function InvoiceReceive() {
           <h3 className="font-bold">اقلام فاکتور ({fa(lines.length)})</h3>
           <Button type="button" variant="outline" className="h-10 rounded-xl" disabled={lines.length >= 100} onClick={() => setLines([...lines, emptyLine()])}><Plus className="h-4 w-4" /> قلم</Button>
         </div>
+        <p className="text-xs leading-5 text-muted-foreground">شرکت سازنده از خود دارو خوانده می‌شود؛ برای قلم جدید از دیالوگ «قلم کالای جدید» انتخاب کنید. تأمین‌کننده فروشندهٔ همین فاکتور است و روی بچ‌ها ثبت می‌شود.</p>
         <div className="space-y-2">
-          {lines.map((l, i) => <LineRow key={l.key} line={l} index={i} items={items} error={errors[l.key]} onChange={nl => setLines(lines.map(x => (x.key === l.key ? nl : x)))} onRemove={() => setLines(lines.length > 1 ? lines.filter(x => x.key !== l.key) : [emptyLine()])} />)}
+          {lines.map((l, i) => (
+            <LineRow
+              key={l.key}
+              line={l}
+              index={i}
+              items={items}
+              makers={makers}
+              error={errors[l.key]}
+              onChange={nl => onLineChange(l, nl)}
+              onRemove={() => setLines(lines.length > 1 ? lines.filter(x => x.key !== l.key) : [emptyLine()])}
+              onOpenNewItem={() => {
+                if (!l.newItem) setLines(lines.map(x => (x.key === l.key ? { ...x, newItem: normNewItemDraft(null, h.supplierId) } : x)));
+                setNewFor(l.key);
+              }}
+            />
+          ))}
         </div>
         <div className="grid grid-cols-2 gap-2 pt-2">
           <div>{label('تخفیف (تومان)', 'i-discount')}<Input id="i-discount" inputMode="numeric" className={field} value={h.discount} onChange={e => setH({ ...h, discount: e.target.value })} /></div>
@@ -160,6 +227,13 @@ export function InvoiceReceive() {
           <QrCode className="h-5 w-5" /> {save.isPending ? 'در حال ثبت…' : 'ثبت فاکتور، ورود اقلام و ساخت QR'}
         </Button>
       </div>
+      <NewItemDialog
+        open={Boolean(editing)}
+        onOpenChange={v => !v && setNewFor(null)}
+        initial={editing?.newItem ?? emptyNewItemDraft(h.supplierId)}
+        defaultSupplierId={h.supplierId}
+        onSave={saveNewItem}
+      />
       {done && (
         <div className="mt-4 space-y-4">
           <p className="no-print rounded-2xl bg-secondary/60 p-3 text-sm">رسید انبار #{fa(done.receiptNo)} · {fa(done.results.length)} قلم ثبت شد. برچسب‌ها:</p>

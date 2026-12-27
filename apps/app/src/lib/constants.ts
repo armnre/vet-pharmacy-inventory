@@ -50,10 +50,22 @@ export type AppSettings = {
   labelHeightMm: number;
   labelColumns: number;
   labelShowManufacturer: boolean;
+  /** C2: A4 sheet layout and label typography. */
+  labelRows: number;
+  labelMarginMm: number;
+  labelFontPx: number;
+  /** C2: QR square size in mm; 0 = automatic from the label size. */
+  labelQrMm: number;
+  labelShowItem: boolean;
+  labelShowBatch: boolean;
+  labelShowExpiry: boolean;
+  labelShowManual: boolean;
   /** A5: print `<PUBLIC_BASE_URL>/q/<code>` in labels instead of the bare code. */
   qrAsLink: boolean;
   videoMaxSec: number;
   videoKeepDays: number;
+  /** C5: when true, «ثبت مصرف» is rejected without a video. */
+  videoRequired: boolean;
   archiveAfterDays: number;
 };
 
@@ -73,9 +85,18 @@ export const SETTINGS_DEFAULTS: AppSettings = {
   labelHeightMm: 30,
   labelColumns: 4,
   labelShowManufacturer: true,
+  labelRows: 8,
+  labelMarginMm: 6,
+  labelFontPx: 10,
+  labelQrMm: 0,
+  labelShowItem: true,
+  labelShowBatch: true,
+  labelShowExpiry: true,
+  labelShowManual: true,
   qrAsLink: false,
   videoMaxSec: 30,
   videoKeepDays: 90,
+  videoRequired: false,
   archiveAfterDays: 365,
 };
 

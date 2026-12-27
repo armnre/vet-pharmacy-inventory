@@ -150,6 +150,8 @@ export type ItemsRecordType = {
   controlled?: boolean;
   coldChain?: boolean;
   supplierId?: string;
+  form?: string;
+  strength?: string;
 };
 
 /** What you may write when creating or updating a record in the "Items" table. */
@@ -169,6 +171,8 @@ export type ItemsRecordInput = {
   controlled?: string | boolean | null;
   coldChain?: string | boolean | null;
   supplierId?: string | null;
+  form?: string | null;
+  strength?: string | null;
 };
 
 export type SuppliersRecordType = { id: string; name?: string; phone?: string; contact?: string; notes?: string; active?: boolean; createdAt?: string };
@@ -195,6 +199,7 @@ export type BatchesRecordType = {
   /** "Expiry Date". Date-only field (YYYY-MM-DD string), null when unset, display as "local" format */
   expiryDate?: string;
   supplier?: string;
+  supplierId?: string;
   recalled?: boolean;
 };
 
@@ -204,6 +209,7 @@ export type BatchesRecordInput = {
   itemId: string | null;
   expiryDate: string | Date | null;
   supplier: string | null;
+  supplierId?: string | null;
   recalled: string | boolean | null;
 };
 
@@ -320,7 +326,7 @@ export type PackageEventsRecordInput = {
 /** A record in the "Settings" table (one row, id = "general"), as it is read back. */
 export type SettingsRecordType = {
   sessionsCleanedAt?: string;
-  key?: string; labelWidthMm?: number; labelHeightMm?: number; labelColumns?: number; labelShowManufacturer?: boolean; qrAsLink?: boolean; videoMaxSec?: number; videoKeepDays?: number; archiveAfterDays?: number;
+  key?: string; labelWidthMm?: number; labelHeightMm?: number; labelColumns?: number; labelShowManufacturer?: boolean; qrAsLink?: boolean; videoMaxSec?: number; videoKeepDays?: number; archiveAfterDays?: number; videoRequired?: boolean; labelRows?: number; labelMarginMm?: number; labelFontPx?: number; labelQrMm?: number; labelShowItem?: boolean; labelShowBatch?: boolean; labelShowExpiry?: boolean; labelShowManual?: boolean;
   id: string;
   nearDays?: number;
   criticalDays?: number;
@@ -340,7 +346,7 @@ export type SettingsRecordType = {
 /** What you may write when creating or updating a record in the "Settings" table. */
 export type SettingsRecordInput = {
   sessionsCleanedAt?: string | null;
-  key?: string | null; labelWidthMm?: string | number | null; labelHeightMm?: string | number | null; labelColumns?: string | number | null; labelShowManufacturer?: string | boolean | null; qrAsLink?: string | boolean | null; videoMaxSec?: string | number | null; videoKeepDays?: string | number | null; archiveAfterDays?: string | number | null;
+  key?: string | null; labelWidthMm?: string | number | null; labelHeightMm?: string | number | null; labelColumns?: string | number | null; labelShowManufacturer?: string | boolean | null; qrAsLink?: string | boolean | null; videoMaxSec?: string | number | null; videoKeepDays?: string | number | null; archiveAfterDays?: string | number | null; videoRequired?: string | boolean | null; labelRows?: string | number | null; labelMarginMm?: string | number | null; labelFontPx?: string | number | null; labelQrMm?: string | number | null; labelShowItem?: string | boolean | null; labelShowBatch?: string | boolean | null; labelShowExpiry?: string | boolean | null; labelShowManual?: string | boolean | null;
   nearDays: string | number | null;
   criticalDays: string | number | null;
   unconfirmedBoxDays: string | number | null;
@@ -606,13 +612,16 @@ export const TABLES = {
     "maxStock": "number",
     "controlled": "boolean",
     "coldChain": "boolean",
-    "supplierId": "text"
+    "supplierId": "text",
+    "form": "text",
+    "strength": "text"
   },
   "Batches": {
     "batchNumber": "text",
     "itemId": "text",
     "expiryDate": "text",
     "supplier": "text",
+    "supplierId": "text",
     "recalled": "boolean"
   },
   "Packages": {
@@ -709,7 +718,7 @@ export const TABLES = {
   },
   "Settings": {
     "sessionsCleanedAt": "text",
-    "key": "text", "labelWidthMm": "number", "labelHeightMm": "number", "labelColumns": "number", "labelShowManufacturer": "boolean", "qrAsLink": "boolean", "videoMaxSec": "number", "videoKeepDays": "number", "archiveAfterDays": "number",
+    "key": "text", "labelWidthMm": "number", "labelHeightMm": "number", "labelColumns": "number", "labelShowManufacturer": "boolean", "qrAsLink": "boolean", "videoMaxSec": "number", "videoKeepDays": "number", "archiveAfterDays": "number", "videoRequired": "boolean", "labelRows": "number", "labelMarginMm": "number", "labelFontPx": "number", "labelQrMm": "number", "labelShowItem": "boolean", "labelShowBatch": "boolean", "labelShowExpiry": "boolean", "labelShowManual": "boolean",
     "nearDays": "number",
     "criticalDays": "number",
     "unconfirmedBoxDays": "number",

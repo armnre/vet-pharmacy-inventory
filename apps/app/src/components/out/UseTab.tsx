@@ -42,6 +42,7 @@ export function UseTab({ initialCode }: { initialCode?: string }) {
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => getSystemSettings({ data: { token: q.token } }), staleTime: 30_000 });
   const st = settings.data;
   const geoNeeded = Boolean(st && (st.geoRecord || st.geoEnforce) && st.geoOps.includes('use'));
+  const videoRequired = Boolean(st?.videoRequired);
 
   // --- geolocation flow ----------------------------------------------------
   const [geoFlow, setGeoFlow] = useState<GeoFlow>(null);
@@ -109,10 +110,17 @@ export function UseTab({ initialCode }: { initialCode?: string }) {
 
   const consume = useMutation({
     mutationFn: async (confirmWithdrawal: boolean) => {
+      if (videoRequired && !video) throw new Error('ضبط فیلم برای ثبت مصرف اجباری است.');
       // fresh position at the moment of the operation
       const c = geoNeeded ? await capture() : {};
       if (c === 'cancel') throw new Error('ثبت مصرف لغو شد.');
-      const r = await consumePackages({ data: { ...q, packageIds: cart.map(p => p.id), confirmWithdrawal, usedFor: usedFor.trim(), consumer: consumer.trim(), reason: reason.trim(), note: note.trim() || undefined, geo: withException(c.geo, c.exception) } });
+      const base = { ...q, packageIds: cart.map(p => p.id), confirmWithdrawal, usedFor: usedFor.trim(), consumer: consumer.trim(), reason: reason.trim(), note: note.trim() || undefined, geo: withException(c.geo, c.exception) };
+      if (videoRequired && video) {
+        // Required mode (C5): the video travels with the consumption so the server stores both or neither.
+        const r = await consumePackages({ data: { ...base, video: { name: video.name, data: await toDataUrl(video.blob), durationSec: video.durationSec } } });
+        return { ...r, videoFailed: false };
+      }
+      const r = await consumePackages({ data: base });
       let videoFailed = false;
       if (video) {
         try {
@@ -197,9 +205,9 @@ export function UseTab({ initialCode }: { initialCode?: string }) {
       )}
       {step === 3 && (
         <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">ضبط فیلم اختیاری است؛ می‌توانید از این مرحله رد شوید.</p>
-          <VideoCapture maxSec={st?.videoMaxSec ?? 30} value={video} onChange={setVideo} />
-          <StepNav onBack={() => setStep(2)} onNext={() => setStep(4)} nextLabel={video ? 'ادامه' : 'ادامه بدون فیلم'} />
+          <p className="text-sm text-muted-foreground">{videoRequired ? 'ضبط فیلم برای ثبت مصرف اجباری است؛ ابتدا فیلم کوتاه بگیرید.' : 'ضبط فیلم اختیاری است؛ می‌توانید از این مرحله رد شوید.'}</p>
+          <VideoCapture maxSec={st?.videoMaxSec ?? 30} value={video} onChange={setVideo} required={videoRequired} />
+          <StepNav onBack={() => setStep(2)} onNext={() => setStep(4)} nextLabel={video ? 'ادامه' : videoRequired ? 'ابتدا فیلم را ضبط کنید' : 'ادامه بدون فیلم'} nextDisabled={videoRequired && !video} />
         </div>
       )}
       {step === 4 && (
@@ -207,8 +215,11 @@ export function UseTab({ initialCode }: { initialCode?: string }) {
           <Card className="space-y-1 text-sm">
             <div><b>{fa(cart.length)}</b> بسته · {locInfo.name}</div>
             <div className="text-muted-foreground">مصرف‌کننده: {consumer} · علت: {reason} · محل: {usedFor}</div>
-            <div className="text-muted-foreground">فیلم: {video ? 'دارد' : 'ندارد'}</div>
+            <div className="text-muted-foreground">فیلم: {video ? 'دارد' : videoRequired ? 'ندارد (اجباری)' : 'ندارد'}</div>
           </Card>
+          {videoRequired && !video && (
+            <p role="alert" className="rounded-2xl bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">با تنظیم فعلی، ثبت مصرف بدون فیلم ممکن نیست؛ به مرحلهٔ فیلم برگردید و فیلم بگیرید.</p>
+          )}
           {withdrawal.length > 0 && (
             <div className="space-y-2 rounded-2xl border border-warning/40 bg-warning/10 p-3 text-sm">
               <StatusBadge tone="warning" icon={AlertTriangle}>دوره‌ی منع مصرف</StatusBadge>
@@ -219,7 +230,7 @@ export function UseTab({ initialCode }: { initialCode?: string }) {
               </label>
             </div>
           )}
-          <Button onClick={() => consume.mutate(withdrawal.length > 0, { onSuccess: reset })} disabled={consume.isPending || (withdrawal.length > 0 && !informed)} className="h-[52px] w-full rounded-2xl text-base">
+          <Button onClick={() => consume.mutate(withdrawal.length > 0, { onSuccess: reset })} disabled={consume.isPending || (withdrawal.length > 0 && !informed) || (videoRequired && !video)} className="h-[52px] w-full rounded-2xl text-base">
             {consume.isPending ? 'در حال ثبت…' : `ثبت مصرف ${fa(cart.length)} بسته`}
           </Button>
           <Button variant="ghost" className="h-12 w-full" onClick={() => setStep(3)}>بازگشت</Button>

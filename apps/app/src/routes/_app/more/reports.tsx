@@ -7,6 +7,7 @@ import { ArrowUpDown, Download } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { getReport } from '../../../lib/reports.functions';
 import { getCatalog } from '../../../lib/ops.functions';
+import { listManufacturers, listSuppliers } from '../../../lib/procurement.functions';
 import { useSession } from '../../../lib/session';
 import { fa, jalaliToIso, jalaliToday } from '../../../lib/jalali';
 import { exportXlsx } from '../../../lib/excel';
@@ -27,14 +28,16 @@ const KINDS = {
   recalls: 'فراخوان‌ها',
   counts: 'نتایج انبارگردانی',
   purchases: 'سفارش‌های خرید',
+  supplierPurchases: 'خرید از هر تامین‌کننده',
+  stockByManufacturer: 'موجودی بر اساس شرکت',
   cold: 'زنجیرهٔ سرد',
   system: 'لاگ سیستم (ورود کاربران و تغییرات مدیریتی)',
 } as const;
 type Kind = keyof typeof KINDS;
-const DATED: Kind[] = ['movements', 'outflow', 'usage', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system'];
+const DATED: Kind[] = ['movements', 'outflow', 'usage', 'shipments', 'recalls', 'counts', 'purchases', 'supplierPurchases', 'cold', 'system'];
 
 export const Route = createFileRoute('/_app/more/reports')({
-  validateSearch: z.object({ kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system', 'outflow', 'usage']).optional() }),
+  validateSearch: z.object({ kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'supplierPurchases', 'stockByManufacturer', 'cold', 'system', 'outflow', 'usage']).optional() }),
   component: () => (
     <RoleGate roles={['admin', 'keeper', 'viewer']}>
       <Reports />
@@ -55,10 +58,14 @@ function Reports() {
   const [locationId, setLoc] = useState('');
   const [itemId, setItem] = useState('');
   const [category, setCat] = useState('');
+  const [makerId, setMaker] = useState('');
+  const [supId, setSup] = useState('');
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null);
   const catalog = useQuery({ queryKey: ['items', 'catalog'], queryFn: () => getCatalog({ data: { token: q.token } }) });
+  const makers = useQuery({ queryKey: ['manufacturers'], queryFn: () => listManufacturers({ data: { token: q.token } }) });
+  const sups = useQuery({ queryKey: ['suppliers'], queryFn: () => listSuppliers({ data: { token: q.token } }) });
   const dated = DATED.includes(kind) && useDates;
-  const filters = { token: q.token, kind, locationId: locationId || undefined, itemId: itemId || undefined, category: category || undefined, from: dated ? jalaliToIso(...from) ?? undefined : undefined, to: dated ? jalaliToIso(...to) ?? undefined : undefined };
+  const filters = { token: q.token, kind, locationId: locationId || undefined, itemId: itemId || undefined, category: category || undefined, manufacturerId: makerId || undefined, supplierId: supId || undefined, from: dated ? jalaliToIso(...from) ?? undefined : undefined, to: dated ? jalaliToIso(...to) ?? undefined : undefined };
   const rep = useQuery({ queryKey: ['reports', filters], queryFn: () => getReport({ data: filters }) });
   const cats = [...new Set((catalog.data ?? []).map(i => i.category).filter(Boolean))];
   const years = Array.from({ length: 5 }, (_, k) => t[0] - 3 + k);
@@ -98,6 +105,14 @@ function Reports() {
         <select className={sel} value={category} onChange={e => setCat(e.target.value)} aria-label="دسته">
           <option value="">همه دسته‌ها</option>
           {cats.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <select className={sel} value={makerId} onChange={e => setMaker(e.target.value)} aria-label="شرکت سازنده">
+          <option value="">همه شرکت‌های سازنده</option>
+          {makers.data?.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>
+        <select className={sel} value={supId} onChange={e => setSup(e.target.value)} aria-label="تامین‌کننده">
+          <option value="">همه تامین‌کنندگان</option>
+          {sups.data?.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       </div>
       {DATED.includes(kind) && (

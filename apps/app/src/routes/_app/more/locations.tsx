@@ -1,5 +1,5 @@
 import { ErrorState } from '../../../components/ds';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -71,14 +71,18 @@ function Locations() {
           <DialogHeader className="text-right sm:text-right"><DialogTitle>{form?.id ? 'ویرایش محل' : 'محل جدید'}</DialogTitle></DialogHeader>
           {form && (
             <div className="space-y-2">
-              <Input className="h-[52px] rounded-2xl" placeholder="نام (مثلاً مزرعه ب)" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
-              <select className="h-[52px] w-full rounded-2xl border border-input bg-card px-3" value={form.kind} onChange={e => setForm({ ...form, kind: e.target.value as Kind })}>
+              <Input aria-label="نام محل" className="h-[52px] rounded-2xl" placeholder="نام (مثلاً مزرعه ب)" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+              <select aria-label="نوع محل" className="h-[52px] w-full rounded-2xl border border-input bg-card px-3" value={form.kind} onChange={e => setForm({ ...form, kind: e.target.value as Kind })}>
                 {Object.entries(KIND_NAMES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
               </select>
-              <select className="h-[52px] w-full rounded-2xl border border-input bg-card px-3" value={form.parentId} onChange={e => setForm({ ...form, parentId: e.target.value })}>
+              <select aria-label="والد (گروه محل)" className="h-[52px] w-full rounded-2xl border border-input bg-card px-3" value={form.parentId} onChange={e => setForm({ ...form, parentId: e.target.value })}>
                 <option value="">بدون والد (محل مستقل)</option>
                 {roots.filter(r => r.id !== form.id).map(r => <option key={r.id} value={r.id}>زیرمجموعه {r.name}</option>)}
               </select>
+              <p className="rounded-xl bg-muted/60 px-3 py-2 text-xs leading-6 text-muted-foreground">
+                والد فقط از بین محل‌های بدون والد انتخاب می‌شود و والد با زیرمجموعه‌هایش یک «گروه» می‌سازد؛ فقط یک سطح والد مجاز است. انتقال داخلی فقط داخل یک گروه ممکن است و بین دو گروه کالا فقط با «ارسال جعبه ← دریافت جعبه» جابه‌جا می‌شود. بدون والد یعنی گروه تک‌عضوی که فقط ارسال و دریافت دارد.{' '}
+                <Link to="/more/guide" className="font-semibold text-primary underline">راهنمای کامل</Link>
+              </p>
               <label className="flex min-h-12 items-center justify-between rounded-2xl border px-3">انبار مرکزی (رسیدگی به درخواست‌ها) <Switch checked={form.isCentral} onCheckedChange={v => setForm({ ...form, isCentral: v })} /></label>
               <label className="flex min-h-12 items-center justify-between rounded-2xl border px-3">فعال <Switch checked={form.active} onCheckedChange={v => setForm({ ...form, active: v })} /></label>
               <Button className="h-[52px] w-full rounded-2xl" disabled={form.name.trim().length < 2 || save.isPending} onClick={() => save.mutate(form)}>ذخیره</Button>

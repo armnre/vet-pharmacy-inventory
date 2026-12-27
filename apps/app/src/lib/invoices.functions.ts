@@ -30,7 +30,11 @@ export const scanInvoice = publicFn({ method: 'POST', description: 'Reads an inv
     };
   });
 
-const newItem = z.object({ name: z.string().trim().min(2), category: z.string().max(80), unit: z.string().max(80), minStock: z.number().min(0), withdrawalDays: z.number().min(0), storage: z.string().max(200) });
+const newItem = z.object({
+  name: z.string().trim().min(2), category: z.string().max(80), unit: z.string().max(80), minStock: z.number().min(0), withdrawalDays: z.number().min(0), storage: z.string().max(200),
+  manufacturerId: z.string().trim().min(1, { error: 'شرکت سازنده را انتخاب کنید' }), supplierId: z.string().optional(), controlled: z.boolean().optional(), coldChain: z.boolean().optional(),
+  form: z.string().max(80).optional(), strength: z.string().max(80).optional(),
+});
 const line = z.object({
   itemId: z.string().optional(),
   newItem: newItem.optional(),
@@ -83,7 +87,7 @@ export const receiveInvoice = publicFn({ method: 'POST', description: 'Receives 
     // (supplier, invoice number) catches a second copy sent at the same moment.
     const { inv, results } = await inTransaction(async () => {
       const results: Awaited<ReturnType<typeof receiveLine>>[] = [];
-      for (const l of data.lines) results.push(await receiveLine(staff, loc!, { ...l, supplier: supplier.name ?? '' }, note));
+      for (const l of data.lines) results.push(await receiveLine(staff, loc!, { ...l, supplier: supplier.name ?? '', supplierId: supplier.id }, note));
       const lines: InvoiceLine[] = results.map((r, i) => ({ itemId: r.itemId, itemName: r.itemName, invoiceName: data.lines[i].invoiceName, batchId: r.batchId, batchNumber: r.batchNumber, expiryDate: r.expiryDate, count: data.lines[i].count, unitPrice: data.lines[i].unitPrice }));
       const subtotal = lines.reduce((t, l) => t + l.count * l.unitPrice, 0);
       const inv = await zite.invoices.create({

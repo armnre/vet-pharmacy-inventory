@@ -16,19 +16,46 @@ import { hasCode, inTransaction } from './tx.server';
 
 const base = z.object({ token: z.string(), loc: z.string() });
 
-const pkgView = (p: Awaited<ReturnType<typeof findBySerial>>, items: Map<string, { name?: string; withdrawalDays?: number }>, st?: Pick<AppSettings, 'nearDays'>) => ({
-  id: p.id,
-  serial: serialOf(p.serialNo),
-  itemId: p.itemId ?? '',
-  itemName: items.get(p.itemId ?? '')?.name ?? '—',
-  withdrawalDays: items.get(p.itemId ?? '')?.withdrawalDays ?? 0,
-  batchNumber: p.batchNumber ?? '',
-  expiryDate: p.expiryDate ?? '',
-  locationId: p.locationId ?? '',
-  status: effStatus(p, st),
-  recallFlag: Boolean(p.recallFlag),
-});
+type ItemLite = { name?: string; withdrawalDays?: number; manufacturerId?: string };
+export type Parties = { makers: Map<string, string>; suppliers: Map<string, string>; batches: Map<string, { supplierId?: string; supplier?: string }> };
+const noParties: Parties = { makers: new Map(), suppliers: new Map(), batches: new Map() };
+const pkgView = (p: Awaited<ReturnType<typeof findBySerial>>, items: Map<string, ItemLite>, st?: Pick<AppSettings, 'nearDays'>, parties: Parties = noParties) => {
+  const it = items.get(p.itemId ?? '');
+  const b = p.batchId ? parties.batches.get(p.batchId) : undefined;
+  const manufacturerId = it?.manufacturerId ?? '';
+  const supplierId = b?.supplierId ?? '';
+  return {
+    id: p.id,
+    serialNo: p.serialNo ?? 0,
+    serial: serialOf(p.serialNo),
+    itemId: p.itemId ?? '',
+    itemName: it?.name ?? '—',
+    withdrawalDays: it?.withdrawalDays ?? 0,
+    manufacturerId,
+    manufacturer: manufacturerId ? (parties.makers.get(manufacturerId) ?? '') : '',
+    supplierId,
+    supplier: (supplierId ? (parties.suppliers.get(supplierId) ?? '') : '') || b?.supplier || '',
+    batchNumber: p.batchNumber ?? '',
+    expiryDate: p.expiryDate ?? '',
+    locationId: p.locationId ?? '',
+    status: effStatus(p, st),
+    recallFlag: Boolean(p.recallFlag),
+  };
+};
 export type PkgView = ReturnType<typeof pkgView>;
+
+async function loadParties(): Promise<Parties> {
+  const [mk, sp, bt] = await Promise.all([
+    fetchAll(offset => zite.manufacturers.findAll({ limit: 1000, offset })),
+    fetchAll(offset => zite.suppliers.findAll({ limit: 1000, offset })),
+    fetchAll(offset => zite.batches.findAll({ limit: 2000, offset })),
+  ]);
+  return {
+    makers: new Map(mk.map(m => [m.id, m.name ?? ''])),
+    suppliers: new Map(sp.map(s => [s.id, s.name ?? ''])),
+    batches: new Map(bt.map(b => [b.id, { supplierId: b.supplierId ?? '', supplier: b.supplier ?? '' }])),
+  };
+}
 
 export const getCatalog = publicFn({ method: 'GET', description: 'Lists active drug items for pickers' })
   .validator(z.object({ token: z.string() }))
@@ -53,6 +80,8 @@ export const getCatalog = publicFn({ method: 'GET', description: 'Lists active d
       coldChain: Boolean(i.coldChain),
       supplierId: i.supplierId ?? '',
       manufacturerId: i.manufacturerId ?? '',
+      form: i.form ?? '',
+      strength: i.strength ?? '',
       active: i.active !== false,
     }));
   });
@@ -133,24 +162,33 @@ export const getDashboard = publicFn({ method: 'GET', description: 'KPIs, alerts
     };
   });
 
-export const getStock = publicFn({ method: 'GET', description: 'Stock at a location grouped by drug and batch (FEFO ordered)' })
-  .validator(base)
+export const getStock = publicFn({ method: 'GET', description: 'Stock at a location grouped by drug and batch (FEFO ordered), filterable by manufacturer and supplier' })
+  .validator(base.extend({ manufacturerId: z.string().optional(), supplierId: z.string().optional() }))
   .handler(async ({ data }) => {
     const { staff, loc } = await requireStaff(data.token, { loc: data.loc });
     const seesPrice = staff.role === 'admin' || staff.role === 'keeper';
     const st = await getSettings();
-    const [pk, items] = await Promise.all([
+    const [pk, items, parties] = await Promise.all([
       fetchAll(offset => zite.packages.findAll({ filters: { locationId: loc!.id, status: { in: ['active', 'boxed', 'recalled'] } }, sort: [{ field: 'expiryDate', direction: 'asc' }], limit: 2000, offset })),
       itemsById(),
+      loadParties(),
     ]);
-    const groups = new Map<string, { itemId: string; itemName: string; category: string; minStock: number; batches: Map<string, { batchNumber: string; expiryDate: string; packages: ReturnType<typeof pkgView>[] }> }>();
+    type StockBatch = { batchNumber: string; expiryDate: string; supplierId: string; supplier: string; packages: ReturnType<typeof pkgView>[] };
+    type StockGroup = { itemId: string; itemName: string; category: string; minStock: number; manufacturerId: string; manufacturer: string; batches: Map<string, StockBatch> };
+    const groups = new Map<string, StockGroup>();
     pk.forEach(p => {
       const it = items.get(p.itemId ?? '');
-      const g = groups.get(p.itemId ?? '') ?? { itemId: p.itemId ?? '', itemName: it?.name ?? '—', category: it?.category ?? '', minStock: it?.minStock ?? 0, batches: new Map() };
+      const manufacturerId = it?.manufacturerId ?? '';
+      if (data.manufacturerId && manufacturerId !== data.manufacturerId) return;
+      const batchRecord = p.batchId ? parties.batches.get(p.batchId) : undefined;
+      const bsupId = batchRecord?.supplierId ?? '';
+      const bsupName = (bsupId ? (parties.suppliers.get(bsupId) ?? '') : '') || batchRecord?.supplier || '';
+      if (data.supplierId && bsupId !== data.supplierId) return;
+      const g = groups.get(p.itemId ?? '') ?? { itemId: p.itemId ?? '', itemName: it?.name ?? '—', category: it?.category ?? '', minStock: it?.minStock ?? 0, manufacturerId, manufacturer: manufacturerId ? (parties.makers.get(manufacturerId) ?? '') : '', batches: new Map() };
       groups.set(g.itemId, g);
-      const b = g.batches.get(p.batchNumber ?? '') ?? { batchNumber: p.batchNumber ?? '', expiryDate: p.expiryDate ?? '', packages: [] };
-      g.batches.set(b.batchNumber, b);
-      b.packages.push(pkgView(p, items, st));
+      const b = g.batches.get(p.batchNumber ?? '') ?? { batchNumber: p.batchNumber ?? '', expiryDate: p.expiryDate ?? '', supplierId: bsupId, supplier: bsupName, packages: [] };
+      g.batches.set(p.batchNumber, b);
+      b.packages.push(pkgView(p, items, st, parties));
     });
     return [...groups.values()]
       .map(g => {
@@ -166,10 +204,17 @@ export const receiveGoods = publicFn({ method: 'POST', description: 'Registers i
   .validator(
     base.extend({
       itemId: z.string().optional(),
-      newItem: z.object({ name: z.string().min(2), category: z.string(), unit: z.string(), minStock: z.number().min(0), withdrawalDays: z.number().min(0), storage: z.string() }).optional(),
+      newItem: z
+        .object({
+          name: z.string().min(2), category: z.string(), unit: z.string(), minStock: z.number().min(0), withdrawalDays: z.number().min(0), storage: z.string(),
+          manufacturerId: z.string().optional(), supplierId: z.string().optional(), controlled: z.boolean().optional(), coldChain: z.boolean().optional(),
+          form: z.string().max(80).optional(), strength: z.string().max(80).optional(),
+        })
+        .optional(),
       batchNumber: z.string().min(1),
       expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
       supplier: z.string().optional(),
+      supplierId: z.string().optional(),
       count: z.number().int().min(1).max(500),
     }),
   )
@@ -182,7 +227,7 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
   .validator(z.object({ token: z.string(), code: z.string() }))
   .handler(async ({ data }) => {
     const { locs, allowed, staff } = await requireStaff(data.token);
-    const [items, st] = await Promise.all([itemsById(), getSettings()]);
+    const [items, st, parties] = await Promise.all([itemsById(), getSettings(), loadParties()]);
     const raw = normDigits(data.code).trim();
     const code = await verifyCode(raw);
     const boxNo = parseBox(code);
@@ -193,7 +238,7 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
       const records = await fetchAll(offset => zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 2000, offset }));
       return {
         kind: 'box' as const,
-        box: { id: b.id, code: await signCode(boxCodeOf(b.boxNo)), status: b.status ?? 'pack', from: locName(locs, b.fromLocationId), to: locName(locs, b.toLocationId), sentAt: b.sentAt ?? '', receivedAt: b.receivedAt ?? '', packages: records.map(p => pkgView(p, items, st)) },
+        box: { id: b.id, code: await signCode(boxCodeOf(b.boxNo)), status: b.status ?? 'pack', from: locName(locs, b.fromLocationId), to: locName(locs, b.toLocationId), sentAt: b.sentAt ?? '', receivedAt: b.receivedAt ?? '', packages: records.map(p => pkgView(p, items, st, parties)) },
       };
     }
     if (code.startsWith('B-')) {
@@ -211,7 +256,7 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
           itemName: items.get(records[0].itemId ?? '')?.name ?? '—',
           expiryDate: records[0].expiryDate ?? '',
           recalled: records.some(r => r.recallFlag),
-          packages: records.filter(p => seesAll(staff) || allowedIds.includes(p.locationId ?? '')).map(p => ({ ...pkgView(p, items, st), locationName: locName(locs, p.locationId) })),
+          packages: records.filter(p => seesAll(staff) || allowedIds.includes(p.locationId ?? '')).map(p => ({ ...pkgView(p, items, st, parties), locationName: locName(locs, p.locationId) })),
         },
       };
     }
@@ -223,7 +268,7 @@ export const lookupCode = publicFn({ method: 'GET', description: 'Looks up a sca
     const transferTargets = loc ? groupOf(loc, locs).filter(l => l.id !== loc.id && l.active).map(l => ({ id: l.id, name: l.name })) : [];
     return {
       kind: 'package' as const,
-      pkg: { ...pkgView(p, items, st), locationName: locName(locs, p.locationId), transferTargets, inMyLocations: allowed.some(l => l.id === p.locationId) },
+      pkg: { ...pkgView(p, items, st, parties), locationName: locName(locs, p.locationId), transferTargets, inMyLocations: allowed.some(l => l.id === p.locationId) },
       history: ev.records.map(e => ({ id: e.id, text: e.text ?? '', staffName: e.staffName ?? '', createdAt: e.createdAt ?? '', location: locName(locs, e.locationId) })),
     };
   });
@@ -238,7 +283,8 @@ export const checkForUse = publicFn({ method: 'GET', description: 'Validates tha
     if (p.status === 'recalled' || p.recallFlag) throw new ZiteError('CONFLICT', 'این بسته فراخوان شده و مسدود است');
     if (p.status !== 'active') throw new ZiteError('CONFLICT', 'این بسته قابل خروج نیست');
     if (effStatus(p, st) === 'expired') throw new ZiteError('CONFLICT', 'بسته منقضی است و قابل مصرف نیست');
-    return pkgView(p, await itemsById(), st);
+    const [items, parties] = await Promise.all([itemsById(), loadParties()]);
+    return pkgView(p, items, st, parties);
   });
 
 const geoShape = z
@@ -250,6 +296,9 @@ const geoShape = z
     exceptionReason: z.string().max(300).nullable().optional(),
   })
   .optional();
+
+/** C5: the recorded video may travel with the consumption in the same request (required mode) or be attached right after. */
+const videoShape = z.object({ name: z.string().max(200), data: z.string().max(17_000_000), durationSec: z.number().min(0).max(120) }).optional();
 
 /** Step 1 of «ثبت مصرف»: tells the operator up front whether consumption is open where they stand. Writes nothing. */
 export const checkUseGeo = publicFn({ method: 'POST', description: 'Checks whether consumption is allowed at the current position before scanning' })
@@ -274,6 +323,7 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
       consumer: z.string().trim().min(2, { error: 'مصرف‌کننده را مشخص کنید' }).max(120),
       reason: z.string().trim().min(2, { error: 'علت مصرف را بنویسید' }).max(120),
       note: z.string().trim().max(500).optional(),
+      video: videoShape,
       geo: geoShape,
     }),
   )
@@ -281,6 +331,8 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
     const { staff, loc } = await requireStaff(data.token, { roles: WRITERS, loc: data.loc });
     if (!staff.canConsume) throw new ZiteError('FORBIDDEN', `نقش «${staff.roleTitle}» اجازهٔ ثبت مصرف ندارد`);
     const st = await getSettings();
+    // C5: when the admin made the video mandatory the whole operation is refused, before touching any package.
+    if (st.videoRequired && !data.video) throw new ZiteError('BAD_REQUEST', 'با تنظیم فعلی، ثبت مصرف بدون فیلم مجاز نیست');
     // Geofence first: a rejected operation must leave no trace on the packages.
     const geo = await enforceOperationGeo({ settings: st, role: staff.role, customRoleId: staff.customRoleId, geoRequired: staff.geoRequired, op: 'use', locationId: loc!.id, input: data.geo as GeoInput | undefined });
     const ids = [...new Set(data.packageIds)];
@@ -295,6 +347,8 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
     if (w.length && !data.confirmWithdrawal) throw new ZiteError('BAD_REQUEST', 'تایید دوره منع مصرف لازم است');
     const names = [...new Set(records.map(p => items.get(p.itemId ?? '')?.name ?? '—'))].join('، ');
     const who = `${data.consumer} · علت: ${data.reason}`;
+    // Validate the video (format, size, duration, storage quota) before the transaction so a bad video never claims a package.
+    const prepared = data.video ? await prepareVideo(st, data.video) : null;
     // One transaction (PostgreSQL): the package claims, the history rows and the usage record all land, or none do.
     const usage = await inTransaction(async () => {
     // Claim each package (atomic compare-and-set) so one package can't be consumed twice by two people.
@@ -307,7 +361,7 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
       text: `مصرف در ${loc!.name} برای «${data.usedFor}» · ${who}${w.length ? ' · دوره منع مصرف تایید شد' : ''}`,
       geo,
     });
-    return zite.usages.create({
+    const created = await zite.usages.create({
       record: {
         summary: `${records.length} بسته ${names}`,
         locationId: loc!.id,
@@ -320,17 +374,43 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
         packageCount: records.length,
         packageIds: JSON.stringify(records.map(p => p.id)),
         note: data.note || null,
-        hasVideo: false,
+        hasVideo: Boolean(prepared),
         insideFlag: geo?.insideFlag ?? null,
         auditLogId: log.id,
       },
     });
+    if (prepared) await zite.usageVideos.create({ record: { usageId: created.id, ...prepared } });
+    return created;
     });
-    return { count: records.length, usageId: usage.id };
+    return { count: records.length, usageId: usage.id, hasVideo: Boolean(prepared) };
   });
 
 const VIDEO_RE = /^data:(video\/(?:webm|mp4|quicktime))(?:;[^,]*)?;base64,/;
 const MAX_VIDEO_BYTES = 12 * 1024 * 1024;
+type PreparedVideo = { name: string; mimeType: string; size: number; durationSec: number; data: string };
+
+/** Validates a recorded video of «ثبت مصرف» (format, size, duration) and guards the storage quota; throws ZiteError. */
+async function prepareVideo(st: AppSettings, v: { name: string; data: string; durationSec: number }): Promise<PreparedVideo> {
+  const m = v.data.match(VIDEO_RE);
+  if (!m) throw new ZiteError('BAD_REQUEST', 'فرمت فیلم پشتیبانی نمی‌شود');
+  const b64 = v.data.slice(m[0].length);
+  const pad = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+  const size = Math.floor((b64.length * 3) / 4) - pad;
+  if (size > MAX_VIDEO_BYTES) throw new ZiteError('BAD_REQUEST', 'حجم فیلم زیاد است؛ کوتاه‌تر ضبط کنید');
+  if (v.durationSec > st.videoMaxSec + 2) throw new ZiteError('BAD_REQUEST', `فیلم حداکثر ${st.videoMaxSec} ثانیه مجاز است`);
+  const quota = videoQuotaBytes();
+  if ((await videoBytesUsed()) + size > quota) {
+    // disk guard: make room by dropping videos past their keep period, then refuse if still full
+    await purgeVideosBefore(new Date(Date.now() - st.videoKeepDays * 86_400_000).toISOString());
+    if ((await videoBytesUsed()) + size > quota) {
+      console.error(`video quota reached: ${Math.round(quota / 1048576)} MB`);
+      throw new ZiteError('CONFLICT', st.videoRequired
+        ? 'فضای ذخیره‌ی فیلم پر است و با تنظیم فعلی ثبت مصرف بدون فیلم مجاز نیست. به مدیر اطلاع دهید تا فیلم‌های قدیمی پاک شوند.'
+        : 'فضای ذخیره‌ی فیلم پر است؛ مصرف بدون فیلم ثبت شد. به مدیر اطلاع دهید تا فیلم‌های قدیمی پاک شوند.');
+    }
+  }
+  return { name: v.name.slice(0, 200), mimeType: m[1], size, durationSec: Math.round(v.durationSec), data: v.data };
+}
 
 /** Optional short video of opening / pouring / giving the drug, attached to a consumption record by its author. */
 export const attachUsageVideo = publicFn({ method: 'POST', description: 'Attaches an optional short video to a consumption record' })
@@ -340,21 +420,8 @@ export const attachUsageVideo = publicFn({ method: 'POST', description: 'Attache
     const st = await getSettings();
     const u = await zite.usages.findOne({ id: data.usageId });
     if (!u || u.staffId !== staff.id) throw new ZiteError('NOT_FOUND', 'رکورد مصرف پیدا نشد');
-    const m = data.data.match(VIDEO_RE);
-    if (!m) throw new ZiteError('BAD_REQUEST', 'فرمت فیلم پشتیبانی نمی‌شود');
-    const size = Math.floor(((data.data.length - m[0].length) * 3) / 4);
-    if (size > MAX_VIDEO_BYTES) throw new ZiteError('BAD_REQUEST', 'حجم فیلم زیاد است؛ کوتاه‌تر ضبط کنید');
-    if (data.durationSec > st.videoMaxSec + 2) throw new ZiteError('BAD_REQUEST', `فیلم حداکثر ${st.videoMaxSec} ثانیه مجاز است`);
-    const quota = videoQuotaBytes();
-    if ((await videoBytesUsed()) + size > quota) {
-      // disk guard: make room by dropping videos past their keep period, then refuse if still full
-      await purgeVideosBefore(new Date(Date.now() - st.videoKeepDays * 86_400_000).toISOString());
-      if ((await videoBytesUsed()) + size > quota) {
-        console.error(`video quota reached: ${Math.round(quota / 1048576)} MB`);
-        throw new ZiteError('CONFLICT', 'فضای ذخیره‌ی فیلم پر است؛ مصرف بدون فیلم ثبت شد. به مدیر اطلاع دهید تا فیلم‌های قدیمی پاک شوند.');
-      }
-    }
-    await zite.usageVideos.create({ record: { usageId: u.id, name: data.name, mimeType: m[1], size, durationSec: Math.round(data.durationSec), data: data.data } });
+    const prepared = await prepareVideo(st, data);
+    await zite.usageVideos.create({ record: { usageId: u.id, ...prepared } });
     await zite.usages.update({ id: u.id, record: { hasVideo: true } });
     return { ok: true };
   });
