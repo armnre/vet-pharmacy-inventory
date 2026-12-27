@@ -36,7 +36,8 @@ const roleRow = async () => (await db<RoleRow>(`SELECT id, permissions, "locatio
 async function openRoles(page: Page) {
   await signIn(page, TOKENS!.admin, false);
   await page.goto('/more/roles');
-  await expect(page.getByRole('heading', { name: 'نقش‌ها' })).toBeVisible({ timeout: 20_000 });
+  // exact: «نقش‌ها» is also a substring of the two section headings («نقش‌های سفارشی»/«نقش‌های سیستمی»)
+  await expect(page.getByRole('heading', { name: 'نقش‌ها', exact: true })).toBeVisible({ timeout: 20_000 });
 }
 
 test.beforeAll(async () => {
