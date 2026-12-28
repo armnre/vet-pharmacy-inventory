@@ -6,7 +6,9 @@ import { fetchAll, itemsById } from './inventory.server';
 import { REQ_STATUS, SHIP_STATUS, STATUS_NAMES, boxCodeOf, effStatus, serialOf } from './constants';
 import { getSettings } from './settings.server';
 import { parseLines } from './procurement.server';
-import { dateTimeFa, daysUntil, fa, isoToJalali } from './jalali';
+import { dateTimeFa, dateToJalali, daysUntil, fa, isoToJalali } from './jalali';
+import { computeAttendanceReport, getPresentNow } from './attendance.server';
+import { durationFa, jalaliMonthRange } from './attendance';
 
 /** Audit types that move goods; everything else (sign-ins, admin edits, settings) is the system log. */
 const GOODS_TYPES: Record<string, string> = { in: 'ورود', use: 'مصرف', send: 'ارسال', receive: 'دریافت', move: 'انتقال', dispose: 'معدوم‌سازی', count: 'انبارگردانی', recall: 'فراخوان', missing: 'مفقودی', box: 'جعبه', request: 'درخواست دارو', purchase: 'خرید' };
@@ -18,7 +20,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
   .validator(
     z.object({
       token: z.string(),
-      kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'system', 'outflow', 'usage', 'requests', 'receives', 'supplierPurchases', 'stockByManufacturer']),
+      kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'system', 'outflow', 'usage', 'requests', 'receives', 'supplierPurchases', 'stockByManufacturer', 'attPresent', 'attMonthly', 'attAbsence', 'attSites']),
       from: z.string().optional(),
       to: z.string().optional(),
       locationId: z.string().optional(),
@@ -28,6 +30,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
       supplierId: z.string().optional(),
       consumer: z.string().max(200).optional(),
       reason: z.string().max(200).optional(),
+      staffId: z.string().optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -99,7 +102,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
     } else if (data.kind === 'system') {
       if (me.role !== 'admin') throw new ZiteError('FORBIDDEN', 'لاگ سیستم فقط برای مدیر است');
       columns = ['زمان', 'نوع', 'شرح', 'کاربر'];
-      const LABELS: Record<string, string> = { admin: 'مدیریت', request: 'درخواست', purchase: 'خرید' };
+      const LABELS: Record<string, string> = { admin: 'مدیریت', request: 'درخواست', purchase: 'خرید', attendance: 'حضور و غیاب' };
       const log = await fetchAll(offset => zite.auditLog.findAll({ sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset }));
       rows = log
         .filter(l => !GOODS_TYPES[l.type ?? ''] && inRange(l.createdAt))
@@ -225,6 +228,34 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
         byMk.set(key, g);
       }
       rows = [...byMk.values()].sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, 'fa')).map(g => [g.label, g.items.size, g.batches.size, g.total, g.usable]);
+    } else if (data.kind === 'attPresent' || data.kind === 'attMonthly' || data.kind === 'attAbsence' || data.kind === 'attSites') {
+      if (!me.permissions.includes('attendance.view')) throw new ZiteError('FORBIDDEN', 'نقش شما به گزارش‌های حضور و غیاب دسترسی ندارد');
+      const attAllowed = allowed.filter(l => locIds.includes(l.id));
+      if (data.kind === 'attPresent') {
+        columns = ['نام', 'نقش', 'محل', 'ثبت ورود', 'مدت حضور', 'تاخیر (دقیقه)', 'نقطه'];
+        const now = await getPresentNow({ allowed: attAllowed, locationId: data.locationId || undefined });
+        rows = now.present.filter(p => !data.staffId || p.staffId === data.staffId).map(p => [p.staffName, p.roleTitle, p.locationName, dateTimeFa(p.checkInAt), durationFa(p.sinceMin), p.lateMin, p.pointName || '—']);
+      } else {
+        const [jy, jm] = dateToJalali();
+        const month = jalaliMonthRange(jy, jm);
+        const from = data.from || month.from;
+        const to = data.to || month.to;
+        const rep = await computeAttendanceReport({ allowed: attAllowed, from, to, locationId: data.locationId || undefined, staffId: data.staffId || undefined });
+        const hours = (min: number) => Math.round((min / 60) * 10) / 10;
+        if (data.kind === 'attMonthly') {
+          columns = ['نام', 'نقش', 'محل', 'شیفت', 'روزهای حضور', 'روزهای غیبت', 'تعطیل رسمی', 'روزهای غیرکاری', 'ساعت کارکرد', 'روزهای تاخیر', 'مجموع تاخیر (دقیقه)', 'روزهای خروج زودهنگام', 'مجموع خروج زودهنگام (دقیقه)', 'بدون ثبت خروج'];
+          rows = rep.rows.map(r => [r.staffName, r.roleTitle, r.locationName, r.shiftName, r.summary.daysPresent, r.summary.daysAbsent, r.summary.daysHoliday, r.summary.daysOff, hours(r.summary.totalMin), r.summary.lateDays, r.summary.lateMin, r.summary.earlyDays, r.summary.earlyMin, r.summary.noCheckoutDays]);
+        } else if (data.kind === 'attAbsence') {
+          columns = ['نام', 'نقش', 'محل', 'شیفت', 'روزهای غیبت', 'روزهای حاضر', 'روزهای تاخیر', 'تاریخ‌های غیبت'];
+          rows = rep.rows
+            .filter(r => r.summary.daysAbsent > 0)
+            .map(r => [r.staffName, r.roleTitle, r.locationName, r.shiftName, r.summary.daysAbsent, r.summary.daysPresent, r.summary.lateDays, r.summary.days.filter(d => d.state === 'absent').map(d => isoToJalali(d.date)).join('، ')]);
+        } else {
+          columns = ['نوع', 'محل / نقش', 'تعداد نفر', 'روز حاضر', 'روز غیبت', 'ساعت کارکرد', 'روزهای تاخیر'];
+          const line = (kind: string, g: { label: string; people: number; daysPresent: number; daysAbsent: number; totalMin: number; lateDays: number }) => [kind, g.label, g.people, g.daysPresent, g.daysAbsent, hours(g.totalMin), g.lateDays];
+          rows = [...rep.byLocation.map(g => line('محل', g)), ...rep.byRole.map(g => line('نقش', g))];
+        }
+      }
     } else {
       columns = ['شماره', 'زمان', 'محل', 'کاربر', 'وضعیت', 'مفقود', 'اصلاح محل'];
       const cs = await fetchAll(offset => zite.stockCounts.findAll({ sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset }));

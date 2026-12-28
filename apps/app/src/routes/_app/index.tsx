@@ -2,9 +2,10 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
   BarChart3, Boxes, ChevronLeft, ClipboardCheck, ClipboardList, Inbox, MapPin, MapPinOff, PackageCheck, PackagePlus,
-  PackageX, ScanLine, ShieldAlert, Syringe, Timer, TrendingDown, type LucideIcon,
+  PackageX, ScanLine, ShieldAlert, Syringe, Timer, TrendingDown, UserCheck, type LucideIcon,
 } from 'lucide-react';
 import { getDashboard } from '../../lib/ops.functions';
+import { getAttendanceOverview } from '../../lib/attendance.functions';
 import { useSession } from '../../lib/session';
 import { REQ_STATUS } from '../../lib/constants';
 import { dateTimeFa, fa } from '../../lib/jalali';
@@ -41,11 +42,11 @@ function Home() {
       ) : me.role === 'admin' ? (
         <AdminHome d={d} />
       ) : me.role === 'keeper' ? (
-        <KeeperHome d={d} />
+        <KeeperHome d={d} tracked={me.attendanceTracked === true} />
       ) : me.role === 'viewer' ? (
         <ViewerHome d={d} />
       ) : (
-        <BranchHome d={d} canConsume={me.canConsume !== false} canRequest={me.canRequest !== false} />
+        <BranchHome d={d} canConsume={me.canConsume !== false} canRequest={me.canRequest !== false} tracked={me.attendanceTracked === true} />
       )}
     </div>
   );
@@ -65,6 +66,10 @@ function Alerts({ d }: { d: Dash }) {
 }
 
 function AdminHome({ d }: { d: Dash }) {
+  const { q, me } = useSession();
+  const canView = me.role === 'admin' || Boolean(me.permissions?.includes('attendance.view'));
+  const att = useQuery({ queryKey: ['attendance', 'overview', q.token], queryFn: () => getAttendanceOverview({ data: { token: q.token } }), enabled: canView, refetchInterval: 60_000 });
+  const overview = att.data;
   return (
     <>
       <SectionTitle title="هشدارهای مهم" />
@@ -75,15 +80,25 @@ function AdminHome({ d }: { d: Dash }) {
         <StatCard icon={Inbox} value={d.stale} label="جعبه‌ی تأییدنشده" hint="دریافتش مدتی است تأیید نشده" tone="danger" to={REPORTS.to} search={{ kind: 'shipments' }} />
         <StatCard icon={MapPinOff} value={d.outOfRangeToday} label="مصرف خارج از محدوده" hint="امروز" tone="warning" to="/map" />
       </Grid>
+      {overview?.enabled && (
+        <>
+          <SectionTitle title="حضور و غیاب" />
+          <Grid>
+            <StatCard icon={UserCheck} value={overview.present} label="حاضرین الان" hint="نشست‌های باز امروز" tone="success" to="/more/attendance" search={{ tab: 'present' }} />
+            <StatCard icon={ShieldAlert} value={overview.suspicious} label="موارد مشکوک حضور" hint="در انتظار بررسی مدیر" tone="warning" to="/more/attendance" search={{ tab: 'suspicious' }} />
+          </Grid>
+        </>
+      )}
       <Shortcuts keys={['reports', 'notifications', 'users']} />
     </>
   );
 }
 
-function KeeperHome({ d }: { d: Dash }) {
+function KeeperHome({ d, tracked }: { d: Dash; tracked: boolean }) {
+  const actions = [...(tracked ? [{ key: 'attendance', icon: UserCheck, label: 'ثبت حضور', search: { scan: '1' } }] : []), { key: 'receive', icon: PackagePlus, label: 'ورود کالا' }, { key: 'scan', icon: ScanLine, label: 'اسکن' }];
   return (
     <>
-      <BigActions actions={[{ key: 'receive', icon: PackagePlus, label: 'ورود کالا' }, { key: 'scan', icon: ScanLine, label: 'اسکن' }]} />
+      <BigActions actions={actions} />
       <SectionTitle title="جعبه‌های در راه برای دریافت" />
       <IncomingBoxes d={d} />
       <SectionTitle title="منتظر اقدام" />
@@ -97,8 +112,9 @@ function KeeperHome({ d }: { d: Dash }) {
   );
 }
 
-function BranchHome({ d, canConsume, canRequest }: { d: Dash; canConsume: boolean; canRequest: boolean }) {
+function BranchHome({ d, canConsume, canRequest, tracked }: { d: Dash; canConsume: boolean; canRequest: boolean; tracked: boolean }) {
   const actions = [
+    ...(tracked ? [{ key: 'attendance', icon: UserCheck, label: 'ثبت حضور', search: { scan: '1' } }] : []),
     ...(canConsume ? [{ key: 'use', icon: Syringe, label: 'ثبت مصرف' }] : []),
     ...(canRequest ? [{ key: 'request', icon: ClipboardList, label: 'درخواست دارو از انبار' }] : []),
   ];
@@ -128,13 +144,13 @@ function ViewerHome({ d }: { d: Dash }) {
   );
 }
 
-function BigActions({ actions }: { actions: { key: string; icon: LucideIcon; label: string }[] }) {
+function BigActions({ actions }: { actions: { key: string; icon: LucideIcon; label: string; search?: Record<string, string> }[] }) {
   return (
     <div className="mt-5 grid grid-cols-2 gap-3">
       {actions.map(a => {
         const p = pageByKey(a.key)!;
         return (
-          <Link key={a.key} to={p.to as never} search={p.search as never} className="btn btn-primary btn-lg flex-col gap-1.5 py-3 text-center leading-6">
+          <Link key={a.key} to={p.to as never} search={(a.search ?? p.search) as never} className="btn btn-primary btn-lg flex-col gap-1.5 py-3 text-center leading-6">
             <a.icon aria-hidden className="h-7 w-7" /> {a.label}
           </Link>
         );

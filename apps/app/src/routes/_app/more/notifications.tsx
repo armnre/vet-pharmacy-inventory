@@ -34,7 +34,7 @@ function Notifications() {
               <div className="flex items-center gap-2">
                 {!n.read && <span role="img" aria-label="خوانده‌نشده" className="h-2 w-2 shrink-0 rounded-full bg-primary" />}
                 <b className="min-w-0 flex-1 truncate">{n.title}</b>
-                <Tag tone={TONE[n.severity as keyof typeof TONE] ?? 'info'}>{n.kind === 'low' ? 'کمبود' : n.kind === 'request' ? 'درخواست' : 'انقضا'}</Tag>
+                <Tag tone={TONE[n.severity as keyof typeof TONE] ?? 'info'}>{n.kind === 'low' ? 'کمبود' : n.kind === 'request' ? 'درخواست' : n.kind === 'attendance' ? 'حضور' : 'انقضا'}</Tag>
               </div>
               <div className="mt-1 text-xs text-muted-foreground">{n.body} · {dateTimeFa(n.createdAt)}</div>
             </Card>

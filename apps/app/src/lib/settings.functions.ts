@@ -35,6 +35,14 @@ const settingsShape = z.object({
   videoKeepDays: z.number().int().min(7).max(3650),
   videoRequired: z.boolean(),
   archiveAfterDays: z.number().int().min(30).max(3650),
+  attendanceEnabled: z.boolean(),
+  attendanceEnforceGeofence: z.boolean(),
+  attendanceMaxAccuracyM: z.number().min(10).max(1000),
+  attendanceMinIntervalSec: z.number().int().min(10).max(3600),
+  attendanceAutoCloseHours: z.number().min(1).max(48),
+  attendanceDeviceBinding: z.boolean(),
+  attendanceRetentionDays: z.number().int().min(30).max(3650),
+  attendanceLateSyncHours: z.number().int().min(1).max(168),
 });
 
 /** Reads the system settings — every signed-in user needs them (thresholds shape everyone's view). */
@@ -73,6 +81,14 @@ export const saveSystemSettings = publicFn({ method: 'POST', description: 'Saves
     if (before.videoMaxSec !== next.videoMaxSec || before.videoKeepDays !== next.videoKeepDays) flags.push(`فیلم مصرف حداکثر ${next.videoMaxSec} ثانیه، نگهداری ${next.videoKeepDays} روز`);
     if (before.videoRequired !== next.videoRequired) flags.push(`فیلم مصرف ${next.videoRequired ? 'اجباری' : 'اختیاری'}`);
     if (before.archiveAfterDays !== next.archiveAfterDays) flags.push(`آرشیو پس از ${next.archiveAfterDays} روز`);
+    if (before.attendanceEnabled !== next.attendanceEnabled) flags.push(`سامانهٔ حضور و غیاب ${next.attendanceEnabled ? 'روشن' : 'خاموش'}`);
+    if (before.attendanceEnforceGeofence !== next.attendanceEnforceGeofence) flags.push(`الزام محدوده در حضور ${next.attendanceEnforceGeofence ? 'روشن' : 'خاموش'}`);
+    if (before.attendanceMaxAccuracyM !== next.attendanceMaxAccuracyM) flags.push(`حداکثر خطای موقعیت حضور ${next.attendanceMaxAccuracyM} متر`);
+    if (before.attendanceMinIntervalSec !== next.attendanceMinIntervalSec) flags.push(`فاصلهٔ حداقل بین دو اسکن حضور ${next.attendanceMinIntervalSec} ثانیه`);
+    if (before.attendanceAutoCloseHours !== next.attendanceAutoCloseHours) flags.push(`بستن خودکار حضور پس از ${next.attendanceAutoCloseHours} ساعت`);
+    if (before.attendanceDeviceBinding !== next.attendanceDeviceBinding) flags.push(`کنترل دستگاه حضور ${next.attendanceDeviceBinding ? 'روشن' : 'خاموش'}`);
+    if (before.attendanceRetentionDays !== next.attendanceRetentionDays) flags.push(`نگهداری مختصات حضور ${next.attendanceRetentionDays} روز`);
+    if (before.attendanceLateSyncHours !== next.attendanceLateSyncHours) flags.push(`همگام‌سازی آفلاین حضور تا ${next.attendanceLateSyncHours} ساعت`);
     if (before.geoOps.join(',') !== next.geoOps.join(',')) flags.push(`عملیات مشمول: ${next.geoOps.map(o => GEO_OP_NAMES[o]).join('، ') || '—'}`);
     await logEvent(staff, { type: 'admin', summary: `به‌روزرسانی تنظیمات سیستم${flags.length ? ` — ${flags.join(' · ')}` : ''}` });
     return { ok: true, settings: next };

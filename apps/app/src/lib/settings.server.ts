@@ -46,6 +46,14 @@ function fromRow(row: { [k: string]: unknown }): AppSettings {
     videoKeepDays: num(row.videoKeepDays, SETTINGS_DEFAULTS.videoKeepDays),
     videoRequired: row.videoRequired === true,
     archiveAfterDays: num(row.archiveAfterDays, SETTINGS_DEFAULTS.archiveAfterDays),
+    attendanceEnabled: row.attendanceEnabled === true,
+    attendanceEnforceGeofence: row.attendanceEnforceGeofence !== false,
+    attendanceMaxAccuracyM: num(row.attendanceMaxAccuracyM, SETTINGS_DEFAULTS.attendanceMaxAccuracyM),
+    attendanceMinIntervalSec: num(row.attendanceMinIntervalSec, SETTINGS_DEFAULTS.attendanceMinIntervalSec),
+    attendanceAutoCloseHours: num(row.attendanceAutoCloseHours, SETTINGS_DEFAULTS.attendanceAutoCloseHours),
+    attendanceDeviceBinding: row.attendanceDeviceBinding !== false,
+    attendanceRetentionDays: num(row.attendanceRetentionDays, SETTINGS_DEFAULTS.attendanceRetentionDays),
+    attendanceLateSyncHours: num(row.attendanceLateSyncHours, SETTINGS_DEFAULTS.attendanceLateSyncHours),
   };
 }
 
@@ -92,6 +100,14 @@ export async function saveSettings(s: AppSettings) {
     videoKeepDays: s.videoKeepDays,
     videoRequired: s.videoRequired,
     archiveAfterDays: s.archiveAfterDays,
+    attendanceEnabled: s.attendanceEnabled,
+    attendanceEnforceGeofence: s.attendanceEnforceGeofence,
+    attendanceMaxAccuracyM: s.attendanceMaxAccuracyM,
+    attendanceMinIntervalSec: s.attendanceMinIntervalSec,
+    attendanceAutoCloseHours: s.attendanceAutoCloseHours,
+    attendanceDeviceBinding: s.attendanceDeviceBinding,
+    attendanceRetentionDays: s.attendanceRetentionDays,
+    attendanceLateSyncHours: s.attendanceLateSyncHours,
     updatedAt: new Date().toISOString(),
   };
   await zite.settings.bulkCreate({ records: [{ key: 'general', ...record }], matchOn: ['key'] });

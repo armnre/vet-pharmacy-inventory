@@ -65,7 +65,10 @@ describe.skipIf(!enabled)('C12 role builder + C3 self-reset guard', async () => 
       expect(r.deletable).toBe(false);
       expect(r.users).toBeGreaterThanOrEqual(0);
     }
-    expect(system.find(r => r.id === 'system:admin').permissions.length).toBe(24);
+    expect(system.find(r => r.id === 'system:admin').permissions.length).toBe(27);
+    expect(system.find(r => r.id === 'system:keeper').attendanceTracked).toBe(true);
+    expect(system.find(r => r.id === 'system:branch').attendanceTracked).toBe(true);
+    expect(system.find(r => r.id === 'system:admin').attendanceTracked).toBe(false);
     expect(system.find(r => r.id === 'system:branch').permissions).toEqual(expect.arrayContaining(['consume', 'box-receive', 'request']));
     expect(system.find(r => r.id === 'system:branch').permissions).not.toContain('send');
     await expect(fn(admin.deleteRole)({ data: { token: adminTok, id: 'system:admin' } })).rejects.toThrow(/سیستمی/);

@@ -44,6 +44,13 @@ export const zite = {
   usageVideos: createTableClient<S.UsageVideosRecordType, S.UsageVideosRecordInput>('UsageVideos'),
   auditLogArchive: createTableClient<S.AuditLogArchiveRecordType, S.AuditLogArchiveRecordInput>('AuditLogArchive'),
   packageEventsArchive: createTableClient<S.PackageEventsArchiveRecordType, S.PackageEventsArchiveRecordInput>('PackageEventsArchive'),
+  attendancePoints: createTableClient<S.AttendancePointsRecordType, S.AttendancePointsRecordInput>('attendance_points'),
+  attendanceSessions: createTableClient<S.AttendanceSessionsRecordType, S.AttendanceSessionsRecordInput>('attendance_sessions'),
+  attendanceEvents: createTableClient<S.AttendanceEventsRecordType, S.AttendanceEventsRecordInput>('attendance_events'),
+  attendanceShifts: createTableClient<S.AttendanceShiftsRecordType, S.AttendanceShiftsRecordInput>('attendance_shifts'),
+  attendanceAssignments: createTableClient<S.AttendanceAssignmentsRecordType, S.AttendanceAssignmentsRecordInput>('attendance_assignments'),
+  attendanceHolidays: createTableClient<S.AttendanceHolidaysRecordType, S.AttendanceHolidaysRecordInput>('attendance_holidays'),
+  staffDevices: createTableClient<S.StaffDevicesRecordType, S.StaffDevicesRecordInput>('staff_devices'),
   sql: createSqlClient(),
   /** Standalone only: all-or-nothing writes. The Zite platform client has no transaction. */
   transaction,

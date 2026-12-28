@@ -27,8 +27,8 @@ export const Route = createFileRoute('/_app/more/roles')({
   ),
 });
 
-type Form = { id?: string; name: string; baseRole: Role; geoRequired: boolean; permissions: PermKey[]; locationIds: string[]; description: string; active: boolean };
-const EMPTY: Form = { name: '', baseRole: 'branch', geoRequired: true, permissions: permissionsForBase('branch'), locationIds: [], description: '', active: true };
+type Form = { id?: string; name: string; baseRole: Role; geoRequired: boolean; attendanceTracked: boolean; permissions: PermKey[]; locationIds: string[]; description: string; active: boolean };
+const EMPTY: Form = { name: '', baseRole: 'branch', geoRequired: true, attendanceTracked: true, permissions: permissionsForBase('branch'), locationIds: [], description: '', active: true };
 const BASE_HINT: Record<Role, string> = {
   admin: 'همه‌چیز در همه محل‌ها',
   keeper: 'ورود، ارسال و دریافت، مصرف در محل‌های خودش',
@@ -64,16 +64,17 @@ function Roles() {
       name: r.name,
       baseRole: r.baseRole as Role,
       geoRequired: r.geoRequired,
+      attendanceTracked: r.attendanceTracked,
       permissions: ALL_KEYS.filter(k => r.permissions.includes(k)),
       locationIds: r.locationIds,
       description: r.description,
       active: r.active,
     });
-  const setBase = (base: Role) => form && setForm({ ...form, baseRole: base, permissions: allowedForBase(base) });
+  const setBase = (base: Role) => form && setForm({ ...form, baseRole: base, permissions: allowedForBase(base), attendanceTracked: base === 'keeper' || base === 'branch' });
   const togglePerm = (k: PermKey, on: boolean) => form && setForm({ ...form, permissions: on ? [...form.permissions, k] : form.permissions.filter(x => x !== k) });
   const toggleLoc = (id: string, on: boolean) => form && setForm({ ...form, locationIds: on ? [...form.locationIds, id] : form.locationIds.filter(x => x !== id) });
 
-  const sw = (k: 'geoRequired' | 'active', label: string, hint: string) =>
+  const sw = (k: 'geoRequired' | 'attendanceTracked' | 'active', label: string, hint: string) =>
     form && (
       <label className="flex items-start justify-between gap-3 rounded-2xl border p-3">
         <span><span className="text-sm font-semibold">{label}</span><span className="block text-xs leading-6 text-muted-foreground">{hint}</span></span>
@@ -96,6 +97,7 @@ function Roles() {
         )}
         {r.system && <Tag tone="info">سیستمی</Tag>}
         {r.geoRequired && <Tag tone="warn">ملزم به محدوده</Tag>}
+        {r.attendanceTracked && <Tag tone="info">مشمول حضور</Tag>}
         {!r.system && !r.active && <Tag tone="muted">غیرفعال</Tag>}
         {!r.system && r.deletable && (
           <button
@@ -178,6 +180,7 @@ function Roles() {
                 </select>
               </label>
               {sw('geoRequired', 'ملزم به محدوده', 'مصرف فقط داخل محدودهٔ محل (یا محدودهٔ این نقش) ثبت می‌شود. دامپزشک در هر مزرعه‌ای که به او داده شده مجاز است.')}
+              {sw('attendanceTracked', 'مشمول ثبت حضور و غیاب', 'کاربران این نقش صفحهٔ «حضور» و دکمهٔ ثبت حضور را می‌بینند (وقتی سامانهٔ حضور در تنظیمات فعال باشد).')}
 
               <fieldset className="rounded-2xl border p-3">
                 <legend className="px-1 text-sm font-semibold">مجوزها</legend>

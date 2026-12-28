@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { lookupCode } from '../../lib/ops.functions';
+import { isAttendancePayload, parseAttendancePayload } from '../../lib/attendance';
 import { useSession } from '../../lib/session';
 import { dateTimeFa, fa, isoToJalali } from '../../lib/jalali';
 import { SHIP_STATUS, type EffStatus } from '../../lib/constants';
@@ -28,11 +29,23 @@ function Scan() {
   const { q, loc, locInfo, can } = useSession();
   const { code } = Route.useSearch();
   const nav = useNavigate({ from: '/scan' });
+  const rootNav = useNavigate();
   const res = useQuery({ queryKey: ['packages', 'lookup', code], queryFn: () => lookupCode({ data: { token: q.token, code: code! } }), enabled: Boolean(code), retry: false });
+  const onCode = (c: string) => {
+    // Section H: an attendance QR (raw AT- code, AT-code.token or /a/<code> link) goes to the attendance scan flow.
+    if (isAttendancePayload(c)) {
+      const p = parseAttendancePayload(c);
+      if (p) {
+        rootNav({ to: '/a/$code' as never, params: { code: p.code } as never, search: (p.token ? { t: p.token } : {}) as never });
+        return;
+      }
+    }
+    nav({ search: { code: c } });
+  };
   return (
     <div className="space-y-3">
       <PageHeader icon={ScanLine} title="اسکن و رهگیری" subtitle="وضعیت، محل و تاریخچه هر بسته، بچ یا جعبه" />
-      <ScanInput label="جستجو" placeholder="QR بسته، بچ (B-…) یا جعبه (BOX-…)" onCode={c => nav({ search: { code: c } })} />
+      <ScanInput label="جستجو" placeholder="QR بسته، بچ (B-…) یا جعبه (BOX-…)" onCode={onCode} />
       {!code ? (
         <Empty>یک QR را اسکن کنید تا وضعیت، محل و تاریخچه کامل نمایش داده شود.</Empty>
       ) : res.isLoading ? (

@@ -96,6 +96,11 @@ function SettingsPage() {
     form.labelFontPx > 16 ||
     form.labelQrMm < 0 ||
     form.labelQrMm > 80 ||
+    !Number.isFinite(form.attendanceMaxAccuracyM) || form.attendanceMaxAccuracyM < 10 || form.attendanceMaxAccuracyM > 1000 ||
+    !Number.isFinite(form.attendanceMinIntervalSec) || form.attendanceMinIntervalSec < 10 || form.attendanceMinIntervalSec > 3600 ||
+    !Number.isFinite(form.attendanceAutoCloseHours) || form.attendanceAutoCloseHours < 1 || form.attendanceAutoCloseHours > 48 ||
+    !Number.isFinite(form.attendanceRetentionDays) || form.attendanceRetentionDays < 30 || form.attendanceRetentionDays > 3650 ||
+    !Number.isFinite(form.attendanceLateSyncHours) || form.attendanceLateSyncHours < 1 || form.attendanceLateSyncHours > 168 ||
     ((form.geoEnforce || form.geoRecord) && !form.geoOps.length);
 
   return (
@@ -144,6 +149,17 @@ function SettingsPage() {
           {num('geoAccuracyM', 'آستانهٔ دقت موقعیت (متر)', 'دقت بدتر از این مقدار رد یا درخواست تلاش مجدد می‌شود. پیش‌فرض ۱۵۰ متر.')}
           {toggle('geoAllowException', 'ثبت استثنا با ذکر علت', 'وقتی GPS در دسترس نبود یا خارج از محدوده بودیم، کاربر می‌تواند با علت استثنا ثبت کند (در لاگ ممیزی).')}
           {toggle('geoAdminExempt', 'معافیت نقش مدیر از الزام', 'روشن باشد مدیر از الزام داخل محدوده معاف است (ثبت موقعیت در صورت وجود انجام می‌شود).')}
+        </Section>
+
+        <Section title="حضور و غیاب">
+          {toggle('attendanceEnabled', 'سامانهٔ حضور و غیاب فعال باشد', 'وقتی روشن باشد، کارکنان نقش‌های «مشمول حضور» دکمهٔ ثبت حضور و صفحهٔ «حضور» را می‌بینند و مدیر بخش «حضور و غیاب» را در گزارش‌ها و منو دارد. پیش‌فرض خاموش.')}
+          {toggle('attendanceEnforceGeofence', 'الزام داخل محدودهٔ نقطهٔ حضور', 'روشن: اسکن خارج از محدودهٔ نقطه رد می‌شود. خاموش (حالت ثبت و علامت): حضور ثبت می‌شود اما با برچسب «خارج از محدوده» برای بررسی مدیر می‌رود.')}
+          {num('attendanceMaxAccuracyM', 'حداکثر خطای مجاز GPS (متر)', 'دقت بدتر از این مقدار (accuracy بزرگ‌تر) به‌عنوان «دقت کم» علامت می‌خورد و در حالت الزام رد می‌شود. بین ۱۰ تا ۱۰۰۰؛ پیش‌فرض ۱۰۰.')}
+          {num('attendanceMinIntervalSec', 'فاصلهٔ حداقل بین دو اسکن (ثانیه)', 'اسکن تکراری در این فاصلهٔ کوتاه دوباره ثبت نمی‌شود و همان نتیجهٔ قبلی برگردانده می‌شود. بین ۱۰ تا ۳۶۰۰؛ پیش‌فرض ۶۰.')}
+          {num('attendanceAutoCloseHours', 'بستن خودکار نشست باز پس از (ساعت)', 'نشست حضوری که خروجش ثبت نشده، بعد از این مدت روی همان ساعت ورود بسته می‌شود (خروج نسیه/فراموش‌شده). بین ۱ تا ۴۸؛ پیش‌فرض ۱۴.')}
+          {toggle('attendanceDeviceBinding', 'بررسی اتصال دستگاه', 'روشن: دستگاه جدید، دستگاه مشترک بین چند نفر و جابه‌جایی غیرممکن GPS با برچسب مشکوک برای بررسی مدیر ثبت می‌شوند.')}
+          {num('attendanceRetentionDays', 'مدت نگهداری مختصات خام (روز)', 'پس از این مدت، مختصات دقیق (lat/lng/clientAt) از رویدادهای قدیمی پاک می‌شود و فقط داخل/فاصله و وضعیت می‌ماند. بین ۳۰ تا ۳۶۵۰؛ پیش‌فرض ۳۶۵.')}
+          {num('attendanceLateSyncHours', 'پنجرهٔ همگام‌سازی آفلاین (ساعت)', 'اسکنی که بدون اینترنت در گوشی ذخیره شده، تا این مدت پس از وقوع با وضعیت «همگام‌سازی دیرهنگام» پذیرفته می‌شود. بین ۱ تا ۱۶۸؛ پیش‌فرض ۲۴.')}
         </Section>
 
         <Section title="برچسب QR">

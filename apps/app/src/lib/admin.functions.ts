@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
-import { allLocations, parseIds, requireStaff } from './auth.server';
+import { allLocations, parseIds, BASE_ATTENDANCE_TRACKED, requireStaff } from './auth.server';
 import { logEvent } from './inventory.server';
 import { fa, normDigits } from './jalali';
 import { hashPassword, verifyPassword } from './password.server';
@@ -184,6 +184,7 @@ export const listRoles = publicFn({ method: 'GET', description: 'Lists the four 
       name: ROLE_NAMES[b],
       baseRole: b,
       geoRequired: true,
+      attendanceTracked: BASE_ATTENDANCE_TRACKED[b],
       canRequest: permissionsForBase(b).includes('request'),
       canConsume: permissionsForBase(b).includes('consume'),
       permissions: permissionsForBase(b) as string[],
@@ -204,6 +205,7 @@ export const listRoles = publicFn({ method: 'GET', description: 'Lists the four 
         name: r.name ?? '',
         baseRole,
         geoRequired: r.geoRequired === true,
+        attendanceTracked: r.attendanceTracked !== false,
         canRequest: permissions.includes('request'),
         canConsume: permissions.includes('consume'),
         permissions: permissions as string[],
@@ -233,6 +235,7 @@ export const saveRole = publicFn({ method: 'POST', description: 'Creates or upda
       name: z.string().trim().min(2).max(60),
       baseRole: z.enum(BASE_ROLES),
       geoRequired: z.boolean(),
+      attendanceTracked: z.boolean().optional(),
       canRequest: z.boolean().optional(),
       canConsume: z.boolean().optional(),
       permissions: z.array(z.string()).optional(),
@@ -263,6 +266,7 @@ export const saveRole = publicFn({ method: 'POST', description: 'Creates or upda
       canConsume: effective.includes('consume'),
       canRequest: effective.includes('request'),
     };
+    for (const k of Object.keys(record)) if (record[k] === undefined) delete record[k];
     if (rawPerms !== undefined) record.permissions = JSON.stringify(effective);
     if (rawLocs !== undefined) {
       const locs = [...new Set(rawLocs.filter(Boolean))];
@@ -281,7 +285,7 @@ export const saveRole = publicFn({ method: 'POST', description: 'Creates or upda
     } else {
       await zite.roles.create({ record: { ...record, locationIds: (record.locationIds as string | undefined) ?? '[]' } });
     }
-    await logEvent(me, { type: 'admin', summary: `${id ? 'ویرایش' : 'ساخت'} نقش ${rest.name}${rest.geoRequired ? ' · ملزم به محدوده' : ''}${rawPerms !== undefined ? ` · ${fa(effective.length)} مجوز` : ''}` });
+    await logEvent(me, { type: 'admin', summary: `${id ? 'ویرایش' : 'ساخت'} نقش ${rest.name}${rest.geoRequired ? ' · ملزم به محدوده' : ''}${rest.attendanceTracked === true ? ' · مشمول حضور' : ''}${rawPerms !== undefined ? ` · ${fa(effective.length)} مجوز` : ''}` });
     return { ok: true };
   });
 

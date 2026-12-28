@@ -6,6 +6,7 @@ export type PermKey =
   | 'stock-view' | 'items-manage' | 'import'
   | 'request' | 'requests-review' | 'purchasing' | 'invoices' | 'partners-view'
   | 'reports' | 'map-view' | 'notifications' | 'guide'
+  | 'attendance.self' | 'attendance.view' | 'attendance.manage'
   | 'users-manage' | 'roles-manage' | 'locations-manage' | 'settings-manage' | 'geofences-manage' | 'api-keys-manage';
 
 export type PermDef = { key: PermKey; title: string; hint?: string; base: Role[] };
@@ -57,6 +58,15 @@ export const PERMISSION_GROUPS: { key: string; title: string; items: PermDef[] }
       { key: 'map-view', title: 'نقشه‌ی عملیات', base: ['admin', 'viewer'] },
       { key: 'notifications', title: 'اعلان‌ها', base: ALL },
       { key: 'guide', title: 'راهنمای محل‌ها', base: ALL },
+    ],
+  },
+  {
+    key: 'attendance',
+    title: 'حضور و غیاب',
+    items: [
+      { key: 'attendance.self', title: 'ثبت حضور و خروج خودم', hint: 'اسکن QR نقطهٔ حضور، مشاهدهٔ وضعیت امروز و تاریخچهٔ خود', base: ALL },
+      { key: 'attendance.view', title: 'مشاهدهٔ حضور و غیاب', hint: 'حاضرین الان، برگهٔ ماهانه و غیبت محل‌های مجاز', base: STAFF },
+      { key: 'attendance.manage', title: 'مدیریت حضور و غیاب', hint: 'نقاط و پوستر QR، شیفت‌ها، اصلاح دستی و رسیدگی به موارد مشکوک', base: ADMIN },
     ],
   },
   {
