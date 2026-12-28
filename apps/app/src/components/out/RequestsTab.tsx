@@ -37,18 +37,18 @@ export function RequestsTab() {
       ) : (
         <div className="rounded-2xl border border-dashed border-border bg-muted/40 p-4 text-sm text-muted-foreground">
           {canDecide
-            ? 'این محل خودش تأمین‌کننده است؛ درخواست‌هایی که شعبه‌ها و مزرعه‌ها می‌فرستند پایین همین صفحه می‌آیند و می‌توانید تأیید، رد یا تعدادشان را کم و زیاد کنید. برای ثبت درخواست، از بالای صفحه محل یک شعبه یا مزرعه را انتخاب کنید.'
+            ? 'این محل خودش تأمین‌کننده است؛ درخواست‌هایی که شعبه‌ها و مزرعه‌ها می‌فرستند پایین همین صفحه می‌آیند و می‌توانید با یک دکمه تأیید و جعبه را آماده کنید، رد کنید یا تعدادشان را کم و زیاد کنید. درخواست دارو انتقال داخلی بین محل‌های همین سامانه است (بدون قیمت)؛ خرید از شرکت‌های بیرونی از بخش «خرید» انجام می‌شود. برای ثبت درخواست، از بالای صفحه محل یک شعبه یا مزرعه را انتخاب کنید.'
             : 'نقش شما اجازهٔ ثبت درخواست دارو ندارد. مدیر می‌تواند از «نقش‌ها» این اجازه را بدهد.'}
         </div>
       )}
       <div className="mt-4 flex flex-wrap gap-2">
         {FILTERS.map(f => (
-          <button key={f.id} type="button" onClick={() => setFilter(f.id)} className={`rounded-full px-3 py-1.5 text-sm ${filter === f.id ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
+          <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} className={`min-h-[52px] rounded-2xl px-4 text-sm font-semibold ${filter === f.id ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
             {f.label}
           </button>
         ))}
         {data.data.mine.length > 0 && (
-          <button type="button" aria-pressed={onlyMe} onClick={() => setOnlyMe(!onlyMe)} className={`rounded-full border px-3 py-1.5 text-sm ${onlyMe ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>
+          <button type="button" aria-pressed={onlyMe} onClick={() => setOnlyMe(!onlyMe)} className={`min-h-[52px] rounded-2xl border px-4 text-sm font-semibold ${onlyMe ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>
             فقط درخواست‌های من
           </button>
         )}

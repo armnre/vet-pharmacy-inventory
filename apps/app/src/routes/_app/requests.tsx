@@ -10,7 +10,7 @@ function RequestsPage() {
   return (
     <RoleGate roles={['admin', 'keeper', 'branch']}>
       <div>
-        <PageHeader icon={ClipboardList} title="درخواست دارو" subtitle="ثبت درخواست از انبار، تأیید و آماده‌سازی جعبه" />
+        <PageHeader icon={ClipboardList} title="درخواست دارو" subtitle="درخواست داخلی یک دارو از انبار، تأیید و آماده‌سازی جعبه" />
         <RequestsTab />
       </div>
     </RoleGate>

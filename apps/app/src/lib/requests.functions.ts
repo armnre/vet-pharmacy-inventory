@@ -51,6 +51,9 @@ export const getRequests = publicFn({ method: 'GET', description: 'Drug requests
     ]);
     const inIds = (incoming.rows as { id: string }[]).map(r => r.id);
     const inRecs = inIds.length ? (await zite.requests.findAll({ filters: { id: { in: inIds } }, sort: [{ field: 'createdAt', direction: 'desc' }], limit: 200 })).records : [];
+    const allIds = [...new Set([...mine.records.map(r => r.id), ...inRecs.map(r => r.id)])];
+    const boxes = allIds.length ? (await zite.shipments.findAll({ filters: { requestId: { in: allIds }, status: 'pack' }, limit: 200, fields: ['id', 'requestId'] })).records : [];
+    const boxOf = new Map(boxes.map(b => [b.requestId ?? '', b.id]));
     const view = (r: (typeof mine.records)[number]) => ({
       id: r.id,
       no: r.requestNo ?? 0,
@@ -70,6 +73,7 @@ export const getRequests = publicFn({ method: 'GET', description: 'Drug requests
       decidedAt: r.decidedAt ?? '',
       decisionNote: r.decisionNote ?? '',
       fileCount: Number(r.fileCount ?? 0),
+      boxId: boxOf.get(r.id) ?? '',
       createdAt: r.createdAt ?? '',
       updatedAt: r.updatedAt ?? '',
     });
@@ -86,7 +90,7 @@ export const getRequests = publicFn({ method: 'GET', description: 'Drug requests
 
 const line = z.object({ itemId: z.string().min(1, { error: 'دارو را انتخاب کنید' }), quantity: qty });
 
-export const createRequest = publicFn({ method: 'POST', description: 'Sends a drug request (one or more drugs) to a chosen source warehouse, optionally with a prescription attached' })
+export const createRequest = publicFn({ method: 'POST', description: 'Sends a drug request for a single drug to a chosen source warehouse, optionally with a prescription attached' })
   .validator(base.extend({ toLocationId: z.string().min(1, { error: 'مقصد درخواست را انتخاب کنید' }), lines: z.array(line).max(20).optional(), itemId: z.string().optional(), quantity: qty.optional(), note: z.string().max(1000).optional(), files: z.array(file).max(3).default([]) }))
   .handler(async ({ data }) => {
     const { staff, loc, locs } = await requireStaff(data.token, { perm: 'request', roles: WRITERS, loc: data.loc });
@@ -95,9 +99,10 @@ export const createRequest = publicFn({ method: 'POST', description: 'Sends a dr
     const to = sourcesFor(locs, loc!).find(l => l.id === data.toLocationId);
     if (!to) throw new ZiteError('BAD_REQUEST', 'از این محل نمی‌توان درخواست کرد');
     const raw = data.lines?.length ? data.lines : data.itemId && data.quantity ? [{ itemId: data.itemId, quantity: data.quantity }] : [];
-    if (!raw.length) throw new ZiteError('BAD_REQUEST', 'حداقل یک دارو انتخاب کنید');
+    if (!raw.length) throw new ZiteError('BAD_REQUEST', 'دارو را انتخاب کنید');
     const merged = new Map<string, number>();
     for (const l of raw) merged.set(l.itemId, (merged.get(l.itemId) ?? 0) + l.quantity);
+    if (merged.size > 1) throw new ZiteError('BAD_REQUEST', 'هر درخواست فقط برای یک دارو ثبت می‌شود؛ برای داروی دیگر درخواست جدا بفرستید');
     const items = await itemsById();
     const lines = [...merged].map(([itemId, quantity]) => {
       const item = items.get(itemId);
@@ -106,10 +111,9 @@ export const createRequest = publicFn({ method: 'POST', description: 'Sends a dr
       return { item, quantity };
     });
     const files = toFiles(data.files);
-    const groupId = lines.length > 1 ? crypto.randomUUID() : null;
     const note = data.note?.trim() ?? '';
     const { records } = await zite.requests.bulkCreate({
-      records: lines.map(l => ({ locationId: loc!.id, toLocationId: to.id, itemId: l.item.id, quantity: l.quantity, status: 'new', note, staffId: staff.id, staffName: staff.name, fileCount: files.length, groupId, updatedAt: now() })),
+      records: lines.map(l => ({ locationId: loc!.id, toLocationId: to.id, itemId: l.item.id, quantity: l.quantity, status: 'new', note, staffId: staff.id, staffName: staff.name, fileCount: files.length, groupId: null, updatedAt: now() })),
     });
     const first = records[0];
     if (files.length) await zite.requestFiles.bulkCreate({ records: files.map(f => ({ ...f, requestId: first.id })) });
@@ -158,15 +162,21 @@ export const decideRequest = publicFn({ method: 'POST', description: 'The source
     return { ok: true };
   });
 
-export const prepareRequest = publicFn({ method: 'POST', description: 'Starts preparing an approved request by opening a box addressed to the requester' })
+export const prepareRequest = publicFn({ method: 'POST', description: 'Approves (if still new) and starts preparing a request by opening its own box addressed to the requester' })
   .validator(base.extend({ requestId: z.string() }))
   .handler(async ({ data }) => {
     const { staff, loc, locs } = await requireStaff(data.token, { perm: 'requests-review', roles: MANAGERS, loc: data.loc });
     const r = await loadRequest(data.requestId);
     if (!isSource(r, loc!)) throw new ZiteError('FORBIDDEN', 'این درخواست به این محل ارسال نشده');
-    if (r.status !== 'ok' && r.status !== 'new') throw new ZiteError('CONFLICT', 'ابتدا درخواست را تایید کنید');
-    const open = await zite.shipments.findOne({ filters: { fromLocationId: loc!.id, toLocationId: r.locationId, status: 'pack' } });
-    if (open) throw new ZiteError('CONFLICT', 'برای این مقصد یک پیش‌نویس حواله باز است؛ ابتدا آن را ارسال یا حذف کنید');
+    if (r.status === 'rej' || r.status === 'cancel') throw new ZiteError('CONFLICT', 'این درخواست رد یا لغو شده و قابل آماده‌سازی نیست');
+    if (r.status === 'sent' || r.status === 'done') throw new ZiteError('CONFLICT', 'این درخواست قبلاً ارسال شده است');
+    // Each request owns its box; other open boxes for the same destination stay untouched.
+    const open = await zite.shipments.findAll({ filters: { fromLocationId: loc!.id, toLocationId: r.locationId, status: 'pack' }, limit: 50 });
+    const mine = open.records.find(s => s.requestId === r.id);
+    if (mine) {
+      if (r.status !== 'prep') await zite.requests.update({ id: r.id, record: { status: 'prep', toLocationId: loc!.id, updatedAt: now() } });
+      return { ok: true, boxId: mine.id };
+    }
     const b = await zite.shipments.create({ record: { fromLocationId: loc!.id, toLocationId: r.locationId, status: 'pack', checkedIds: '[]', requestId: r.id } });
     await zite.requests.update({
       id: r.id,
@@ -174,7 +184,7 @@ export const prepareRequest = publicFn({ method: 'POST', description: 'Starts pr
     });
     await notify(r, 'prep', r.locationId ?? '', `درخواست #${r.requestNo} در حال آماده‌سازی است`, `${loc!.name} · ${staff.name}`);
     await logEvent(staff, { type: 'box', summary: `آماده‌سازی درخواست #${r.requestNo} با ${boxCodeOf(b.boxNo)} برای ${locName(locs, r.locationId)}`, locationId: loc!.id, toLocationId: r.locationId });
-    return { ok: true };
+    return { ok: true, boxId: b.id };
   });
 
 async function canSee(token: string, loc: string, requestId: string) {

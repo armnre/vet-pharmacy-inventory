@@ -217,20 +217,23 @@ test('C4/C8/C10: two open drafts, send without re-scan, waybill shows sender; br
   await expect(page.getByRole('heading', { name: 'پیش‌نویس‌های باز' })).toBeVisible();
   await expect(page.getByText('۱ بسته').first()).toBeVisible();
 
-  // branch: the incoming list shows the sender snapshot; scan 1 of 2 → mismatch → partial receipt
+  // branch: all packs are accepted by default; scanning is only a helper; one item is marked as mismatch → partial receipt
   await as(page, 'branch', '/receive?mode=box', branch);
   await expect(page.getByText(`فرستنده: انباردار آزمون (انباردار)`).first()).toBeVisible();
   await page.getByText(wb!).first().click();
-  await expect(page.locator('[aria-live="polite"]').first()).toContainText('۰ از ۲');
+  await expect(page.getByText('۲ بسته سالم')).toBeVisible();
   await expect(page.getByText('فرستنده: انباردار آزمون (انباردار)')).toBeVisible();
-  await expect(page.getByText('۰ از ۲').last()).toBeVisible();
+  await page.getByRole('button', { name: /اسکن بسته‌ها برای راهنما/ }).click();
   await scan(page, p1.qr);
-  await expect(page.locator('[aria-live="polite"]').first()).toContainText('۱ از ۲');
-  await expect(page.getByText('۱ از ۲').last()).toBeVisible();
-  await page.getByRole('button', { name: 'ثبت مغایرت' }).click();
+  await expect(page.getByText(/اسکن‌شده: ۱ از ۲/)).toBeVisible();
+  await page.getByRole('button', { name: 'ثبت مغایرت', exact: true }).click();
+  await expect(page.getByRole('button', { name: /مغایرت ثبت شد/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('۱ بسته از این قلم «مفقود» ثبت می‌شود.')).toBeVisible();
+  await expect(page.locator('div[aria-live="polite"]').filter({ hasText: 'مغایرت' })).toContainText('از ۲ بسته');
+  await page.getByRole('button', { name: /ثبت دریافت با ۱ مغایرت/ }).click();
   const alert = page.getByRole('alertdialog');
-  await expect(alert.getByRole('heading', { name: 'ثبت مغایرت؟' })).toBeVisible();
-  await expect(alert).toContainText('۱ بسته اسکن نشده و «مفقود» ثبت می‌شود.');
+  await expect(alert.getByRole('heading', { name: 'ثبت دریافت با مغایرت؟' })).toBeVisible();
+  await expect(alert).toContainText('۱ بسته «مفقود» ثبت می‌شود و ۱ بسته سالم فعال می‌شود.');
   await confirm(page);
   await expect(page.getByText('دریافت ناقص ثبت شد (۱ مفقود).').first()).toBeVisible();
   await shot(page, info, 'c10-partial-receive');
@@ -241,7 +244,7 @@ test('C4/C8/C10: two open drafts, send without re-scan, waybill shows sender; br
     `SELECT status, "receiveMode", "receiverName", "receiverRole" FROM "Shipments" WHERE "boxNo" = $1`,
     [ship.boxNo],
   );
-  expect(recv).toEqual({ status: 'partial', receiveMode: 'single', receiverName: 'کاربر شعبه آزمون', receiverRole: 'کاربر شعبه/مزرعه' });
+  expect(recv).toEqual({ status: 'partial', receiveMode: 'mark', receiverName: 'کاربر شعبه آزمون', receiverRole: 'کاربر شعبه/مزرعه' });
   state.p2Serial = p2.serialNo;
 
   // keeper: the outgoing row and the reprinted waybill now show the receiver snapshot too
@@ -265,38 +268,31 @@ test('C4/C8/C10: two open drafts, send without re-scan, waybill shows sender; br
   await page.getByRole('button', { name: 'حذف پیش‌نویس' }).click();
   await expect(page.getByRole('heading', { name: 'پیش‌نویس‌های باز' })).toHaveCount(0);
   expect(await packageStatus(p3.id)).toMatchObject({ status: 'active', locationId: central });
-  console.log(`C4/C8/C10: ${wb} sent (2 pkgs) + 1 draft open; branch scanned 1/2 → partial, missing P-${p2.serialNo}; snapshots on waybill/outgoing/receive`);
+  console.log(`C4/C8/C10: ${wb} sent (2 pkgs) + 1 draft open; branch accepted one and marked one mismatch → partial, missing P-${p2.serialNo}; snapshots on waybill/outgoing/receive`);
 });
 
-test('C9/C15: multi-drug request — reject with reason notifies the requester, approve with changed qty, requester cancels a pending one', async ({ page }, info) => {
+test('C9/C15: single-drug request — reject with reason notifies the requester, approve with changed qty, requester cancels a pending one', async ({ page }, info) => {
   test.skip(info.project.name !== 'mobile', 'one run is enough; the flow writes data');
   const a = await makePackages(central, 0, `داروی اول ${tag}`);
   const b = await makePackages(central, 0, `داروی دوم ${tag}`);
   state.itemA = a;
   state.itemB = b;
 
-  // branch asks for two drugs in one request (2 + 1)
+  // branch asks for drug A (2 packs): a request is for one drug only, on a single page
   await as(page, 'branch', '/out?tab=requests', branch);
   await expect(page.locator('#main').getByText('درخواست دارو از انبار', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'ادامه' }).click();
-  await page.locator('select').filter({ hasText: 'انتخاب دارو' }).first().selectOption(a.itemId);
-  await page.getByLabel('تعداد').first().fill('2');
-  await page.getByRole('button', { name: 'افزودن داروی دیگر' }).click();
-  await page.locator('select').filter({ hasText: 'انتخاب دارو' }).nth(1).selectOption(b.itemId);
-  await page.getByLabel('تعداد').nth(1).fill('1');
-  await page.getByRole('button', { name: 'ادامه' }).click();
-  await page.getByRole('button', { name: 'ادامه بدون پیوست' }).click();
-  await page.getByRole('button', { name: 'ارسال درخواست' }).click();
-  await expect(page.getByText('۲ قلم درخواست ثبت شد.').first()).toBeVisible();
+  await expect(page.getByText('هر درخواست برای یک دارو است؛ برای داروی دیگر درخواست جداگانه بفرستید.')).toBeVisible();
+  await page.getByLabel(/^دارو/).selectOption(a.itemId);
+  await page.getByLabel(/^تعداد/).fill('2');
+  await page.getByRole('button', { name: /ارسال درخواست/ }).click();
+  await expect(page.getByText(/درخواست #.+ ثبت شد/).first()).toBeVisible();
   await expect(page.getByText(`${a.itemName} × ۲ بسته`)).toBeVisible();
-  await expect(page.getByText(`${b.itemName} × ۱ بسته`)).toBeVisible();
-  const reqs = await sql<{ requestNo: number; itemId: string; status: string; groupId: string | null }>(`SELECT "requestNo", "itemId", status, "groupId" FROM "Requests" WHERE "itemId" = ANY($1) ORDER BY "requestNo"`, [[a.itemId, b.itemId]]);
-  expect(reqs).toHaveLength(2);
-  expect(reqs.every(r => r.groupId)).toBe(true);
-  state.noA = reqs.find(r => r.itemId === a.itemId)!.requestNo;
-  state.noB = reqs.find(r => r.itemId === b.itemId)!.requestNo;
+  const [reqA] = await sql<{ requestNo: number; status: string; groupId: string | null }>(`SELECT "requestNo", status, "groupId" FROM "Requests" WHERE "itemId" = $1 ORDER BY "requestNo" DESC LIMIT 1`, [a.itemId]);
+  expect(reqA.status).toBe('new');
+  expect(reqA.groupId ?? null).toBeNull();
+  state.noA = reqA.requestNo;
 
-  // keeper: reject needs a reason; approve with an edited quantity
+  // keeper: reject needs a reason
   await as(page, 'keeper', '/out?tab=requests', central);
   await page.getByText(`${a.itemName} × ۲ بسته`).click();
   const rejectBtn = page.getByRole('button', { name: 'رد', exact: true });
@@ -317,9 +313,21 @@ test('C9/C15: multi-drug request — reject with reason notifies the requester, 
   await expect(page.getByText(/رد توسط انباردار آزمون/)).toContainText('موجودی کافی نیست');
   await page.getByRole('button', { name: 'باز', exact: true }).click();
 
+  // branch asks for drug B (1 pack) as a separate single-drug request
+  await as(page, 'branch', '/out?tab=requests', branch);
+  await page.getByLabel(/^دارو/).selectOption(b.itemId);
+  await page.getByLabel(/^تعداد/).fill('1');
+  await page.getByRole('button', { name: /ارسال درخواست/ }).click();
+  await expect(page.getByText(/درخواست #.+ ثبت شد/).first()).toBeVisible();
+  const [reqB] = await sql<{ requestNo: number }>(`SELECT "requestNo" FROM "Requests" WHERE "itemId" = $1 ORDER BY "requestNo" DESC LIMIT 1`, [b.itemId]);
+  state.noB = reqB.requestNo;
+
+  // keeper raises it from 1 to 3 and approves (approve only; the box can be opened any time with one click)
+  await as(page, 'keeper', '/out?tab=requests', central);
   await page.getByText(`${b.itemName} × ۱ بسته`).click();
   await page.getByLabel('تعداد تاییدی').fill('3');
-  await page.getByRole('button', { name: 'تایید با تعداد جدید' }).click();
+  await expect(page.getByText(/تایید جزئی|افزایش تعداد/).first()).toBeVisible();
+  await page.getByRole('button', { name: /فقط تأیید/ }).click();
   await expect(page.getByText('ثبت شد').first()).toBeVisible();
   await expect(page.getByText(`${b.itemName} × ۳ بسته`).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'آماده‌سازی و بستن جعبه' })).toBeVisible();
@@ -342,13 +350,10 @@ test('C9/C15: multi-drug request — reject with reason notifies the requester, 
 
   // branch sends a new request, then cancels it while it is still pending
   await as(page, 'branch', '/out?tab=requests', branch);
-  await page.getByRole('button', { name: 'ادامه' }).click();
-  await page.locator('select').filter({ hasText: 'انتخاب دارو' }).first().selectOption(a.itemId);
-  await page.getByLabel('تعداد').first().fill('1');
-  await page.getByRole('button', { name: 'ادامه' }).click();
-  await page.getByRole('button', { name: 'ادامه بدون پیوست' }).click();
-  await page.getByRole('button', { name: 'ارسال درخواست' }).click();
-  await expect(page.getByText(/درخواست #.* ثبت شد/).first()).toBeVisible();
+  await page.getByLabel(/^دارو/).selectOption(a.itemId);
+  await page.getByLabel(/^تعداد/).fill('1');
+  await page.getByRole('button', { name: /ارسال درخواست/ }).click();
+  await expect(page.getByText(/درخواست #.+ ثبت شد/).first()).toBeVisible();
   const [pending] = await sql<{ requestNo: number }>(`SELECT "requestNo" FROM "Requests" WHERE "itemId" = $1 AND status = 'new' ORDER BY "requestNo" DESC LIMIT 1`, [a.itemId]);
   state.noC = pending.requestNo;
   await page.getByText(`${a.itemName} × ۱ بسته`).click();
@@ -371,7 +376,7 @@ test('C9/C15: multi-drug request — reject with reason notifies the requester, 
   expect(notes.find(n => n.title === `درخواست #${state.noA} رد شد`)).toMatchObject({ kind: 'request', severity: 'bad', body: 'موجودی کافی نیست', locationId: branch });
   expect(notes.find(n => n.title === `درخواست #${state.noB} تایید شد`)).toMatchObject({ kind: 'request', locationId: branch });
   expect(notes.find(n => n.title === `درخواست #${state.noC} لغو شد`)).toMatchObject({ kind: 'request', locationId: central });
-  console.log(`C9/C15: multi-drug request #${state.noA}/#${state.noB}; rejected with reason, approved 1→3, #${state.noC} cancelled; notifications delivered`);
+  console.log(`C9/C15: single-drug requests #${state.noA}/#${state.noB}/#${state.noC}; rejected with reason, approved 1→3, pending one cancelled; notifications delivered`);
 });
 
 test('C11/C14: reports — consumption filters + Jalali range + Excel, requests, receives with the missing package, goods-only movements, admin-only system log', async ({ page }, info) => {
@@ -436,7 +441,7 @@ test('C11/C14: reports — consumption filters + Jalali range + Excel, requests,
   await as(page, 'admin', '/more/reports?kind=receives', central);
   const recRow = page.locator('tr').filter({ hasText: `BOX-${state.boxNo}` });
   await expect(recRow).toContainText('دریافت ناقص');
-  await expect(recRow).toContainText('تکی');
+  await expect(recRow).toContainText('کلی با مغایرت');
   await expect(recRow).toContainText(`P-${state.p2Serial}`);
   await expect(recRow).toContainText('انباردار آزمون (انباردار)');
   await expect(recRow).toContainText('کاربر شعبه آزمون (کاربر شعبه/مزرعه)');

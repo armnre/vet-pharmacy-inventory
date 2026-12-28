@@ -8,7 +8,8 @@ import { importBulkReceipt, importCatalog } from '../../../lib/import.functions'
 import { useSession } from '../../../lib/session';
 import { exportXlsx, readSheet } from '../../../lib/excel';
 import { toIsoDate } from '../../../lib/dates';
-import { fa, normDigits } from '../../../lib/jalali';
+import { CATALOG_COLUMNS, CATALOG_HEADS, CATALOG_SAMPLE, CATALOG_TEMPLATE_FILE, catalogIssues, cell, intOf, picker, type CatalogRow } from '../../../lib/catalog-excel';
+import { fa } from '../../../lib/jalali';
 import { BackHeader } from '../../../components/BackHeader';
 import { RoleGate } from '../../../components/RoleGate';
 import { Segmented } from '../../../components/Segmented';
@@ -23,24 +24,11 @@ export const Route = createFileRoute('/_app/more/import')({
 
 type Mode = 'catalog' | 'bulk';
 
-type CatalogRow = { name: string; manufacturer: string; supplier: string; category: string; unit: string; minStock: number; withdrawalDays: number; storage: string };
 type BulkRow = { itemName: string; manufacturer: string; supplier: string; category: string; unit: string; batchNumber: string; expiryDate: string; count: number };
 type AnyRow = CatalogRow | BulkRow;
 
-const normHead = (h: string) =>
-  h.replace(/[\u200c\u200e\u200f]/g, '').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/\s+/g, ' ').trim().toLowerCase();
-
 const HEADS: Record<Mode, Record<string, string[]>> = {
-  catalog: {
-    name: ['نام دارو', 'نام کالا', 'نام', 'دارو', 'name', 'item'],
-    manufacturer: ['شرکت سازنده', 'شرکت', 'سازنده', 'برند', 'manufacturer', 'maker'],
-    supplier: ['تامین کننده', 'تامینکننده', 'فروشنده', 'supplier', 'vendor'],
-    category: ['دسته', 'دسته بندی', 'دستهبندی', 'گروه', 'category'],
-    unit: ['واحد', 'شکل', 'واحد/شکل', 'unit', 'form'],
-    minStock: ['حداقل موجودی', 'حداقل', 'minstock', 'min stock'],
-    withdrawalDays: ['منع مصرف', 'دوره منع مصرف', 'منع مصرف (روز)', 'withdrawal', 'withdrawal days'],
-    storage: ['شرایط نگهداری', 'نگهداری', 'storage'],
-  },
+  catalog: CATALOG_HEADS,
   bulk: {
     itemName: ['نام دارو', 'نام کالا', 'نام', 'دارو', 'name', 'item'],
     manufacturer: ['شرکت سازنده', 'شرکت', 'سازنده', 'برند', 'manufacturer', 'maker'],
@@ -54,38 +42,13 @@ const HEADS: Record<Mode, Record<string, string[]>> = {
 };
 
 const TEMPLATES: Record<Mode, { file: string; columns: string[]; sample: string[][] }> = {
-  catalog: {
-    file: 'قالب-کاتالوگ-داروها',
-    columns: ['نام دارو', 'شرکت سازنده', 'تامین‌کننده', 'دسته', 'واحد', 'حداقل موجودی', 'منع مصرف (روز)', 'شرایط نگهداری'],
-    sample: [['داروی نمونه', 'شرکت سازنده نمونه', 'تامین‌کننده نمونه', 'دسته نمونه', 'ویال', '5', '14', 'یخچال ۲ تا ۸']],
-  },
+  catalog: { file: CATALOG_TEMPLATE_FILE, columns: CATALOG_COLUMNS, sample: CATALOG_SAMPLE },
   bulk: {
     file: 'قالب-ورود-دسته‌ای-بچ‌ها',
     columns: ['نام دارو', 'شرکت سازنده', 'تامین‌کننده', 'دسته', 'واحد', 'شماره بچ', 'تاریخ انقضا', 'تعداد'],
     sample: [['داروی نمونه', 'شرکت سازنده نمونه', 'تامین‌کننده نمونه', 'دسته نمونه', 'ویال', 'OX-2291', '1406/06/31', '3']],
   },
 };
-
-const cell = (v: unknown) => (typeof v === 'number' ? String(v) : typeof v === 'boolean' ? (v ? 'بله' : '') : String(v ?? '').trim());
-const intOf = (v: unknown) => Number(normDigits(cell(v)).replace(/[^0-9]/g, '') || 0);
-
-/** Finds the value of a logical column by its Persian/English header aliases (headers are normalized once). */
-function picker(row: Record<string, unknown>, heads: Record<string, string[]>) {
-  const norm = new Map<string, unknown>();
-  for (const [k, v] of Object.entries(row)) {
-    const nk = normHead(k);
-    if (!norm.has(nk)) norm.set(nk, v);
-  }
-  const has = (field: string) => (heads[field] ?? []).some(a => norm.has(normHead(a)));
-  const get = (field: string) => {
-    for (const a of heads[field] ?? []) {
-      const na = normHead(a);
-      if (norm.has(na)) return norm.get(na);
-    }
-    return '';
-  };
-  return { has, get };
-}
 
 function ImportPage() {
   const { q, locInfo } = useSession();
@@ -178,19 +141,15 @@ function ImportPage() {
   const catRows = rows as CatalogRow[];
   const bulkRows = rows as BulkRow[];
   const issues: string[] = [];
-  rows.forEach((r, i) => {
+  if (mode === 'catalog') issues.push(...catalogIssues(rows as CatalogRow[]));
+  else rows.forEach((r, i) => {
     const line = i + 2;
-    if (mode === 'catalog') {
-      const c = r as CatalogRow;
-      if (c.name.trim().length < 2) issues.push(`ردیف ${line}: نام دارو خالی یا کوتاه است`);
-    } else {
       const b = r as BulkRow;
       if (b.itemName.trim().length < 2) issues.push(`ردیف ${line}: نام دارو را بنویسید`);
       else if (!b.supplier.trim()) issues.push(`ردیف ${line}: تامین‌کننده (فروشنده) را بنویسید`);
       else if (!b.batchNumber.trim()) issues.push(`ردیف ${line}: شماره بچ را بنویسید`);
       else if (!/^\d{4}-\d{2}-\d{2}$/.test(b.expiryDate)) issues.push(`ردیف ${line}: تاریخ انقضا نامعتبر است`);
       else if (!Number.isInteger(b.count) || b.count < 1 || b.count > 500) issues.push(`ردیف ${line}: تعداد بین ۱ تا ۵۰۰`);
-    }
   });
   const ready = rows.length > 0 && !missing.length && issues.length < rows.length;
 

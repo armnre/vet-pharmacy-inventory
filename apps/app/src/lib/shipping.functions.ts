@@ -87,7 +87,9 @@ export const createShipment = publicFn({ method: 'POST', description: 'Starts a 
   .handler(async ({ data }) => {
     const { staff, loc, locs } = await requireStaff(data.token, { perm: 'send', roles: MANAGERS, loc: data.loc });
     if (!locs.some(l => l.id === data.to && l.active) || groupOf(loc!, locs).some(g => g.id === data.to)) throw new ZiteError('BAD_REQUEST', 'مقصد نامعتبر است (فقط محل‌های گروه دیگر)');
-    const same = await zite.shipments.findOne({ filters: { fromLocationId: loc!.id, toLocationId: data.to, status: 'pack' } });
+    // Manual boxes reuse an existing manual draft only; a request's own draft is never hijacked.
+    const open = await zite.shipments.findAll({ filters: { fromLocationId: loc!.id, toLocationId: data.to, status: 'pack' }, limit: 50 });
+    const same = open.records.find(s => !s.requestId);
     if (same) return { id: same.id };
     const b = await zite.shipments.create({ record: { fromLocationId: loc!.id, toLocationId: data.to, status: 'pack', checkedIds: '[]' } });
     await logEvent(staff, { type: 'box', summary: `پیش‌نویس حواله ${waybillOf(b.boxNo)} برای ${locName(locs, data.to)}`, locationId: loc!.id, toLocationId: data.to });
@@ -216,18 +218,20 @@ export const checkInbound = publicFn({ method: 'POST', description: 'Marks a sca
     return { serial: serialOf(p.serialNo) };
   });
 
-export const receiveShipment = publicFn({ method: 'POST', description: 'Confirms receipt of a box, all at once or by scanned packages' })
-  .validator(base.extend({ shipmentId: z.string(), mode: z.enum(['all', 'single']) }))
+export const receiveShipment = publicFn({ method: 'POST', description: 'Confirms receipt of a box: everything accepted by default, with explicit mismatched packages marked missing' })
+  .validator(base.extend({ shipmentId: z.string(), mode: z.enum(['all', 'single', 'mark']), missingIds: z.array(z.string()).max(2000).optional() }))
   .handler(async ({ data }) => {
     const { staff, loc, locs } = await requireStaff(data.token, { perm: 'box-receive', roles: WRITERS, loc: data.loc });
     const b = await zite.shipments.findOne({ id: data.shipmentId });
     if (!b || b.toLocationId !== loc!.id || b.status !== 'sent') throw new ZiteError('CONFLICT', 'این جعبه در انتظار دریافت نیست');
     const records = await fetchAll(offset => zite.packages.findAll({ filters: { shipmentId: b.id }, limit: 2000, offset }));
     const checked = parseIds(b.checkedIds);
+    const marked = new Set(data.mode === 'mark' ? data.missingIds ?? [] : []);
+    if (data.mode === 'mark' && [...marked].some(id => !records.some(p => p.id === id))) throw new ZiteError('BAD_REQUEST', 'بستهٔ انتخابی برای مغایرت در این جعبه نیست');
     if (data.mode === 'single' && !checked.length) throw new ZiteError('BAD_REQUEST', 'هنوز بسته‌ای اسکن نشده است');
     const bad = records.find(p => !canTransition(p, 'receive'));
     if (bad) throw new ZiteError('CONFLICT', `وضعیت بسته ${serialOf(bad.serialNo)} با دریافت سازگار نیست`);
-    const got = data.mode === 'all' ? records : records.filter(p => checked.includes(p.id));
+    const got = data.mode === 'all' ? records : data.mode === 'single' ? records.filter(p => checked.includes(p.id)) : records.filter(p => !marked.has(p.id));
     const miss = records.filter(p => !got.includes(p));
     await Promise.all([
       updatePackages(got.filter(p => transition(p, 'receive') === 'active').map(p => p.id), { status: 'active', locationId: loc!.id }, 'transit'),

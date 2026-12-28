@@ -145,85 +145,106 @@ export function InvoiceReceive() {
 
   return (
     <div>
-      <div className="no-print space-y-1.5">
-        {label('تصویر / فایل فاکتور')}
-        <InvoiceFiles files={files} onChange={setFiles} onScan={f => scan.mutate(f)} scanning={scan.isPending} ocr={Boolean(cfg.data?.ocr)} />
-        {scan.isPending && <p className="flex items-center gap-2 text-sm text-primary"><Loader2 className="h-4 w-4 animate-spin" /> در حال خواندن اقلام فاکتور…</p>}
-        <div className="grid gap-x-3 sm:grid-cols-2">
-          <div>
-            {label('تأمین‌کننده (فروشنده)', 'i-supplier')}
-            <div className="flex gap-2">
-              <select id="i-supplier" className={`${field} min-w-0 flex-1 border-input bg-card px-3`} value={h.supplierId} onChange={e => setH({ ...h, supplierId: e.target.value, poId: '' })}>
-                <option value="">انتخاب کنید…</option>
-                {sups.data?.filter(s => s.active || s.id === h.supplierId).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-              <Button type="button" variant="outline" className="h-[52px] shrink-0 rounded-2xl px-3" onClick={() => setQSup(v => !v)}>
-                <Plus className="h-4 w-4" /> تأمین‌کننده
-              </Button>
+      <div className="no-print space-y-3">
+        <section className="space-y-2 rounded-3xl border border-border/70 bg-card p-4 shadow-sm">
+          <div className="flex items-start gap-2">
+            <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">۱</span>
+            <div>
+              <h2 className="font-bold leading-7">فاکتور و تأمین‌کننده</h2>
+              <p className="text-xs text-muted-foreground">تصویر فاکتور را اسکن کنید یا اطلاعات فاکتور را دستی وارد کنید.</p>
             </div>
-            {qSup && (
-              <div className="mt-2 flex gap-2 rounded-2xl bg-secondary/60 p-2">
-                <Input aria-label="نام تأمین‌کننده جدید" className={`${field} min-w-0 flex-1 bg-card`} placeholder="نام تأمین‌کننده جدید" value={qSupName} onChange={e => setQSupName(e.target.value)} />
-                <Button type="button" className="h-[52px] shrink-0 rounded-2xl" disabled={qSupName.trim().length < 2 || addSup.isPending} onClick={() => addSup.mutate(qSupName.trim())}>
-                  {addSup.isPending ? '…' : 'افزودن'}
+          </div>
+          {label('تصویر / فایل فاکتور')}
+          <InvoiceFiles files={files} onChange={setFiles} onScan={f => scan.mutate(f)} scanning={scan.isPending} ocr={Boolean(cfg.data?.ocr)} />
+          {scan.isPending && <p className="flex items-center gap-2 text-sm text-primary"><Loader2 className="h-4 w-4 animate-spin" /> در حال خواندن اقلام فاکتور…</p>}
+          <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+            <div>
+              {label('تأمین‌کننده (فروشنده)', 'i-supplier')}
+              <div className="flex gap-2">
+                <select id="i-supplier" className={`${field} min-w-0 flex-1 border-input bg-card px-3`} value={h.supplierId} onChange={e => setH({ ...h, supplierId: e.target.value, poId: '' })}>
+                  <option value="">انتخاب کنید…</option>
+                  {sups.data?.filter(s => s.active || s.id === h.supplierId).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+                <Button type="button" variant="outline" className="h-[52px] shrink-0 rounded-2xl px-3" onClick={() => setQSup(v => !v)}>
+                  <Plus className="h-4 w-4" /> تأمین‌کننده
                 </Button>
               </div>
-            )}
-            {err('supplier')}
+              {qSup && (
+                <div className="mt-2 flex gap-2 rounded-2xl bg-secondary/60 p-2">
+                  <Input aria-label="نام تأمین‌کننده جدید" className={`${field} min-w-0 flex-1 bg-card`} placeholder="نام تأمین‌کننده جدید" value={qSupName} onChange={e => setQSupName(e.target.value)} />
+                  <Button type="button" className="h-[52px] shrink-0 rounded-2xl" disabled={qSupName.trim().length < 2 || addSup.isPending} onClick={() => addSup.mutate(qSupName.trim())}>
+                    {addSup.isPending ? '…' : 'افزودن'}
+                  </Button>
+                </div>
+              )}
+              {err('supplier')}
+            </div>
+            <div>
+              {label('شماره فاکتور', 'i-no')}
+              <Input id="i-no" dir="ltr" className={`${field} text-left font-mono`} value={h.invoiceNo} onChange={e => setH({ ...h, invoiceNo: e.target.value })} />
+              {err('invoiceNo')}
+            </div>
           </div>
-          <div>
-            {label('شماره فاکتور', 'i-no')}
-            <Input id="i-no" dir="ltr" className={`${field} text-left font-mono`} value={h.invoiceNo} onChange={e => setH({ ...h, invoiceNo: e.target.value })} />
-            {err('invoiceNo')}
+          {label('تاریخ فاکتور (شمسی)')}
+          <JalaliPicker value={h.date} onChange={d => setH({ ...h, date: d })} years={[today[0] - 1, today[0]]} />
+          {err('date')}
+          {supPos.length > 0 && (
+            <>
+              {label('سفارش خرید مرتبط (اختیاری)', 'i-po')}
+              <select id="i-po" className={`${field} w-full border-input bg-card px-3`} value={h.poId} onChange={e => setH({ ...h, poId: e.target.value })}>
+                <option value="">بدون سفارش</option>
+                {supPos.map(p => <option key={p.id} value={p.id}>#{fa(p.poNo)} · {fa(p.lines.length)} قلم</option>)}
+              </select>
+            </>
+          )}
+        </section>
+        <section className="space-y-2 rounded-3xl border border-border/70 bg-card p-4 shadow-sm">
+          <div className="flex items-center gap-2">
+            <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">۲</span>
+            <h2 className="min-w-0 flex-1 font-bold leading-7">اقلام فاکتور ({fa(lines.length)})</h2>
+            <Button type="button" variant="outline" className="h-[52px] shrink-0 rounded-2xl" disabled={lines.length >= 100} onClick={() => setLines([...lines, emptyLine()])}><Plus className="h-4 w-4" /> افزودن قلم</Button>
           </div>
-        </div>
-        {label('تاریخ فاکتور (شمسی)')}
-        <JalaliPicker value={h.date} onChange={d => setH({ ...h, date: d })} years={[today[0] - 1, today[0]]} />
-        {err('date')}
-        {supPos.length > 0 && (
-          <>
-            {label('سفارش خرید مرتبط (اختیاری)', 'i-po')}
-            <select id="i-po" className={`${field} w-full border-input bg-card px-3`} value={h.poId} onChange={e => setH({ ...h, poId: e.target.value })}>
-              <option value="">بدون سفارش</option>
-              {supPos.map(p => <option key={p.id} value={p.id}>#{fa(p.poNo)} · {fa(p.lines.length)} قلم</option>)}
-            </select>
-          </>
-        )}
-        <div className="flex items-center justify-between pt-3">
-          <h3 className="font-bold">اقلام فاکتور ({fa(lines.length)})</h3>
-          <Button type="button" variant="outline" className="h-10 rounded-xl" disabled={lines.length >= 100} onClick={() => setLines([...lines, emptyLine()])}><Plus className="h-4 w-4" /> قلم</Button>
-        </div>
-        <p className="text-xs leading-5 text-muted-foreground">شرکت سازنده از خود دارو خوانده می‌شود؛ برای قلم جدید از دیالوگ «قلم کالای جدید» انتخاب کنید. تأمین‌کننده فروشندهٔ همین فاکتور است و روی بچ‌ها ثبت می‌شود.</p>
-        <div className="space-y-2">
-          {lines.map((l, i) => (
-            <LineRow
-              key={l.key}
-              line={l}
-              index={i}
-              items={items}
-              makers={makers}
-              error={errors[l.key]}
-              onChange={nl => onLineChange(l, nl)}
-              onRemove={() => setLines(lines.length > 1 ? lines.filter(x => x.key !== l.key) : [emptyLine()])}
-              onOpenNewItem={() => {
-                if (!l.newItem) setLines(lines.map(x => (x.key === l.key ? { ...x, newItem: normNewItemDraft(null, h.supplierId) } : x)));
-                setNewFor(l.key);
-              }}
-            />
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-2 pt-2">
-          <div>{label('تخفیف (تومان)', 'i-discount')}<Input id="i-discount" inputMode="numeric" className={field} value={h.discount} onChange={e => setH({ ...h, discount: e.target.value })} /></div>
-          <div>{label('مالیات و عوارض (تومان)', 'i-tax')}<Input id="i-tax" inputMode="numeric" className={field} value={h.tax} onChange={e => setH({ ...h, tax: e.target.value })} /></div>
-        </div>
-        {label('توضیحات', 'i-note')}
-        <Textarea id="i-note" className="rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30" value={h.note} onChange={e => setH({ ...h, note: e.target.value })} />
-        <div className="mt-3 rounded-2xl bg-secondary/60 p-3 text-sm">
-          <div className="flex justify-between"><span>جمع اقلام</span><b>{money(subtotal)} تومان</b></div>
-          <div className="mt-1 flex justify-between text-base"><span>مبلغ نهایی</span><b className="text-primary">{money(total)} تومان</b></div>
-          <div className="mt-1 text-xs text-muted-foreground">{fa(lines.reduce((t, l) => t + num(l.count), 0))} بسته</div>
-        </div>
-        <Button onClick={submit} disabled={save.isPending || scan.isPending} className="mt-4 h-[52px] w-full rounded-2xl text-base">
+          <p className="text-xs leading-5 text-muted-foreground">شرکت سازنده از خود دارو خوانده می‌شود؛ برای قلم جدید از «قلم کالای جدید» استفاده کنید. تأمین‌کننده فروشندهٔ همین فاکتور است و روی بچ‌ها ثبت می‌شود.</p>
+          <div className="space-y-2">
+            {lines.map((l, i) => (
+              <LineRow
+                key={l.key}
+                line={l}
+                index={i}
+                items={items}
+                makers={makers}
+                error={errors[l.key]}
+                onChange={nl => onLineChange(l, nl)}
+                onRemove={() => setLines(lines.length > 1 ? lines.filter(x => x.key !== l.key) : [emptyLine()])}
+                onOpenNewItem={() => {
+                  if (!l.newItem) setLines(lines.map(x => (x.key === l.key ? { ...x, newItem: normNewItemDraft(null, h.supplierId) } : x)));
+                  setNewFor(l.key);
+                }}
+              />
+            ))}
+          </div>
+        </section>
+        <section className="space-y-2 rounded-3xl border border-border/70 bg-card p-4 shadow-sm">
+          <div className="flex items-start gap-2">
+            <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">۳</span>
+            <div>
+              <h2 className="font-bold leading-7">مبالغ و توضیحات</h2>
+              <p className="text-xs text-muted-foreground">تخفیف، مالیات و توضیحات اختیاری است.</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>{label('تخفیف (تومان)', 'i-discount')}<Input id="i-discount" inputMode="numeric" className={field} value={h.discount} onChange={e => setH({ ...h, discount: e.target.value })} /></div>
+            <div>{label('مالیات و عوارض (تومان)', 'i-tax')}<Input id="i-tax" inputMode="numeric" className={field} value={h.tax} onChange={e => setH({ ...h, tax: e.target.value })} /></div>
+          </div>
+          {label('توضیحات', 'i-note')}
+          <Textarea id="i-note" className="rounded-2xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30" value={h.note} onChange={e => setH({ ...h, note: e.target.value })} />
+          <div className="rounded-2xl bg-secondary/60 p-3 text-sm">
+            <div className="flex justify-between"><span>جمع اقلام</span><b>{money(subtotal)} تومان</b></div>
+            <div className="mt-1 flex justify-between text-base"><span>مبلغ نهایی</span><b className="text-primary">{money(total)} تومان</b></div>
+            <div className="mt-1 text-xs text-muted-foreground">{fa(lines.length)} قلم · {fa(lines.reduce((t, l) => t + num(l.count), 0))} بسته</div>
+          </div>
+        </section>
+        <Button onClick={submit} disabled={save.isPending || scan.isPending} className="h-[56px] w-full rounded-2xl text-base shadow-sm">
           <QrCode className="h-5 w-5" /> {save.isPending ? 'در حال ثبت…' : 'ثبت فاکتور، ورود اقلام و ساخت QR'}
         </Button>
       </div>

@@ -68,24 +68,20 @@ test('request → approve (changed qty) → prepare → send → receive', async
   test.skip(info.project.name !== 'mobile', 'one run is enough; the flow writes data');
   const { itemId, itemName, packages } = await makePackages(central, 3);
 
-  // branch asks for 2
+  // branch asks for 2 (a request is always for one drug, on a single page)
   await as(page, 'branch', '/out?tab=requests');
-  await page.getByRole('button', { name: 'ادامه' }).click();
-  await page.locator('select').filter({ hasText: 'انتخاب دارو' }).first().selectOption(itemId);
-  await page.getByLabel('تعداد').first().fill('2');
-  await page.getByRole('button', { name: 'ادامه' }).click();
-  await page.getByRole('button', { name: /ادامه بدون پیوست/ }).click();
-  await page.getByRole('button', { name: 'ارسال درخواست' }).click();
+  await page.getByLabel(/^دارو/).selectOption(itemId);
+  await page.getByLabel(/^تعداد/).fill('2');
+  await page.getByRole('button', { name: /ارسال درخواست/ }).click();
   await expect(page.getByText(/درخواست #.* ثبت شد/).first()).toBeVisible();
 
-  // keeper raises it to 3, approves, prepares a box
+  // keeper raises it to 3: one click approves and opens the request's own box, then lands on its scan page
   await as(page, 'keeper', '/out?tab=requests');
   await page.getByText(`${itemName} ×`).first().click();
   await page.getByLabel('تعداد تاییدی').fill('3');
-  await page.getByRole('button', { name: /تایید با تعداد جدید/ }).click();
-  await expect(page.getByRole('button', { name: /آماده‌سازی و بستن جعبه/ })).toBeVisible();
-  await page.getByRole('button', { name: /آماده‌سازی و بستن جعبه/ }).click();
-  await page.getByText('بر اساس درخواست').first().click();
+  await page.getByRole('button', { name: /تأیید و آماده‌سازی جعبه/ }).click();
+  await expect(page.getByText('درخواست تأیید و جعبه آماده شد').first()).toBeVisible();
+  await expect(page.getByText('بر اساس درخواست').first()).toBeVisible({ timeout: 20_000 });
   await sendDraft(page, packages.map(p => p.qr));
 
   await receiveAll(page, 'انبار مرکزی');
