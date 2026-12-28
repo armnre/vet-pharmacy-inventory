@@ -8,7 +8,6 @@
  * A code with a wrong signature or control code is always refused.
  */
 import { ZiteError } from 'zitejs/start';
-import { getSettings } from './settings.server';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const DEV_SECRET = 'insecure-dev-qr-secret-change-me';
@@ -42,20 +41,13 @@ export async function controlOf(code: string, key?: string) {
   return (await mac(code, key)).slice(0, 4);
 }
 
-/** Origin used for link-style QR codes; empty when PUBLIC_BASE_URL is unset or not an http(s) origin. */
-export function publicBaseUrl() {
-  const raw = (process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
-  return /^https?:\/\/[^/\s]+$/i.test(raw) ? raw : '';
-}
-
 /**
- * A5 — what gets printed inside a QR code: the short code by default, or `<PUBLIC_BASE_URL>/q/<code>`
- * when the admin turned «QR به‌صورت لینک» on. The encoded code itself is unchanged, so both forms verify.
+ * What gets printed inside a QR code: always the short signed code. Labels printed by older versions may
+ * still carry `<PUBLIC_BASE_URL>/q/<code>` links; those stay readable because the /q/:code route and
+ * unwrapQrPayload are kept.
  */
 export async function qrPayload(code: string): Promise<string> {
-  const st = await getSettings().catch(() => undefined);
-  const base = publicBaseUrl();
-  return st?.qrAsLink && base ? `${base}/q/${encodeURIComponent(code)}` : code;
+  return code;
 }
 
 /** Extracts the code from a link-style QR payload (`https://host/q/<code>`); anything else is returned as typed. */

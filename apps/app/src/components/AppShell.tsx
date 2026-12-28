@@ -22,7 +22,7 @@ function NotificationBell() {
   const list = useQuery({ queryKey: ['notifications'], queryFn: () => listNotifications({ data: { token: q.token } }), refetchInterval: 120_000 });
   const unread = (list.data ?? []).filter(n => !n.read).length;
   return (
-    <Link to="/more/notifications" aria-label={unread ? `اعلان‌ها، ${fa(unread)} خوانده‌نشده` : 'اعلان‌ها'} className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <Link to="/more/notifications" aria-label={unread ? `اعلان‌ها، ${fa(unread)} خوانده‌نشده` : 'اعلان‌ها'} className="relative grid h-[52px] w-[52px] shrink-0 place-items-center rounded-xl border text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Bell aria-hidden className="h-5 w-5" />
       {unread > 0 && (
         <span aria-hidden className="absolute -left-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-[11px] font-bold leading-none text-destructive-foreground">
@@ -98,7 +98,7 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
       <OfflineBanner />
       <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-2 lg:max-w-5xl lg:px-8">
         <div className="flex min-w-0 flex-1 items-center gap-2.5 lg:hidden">
-          <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary to-primary/70 text-sm font-extrabold text-primary-foreground shadow-sm">
+          <span aria-hidden className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-primary/70 text-sm font-extrabold text-primary-foreground shadow-sm">
             {me.name.trim().charAt(0)}
           </span>
           <div className="min-w-0">
@@ -112,7 +112,7 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
         </button>
         <div className="flex shrink-0 items-center gap-1.5">
           <Select value={loc} onValueChange={setLoc}>
-            <SelectTrigger className="h-10 w-[116px] min-w-0 rounded-xl border sm:w-[200px] text-sm" aria-label="محل جاری">
+            <SelectTrigger className="h-[52px] w-[124px] min-w-0 rounded-xl border sm:w-[200px] text-sm" aria-label="محل جاری">
               <SelectValue />
             </SelectTrigger>
             <SelectContent dir="rtl">
@@ -122,7 +122,7 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
             </SelectContent>
           </Select>
           <NotificationBell />
-          <button type="button" onClick={logout} aria-label="خروج از حساب" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <button type="button" onClick={logout} aria-label="خروج از حساب" className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-xl border text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <LogOut aria-hidden className="h-5 w-5 -scale-x-100" />
           </button>
         </div>
@@ -190,7 +190,7 @@ function SideLink({ to, search, label, icon: Icon, active, collapsed }: { to: st
       aria-current={active ? 'page' : undefined}
       title={collapsed ? label : undefined}
       aria-label={collapsed ? label : undefined}
-      className={cn('flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition', collapsed && 'justify-center px-0', active ? 'bg-primary/10 text-primary' : 'text-foreground/75 hover:bg-muted hover:text-foreground')}
+      className={cn('flex h-[52px] items-center gap-3 rounded-xl px-3 text-sm font-semibold transition', collapsed && 'justify-center px-0', active ? 'bg-primary/10 text-primary' : 'text-foreground/75 hover:bg-muted hover:text-foreground')}
     >
       <Icon aria-hidden className="h-5 w-5 shrink-0" />
       {!collapsed && <span className="truncate">{label}</span>}

@@ -71,7 +71,7 @@ function AdminHome({ d }: { d: Dash }) {
       <Grid><Alerts d={d} /></Grid>
       <SectionTitle title="منتظر اقدام" />
       <Grid>
-        <StatCard icon={ClipboardList} value={d.toDecide} label="درخواست در انتظار" hint="منتظر تأیید یا رد" tone="warning" to="/out" search={{ tab: 'requests' }} />
+        <StatCard icon={ClipboardList} value={d.toDecide} label="درخواست در انتظار" hint="منتظر تأیید یا رد" tone="warning" to="/requests" />
         <StatCard icon={Inbox} value={d.stale} label="جعبه‌ی تأییدنشده" hint="دریافتش مدتی است تأیید نشده" tone="danger" to={REPORTS.to} search={{ kind: 'shipments' }} />
         <StatCard icon={MapPinOff} value={d.outOfRangeToday} label="مصرف خارج از محدوده" hint="امروز" tone="warning" to="/map" />
       </Grid>
@@ -88,8 +88,8 @@ function KeeperHome({ d }: { d: Dash }) {
       <IncomingBoxes d={d} />
       <SectionTitle title="منتظر اقدام" />
       <Grid>
-        <StatCard icon={ClipboardCheck} value={d.toPrepare} label="درخواست منتظر آماده‌سازی" tone="primary" to="/out" search={{ tab: 'requests' }} />
-        <StatCard icon={ClipboardList} value={d.toDecide} label="درخواست در انتظار بررسی" tone="warning" to="/out" search={{ tab: 'requests' }} />
+        <StatCard icon={ClipboardCheck} value={d.toPrepare} label="درخواست منتظر آماده‌سازی" tone="primary" to="/requests" />
+        <StatCard icon={ClipboardList} value={d.toDecide} label="درخواست در انتظار بررسی" tone="warning" to="/requests" />
         <StatCard icon={Timer} value={d.critical} label="نزدیک انقضا" hint="کمتر از ۳۰ روز" tone="warning" to="/stock" />
         <StatCard icon={TrendingDown} value={d.low.length} label="داروی کم" tone="warning" to={REPORTS.to} search={{ kind: 'low' }} />
       </Grid>
@@ -170,7 +170,7 @@ function MyRequests({ d, canRequest }: { d: Dash; canRequest: boolean }) {
   return (
     <Card className="divide-y p-0">
       {d.myRequests.map(r => (
-        <Link key={r.id} to="/out" search={{ tab: 'requests' } as never} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted">
+        <Link key={r.id} to="/requests" className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted">
           <span className="min-w-0 flex-1">
             <b className="block truncate text-sm">{r.itemName} · {fa(r.quantity)} عدد</b>
             <span className="text-caption text-muted-foreground">درخواست {fa(r.no)} · {dateTimeFa(r.createdAt)}</span>

@@ -72,7 +72,7 @@ function DecideBox({ r }: { r: Req }) {
   const [note, setNote] = useState('');
   const n = Number(normDigits(qty));
   const decide = useAct((decision: 'approve' | 'reject') => decideRequest({ data: { ...q, requestId: r.id, decision, approvedQty: decision === 'approve' ? n : undefined, note } }), 'ثبت شد');
-  const prep = useAct(() => prepareRequest({ data: { ...q, requestId: r.id } }).then(() => nav({ to: '/out', search: { tab: 'send' } })), 'جعبه برای این درخواست باز شد');
+  const prep = useAct(() => prepareRequest({ data: { ...q, requestId: r.id } }).then(() => nav({ to: '/send' })), 'جعبه برای این درخواست باز شد');
   return (
     <div className="space-y-2 rounded-2xl bg-muted/50 p-2">
       <div className="flex gap-2">

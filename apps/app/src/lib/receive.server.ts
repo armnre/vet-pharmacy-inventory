@@ -17,8 +17,6 @@ export type NewItem = {
   manufacturerId?: string;
   /** The item's default seller; only a suggestion, the batch carries the actual seller. */
   supplierId?: string;
-  controlled?: boolean;
-  coldChain?: boolean;
   form?: string;
   strength?: string;
 };
@@ -62,7 +60,7 @@ export async function receiveLine(staff: Staff, loc: Loc, l: ReceiveLine, note =
     const created = await zite.items.create({
       record: {
         name: ni.name, category: ni.category, unit: ni.unit, minStock: ni.minStock, withdrawalDays: ni.withdrawalDays, storage: ni.storage,
-        manufacturerId: ni.manufacturerId ?? '', supplierId: ni.supplierId ?? '', controlled: Boolean(ni.controlled), coldChain: Boolean(ni.coldChain),
+        manufacturerId: ni.manufacturerId ?? '', supplierId: ni.supplierId ?? '', 
         form: ni.form ?? '', strength: ni.strength ?? '', active: true,
       },
     });

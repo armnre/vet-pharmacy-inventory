@@ -26,8 +26,8 @@ export const Route = createFileRoute('/_app/more/items')({
   ),
 });
 
-type Form = { id?: string; name: string; category: string; unit: string; minStock: string; storage: string; withdrawalDays: string; unitPrice: string; reorderPoint: string; reorderQty: string; maxStock: string; controlled: boolean; coldChain: boolean; supplierId: string; manufacturerId: string; active: boolean };
-const EMPTY: Form = { name: '', category: '', unit: '', minStock: '0', storage: '', withdrawalDays: '0', unitPrice: '0', reorderPoint: '0', reorderQty: '0', maxStock: '0', controlled: false, coldChain: false, supplierId: '', manufacturerId: '', active: true };
+type Form = { id?: string; name: string; category: string; unit: string; minStock: string; storage: string; withdrawalDays: string; unitPrice: string; reorderPoint: string; reorderQty: string; maxStock: string; supplierId: string; manufacturerId: string; active: boolean };
+const EMPTY: Form = { name: '', category: '', unit: '', minStock: '0', storage: '', withdrawalDays: '0', unitPrice: '0', reorderPoint: '0', reorderQty: '0', maxStock: '0', supplierId: '', manufacturerId: '', active: true };
 const n = (s: string) => Number(normDigits(s) || 0);
 
 function Items() {
@@ -40,7 +40,7 @@ function Items() {
   const [form, setForm] = useState<Form | null>(null);
   const [search, setSearch] = useState('');
   const save = useMutation({
-    mutationFn: (f: Form) => saveItem({ data: { token: q.token, id: f.id, name: f.name.trim(), category: f.category, unit: f.unit, storage: f.storage, minStock: n(f.minStock), withdrawalDays: n(f.withdrawalDays), unitPrice: n(f.unitPrice), reorderPoint: n(f.reorderPoint), reorderQty: n(f.reorderQty), maxStock: n(f.maxStock), controlled: f.controlled, coldChain: f.coldChain, supplierId: f.supplierId || undefined, manufacturerId: f.manufacturerId || undefined, active: f.active } }),
+    mutationFn: (f: Form) => saveItem({ data: { token: q.token, id: f.id, name: f.name.trim(), category: f.category, unit: f.unit, storage: f.storage, minStock: n(f.minStock), withdrawalDays: n(f.withdrawalDays), unitPrice: n(f.unitPrice), reorderPoint: n(f.reorderPoint), reorderQty: n(f.reorderQty), maxStock: n(f.maxStock), supplierId: f.supplierId || undefined, manufacturerId: f.manufacturerId || undefined, active: f.active } }),
     onSuccess: () => {
       toast.success('ذخیره شد');
       setForm(null);
@@ -71,12 +71,10 @@ function Items() {
       ) : list.length ? (
         <div className="space-y-2">
           {list.map(i => (
-            <Card key={i.id} onClick={() => setForm({ id: i.id, name: i.name, category: i.category, unit: i.unit, storage: i.storage, minStock: String(i.minStock), withdrawalDays: String(i.withdrawalDays), unitPrice: String(i.unitPrice ?? 0), reorderPoint: String(i.reorderPoint), reorderQty: String(i.reorderQty), maxStock: String(i.maxStock), controlled: i.controlled, coldChain: i.coldChain, supplierId: i.supplierId, manufacturerId: i.manufacturerId, active: i.active })} className={i.active ? '' : 'opacity-60'}>
+            <Card key={i.id} onClick={() => setForm({ id: i.id, name: i.name, category: i.category, unit: i.unit, storage: i.storage, minStock: String(i.minStock), withdrawalDays: String(i.withdrawalDays), unitPrice: String(i.unitPrice ?? 0), reorderPoint: String(i.reorderPoint), reorderQty: String(i.reorderQty), maxStock: String(i.maxStock), supplierId: i.supplierId, manufacturerId: i.manufacturerId, active: i.active })} className={i.active ? '' : 'opacity-60'}>
               <div className="flex flex-wrap items-center gap-2">
                 <b className="min-w-0 flex-1">{i.name}</b>
                 {i.withdrawalDays > 0 && <Tag tone="warn">منع مصرف {fa(i.withdrawalDays)} روز</Tag>}
-                {i.controlled && <Tag tone="bad">تحت کنترل</Tag>}
-                {i.coldChain && <Tag tone="info">زنجیرهٔ سرد</Tag>}
                 {!i.active && <Tag tone="muted">غیرفعال</Tag>}
               </div>
               <div className="mt-1 text-xs text-muted-foreground">
@@ -112,8 +110,6 @@ function Items() {
                 <SelectTrigger className="h-[52px] rounded-2xl"><SelectValue placeholder="تامین‌کننده/فروشندهٔ پیش‌فرض" /></SelectTrigger>
                 <SelectContent dir="rtl">{(suppliers.data ?? []).map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
               </Select>
-              <label className="flex min-h-12 items-center justify-between rounded-2xl border px-3">تحت کنترل (فقط مدیر) <Switch checked={form.controlled} disabled={!can('admin')} onCheckedChange={v => setForm({ ...form, controlled: v })} /></label>
-              <label className="flex min-h-12 items-center justify-between rounded-2xl border px-3">نیازمند زنجیرهٔ سرد <Switch checked={form.coldChain} onCheckedChange={v => setForm({ ...form, coldChain: v })} /></label>
               {field('storage', 'شرایط نگهداری')}
               <label className="flex min-h-12 items-center justify-between rounded-2xl border px-3">فعال (دارو حذف نمی‌شود، فقط غیرفعال) <Switch checked={form.active} onCheckedChange={v => setForm({ ...form, active: v })} /></label>
               <Button className="h-[52px] w-full rounded-2xl" disabled={Boolean(invalid) || save.isPending} onClick={() => save.mutate(form)}>ذخیره</Button>

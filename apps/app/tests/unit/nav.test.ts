@@ -6,10 +6,10 @@ const tabs = (u: Parameters<typeof tabsFor>[0]) => tabsFor(u).map(t => t.label);
 
 describe('role-based navigation', () => {
   it('bottom bar per role, at most five items', () => {
-    expect(tabs({ role: 'admin' })).toEqual(['خانه', 'موجودی', 'اسکن', 'گزارش‌ها', 'بیشتر']);
-    expect(tabs({ role: 'keeper' })).toEqual(['خانه', 'ورود', 'خروج', 'اسکن', 'بیشتر']);
+    expect(tabs({ role: 'admin' })).toEqual(['خانه', 'انبارگردانی', 'اسکن', 'گزارش‌ها', 'بیشتر']);
+    expect(tabs({ role: 'keeper' })).toEqual(['خانه', 'ورود کالا', 'ارسال', 'اسکن', 'بیشتر']);
     expect(tabs({ role: 'branch' })).toEqual(['خانه', 'ثبت مصرف', 'درخواست', 'اسکن', 'بیشتر']);
-    expect(tabs({ role: 'viewer' })).toEqual(['خانه', 'موجودی', 'گزارش‌ها', 'بیشتر']);
+    expect(tabs({ role: 'viewer' })).toEqual(['خانه', 'انبارگردانی', 'گزارش‌ها', 'بیشتر']);
     for (const role of ['admin', 'keeper', 'branch', 'viewer'] as const) expect(tabsFor({ role }).length).toBeLessThanOrEqual(5);
   });
 
@@ -44,10 +44,10 @@ describe('role-based navigation', () => {
   });
 
   it('active state uses the path and the tab parameter', () => {
-    const use = { to: '/out', search: { tab: 'use' } };
-    expect(isActive(use, '/out', {})).toBe(true);
-    expect(isActive(use, '/out', { tab: 'requests' })).toBe(false);
-    expect(isActive({ to: '/' }, '/stock', {})).toBe(false);
+    expect(isActive({ to: '/stock' }, '/stock', {})).toBe(true);
+    expect(isActive({ to: '/use' }, '/send', {})).toBe(false);
+    expect(isActive({ to: '/send' }, '/send', {})).toBe(true);
     expect(isActive({ to: '/more' }, '/more/users', {})).toBe(false);
+    expect(isActive({ to: '/' }, '/stock', {})).toBe(false);
   });
 });

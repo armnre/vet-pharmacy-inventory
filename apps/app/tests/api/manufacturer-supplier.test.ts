@@ -79,7 +79,7 @@ describe.skipIf(!enabled)('manufacturer vs supplier in goods receipt (Section B)
 
   it('receiveGoods: a new item needs a known manufacturer; a new batch stores the header supplier id and text', async () => {
     drugName = `ms-لووامیزول-${Date.now()}`;
-    const ni = { name: drugName, category: 'ضدانگل', unit: 'ویال', minStock: 2, withdrawalDays: 14, storage: 'یخچال', controlled: false, coldChain: true, form: 'ویال', strength: '۵۰ میلی‌گرم' };
+    const ni = { name: drugName, category: 'ضدانگل', unit: 'ویال', minStock: 2, withdrawalDays: 14, storage: 'یخچال', form: 'ویال', strength: '۵۰ میلی‌گرم' };
 
     await expect(fn(ops.receiveGoods)({ data: { token, loc, newItem: ni, batchNumber: 'MS-B0', expiryDate: future, supplierId: supId, count: 1 } })).rejects.toThrow(/شرکت سازنده برای/);
     await expect(fn(ops.receiveGoods)({ data: { token, loc, newItem: { ...ni, manufacturerId: 'no-such-maker' }, batchNumber: 'MS-B0', expiryDate: future, supplierId: supId, count: 1 } })).rejects.toThrow(/شرکت سازنده پیدا نشد/);
@@ -98,7 +98,6 @@ describe.skipIf(!enabled)('manufacturer vs supplier in goods receipt (Section B)
     expect(item.supplierId).toBe(supId);
     expect(item.form).toBe('ویال');
     expect(item.strength).toBe('۵۰ میلی‌گرم');
-    expect(item.coldChain).toBe(true);
     const batch = (await zite.batches.findAll({ filters: { itemId: drugId, batchNumber: 'MS-B1' }, limit: 10 })).records[0];
     expect(batch.supplierId).toBe(supId);
     expect(batch.supplier).toBe('پخش البرز');
@@ -252,7 +251,7 @@ describe.skipIf(!enabled)('manufacturer vs supplier in goods receipt (Section B)
     const mk = `ms-cat-maker-${tag}`;
     const sp = `ms-cat-sup-${tag}`;
     const r = await fn(imp.importCatalog)({ data: { token, rows: [
-      { name: drug, manufacturer: mk, supplier: sp, category: 'دسته', unit: 'ویال', minStock: 3, withdrawalDays: 7, storage: 'خنک', controlled: true, coldChain: false },
+      { name: drug, manufacturer: mk, supplier: sp, category: 'دسته', unit: 'ویال', minStock: 3, withdrawalDays: 7, storage: 'خنک' },
       { name: '', manufacturer: 'x' },
       { name: `ms-cat-nomaker-${tag}`, manufacturer: '', supplier: sp },
     ] } });
@@ -263,19 +262,17 @@ describe.skipIf(!enabled)('manufacturer vs supplier in goods receipt (Section B)
     expect(item.manufacturerId).toBeTruthy();
     expect(item.supplierId).toBeTruthy();
     expect(item.minStock).toBe(3);
-    expect(item.controlled).toBe(true);
     const maker = await zite.manufacturers.findOne({ id: item.manufacturerId });
     expect(maker.name).toBe(mk);
 
     const r2 = await fn(imp.importCatalog)({ data: { token, rows: [
-      { name: drug, manufacturer: mk.replace('ms-', 'ms-'), supplier: sp, category: 'دسته جدید', unit: '', minStock: 9, withdrawalDays: 0, storage: '', controlled: false, coldChain: true },
+      { name: drug, manufacturer: mk.replace('ms-', 'ms-'), supplier: sp, category: 'دسته جدید', unit: '', minStock: 9, withdrawalDays: 0, storage: '' },
       { name: `ms-cat-second-${tag}`, manufacturer: mk, supplier: '' },
     ] } });
     expect(r2).toMatchObject({ total: 2, created: 1, updated: 1, skipped: 0, makersCreated: 0, suppliersCreated: 0 });
     const item2 = await zite.items.findOne({ id: item.id });
     expect(item2.category).toBe('دسته جدید');
     expect(item2.minStock).toBe(9);
-    expect(item2.coldChain).toBe(true);
     expect(item2.manufacturerId).toBe(item.manufacturerId);
     expect(item2.supplierId).toBe(item.supplierId);
   });

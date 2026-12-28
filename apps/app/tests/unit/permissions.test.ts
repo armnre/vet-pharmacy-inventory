@@ -13,16 +13,16 @@ describe('permission matrix (C12)', () => {
 
   it('base ceilings: branch can never send or receive goods; viewer never writes; only admin manages the system', () => {
     const branch = allowedForBase('branch');
-    expect(branch).toEqual(expect.arrayContaining(['consume', 'box-receive', 'scan', 'stock-view', 'cold-chain', 'request', 'notifications', 'guide']));
+    expect(branch).toEqual(expect.arrayContaining(['consume', 'box-receive', 'scan', 'stock-view', 'request', 'notifications', 'guide']));
     for (const k of ['send', 'receive-goods', 'labels', 'items-manage', 'import', 'requests-review', 'reports', 'users-manage', 'roles-manage']) expect(branch).not.toContain(k);
     const viewer = allowedForBase('viewer');
     for (const k of ['consume', 'request', 'box-receive', 'send', 'receive-goods', 'users-manage', 'settings-manage']) expect(viewer).not.toContain(k);
     expect(viewer).toEqual(expect.arrayContaining(['stock-view', 'reports', 'map-view', 'purchasing', 'invoices']));
     expect(allowedForBase('admin')).toEqual(permissionsForBase('admin'));
-    expect(allowedForBase('admin').length).toBe(26);
-    expect(allowedForBase('keeper').length).toBe(19);
-    expect(allowedForBase('branch').length).toBe(8);
-    expect(allowedForBase('viewer').length).toBe(11);
+    expect(allowedForBase('admin').length).toBe(24);
+    expect(allowedForBase('keeper').length).toBe(17);
+    expect(allowedForBase('branch').length).toBe(7);
+    expect(allowedForBase('viewer').length).toBe(9);
   });
 
   it('granted set is intersected with the base ceiling (deny-by-default, unknown keys dropped)', () => {

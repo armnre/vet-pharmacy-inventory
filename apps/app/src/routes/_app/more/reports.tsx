@@ -32,14 +32,13 @@ const KINDS = {
   purchases: 'سفارش‌های خرید',
   supplierPurchases: 'خرید از هر تامین‌کننده',
   stockByManufacturer: 'موجودی بر اساس شرکت',
-  cold: 'زنجیرهٔ سرد',
   system: 'لاگ سیستم (ورود کاربران و تغییرات مدیریتی)',
 } as const;
 type Kind = keyof typeof KINDS;
-const DATED: Kind[] = ['movements', 'outflow', 'usage', 'requests', 'receives', 'shipments', 'recalls', 'counts', 'purchases', 'supplierPurchases', 'cold', 'system'];
+const DATED: Kind[] = ['movements', 'outflow', 'usage', 'requests', 'receives', 'shipments', 'recalls', 'counts', 'purchases', 'supplierPurchases', 'system'];
 
 export const Route = createFileRoute('/_app/more/reports')({
-  validateSearch: z.object({ kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'supplierPurchases', 'stockByManufacturer', 'cold', 'system', 'outflow', 'usage', 'requests', 'receives']).optional() }),
+  validateSearch: z.object({ kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'supplierPurchases', 'stockByManufacturer', 'system', 'outflow', 'usage', 'requests', 'receives']).optional() }),
   component: () => (
     <RoleGate roles={['admin', 'keeper', 'viewer']}>
       <Reports />

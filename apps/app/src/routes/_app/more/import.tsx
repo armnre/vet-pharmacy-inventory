@@ -23,7 +23,7 @@ export const Route = createFileRoute('/_app/more/import')({
 
 type Mode = 'catalog' | 'bulk';
 
-type CatalogRow = { name: string; manufacturer: string; supplier: string; category: string; unit: string; minStock: number; withdrawalDays: number; storage: string; controlled: boolean; coldChain: boolean };
+type CatalogRow = { name: string; manufacturer: string; supplier: string; category: string; unit: string; minStock: number; withdrawalDays: number; storage: string };
 type BulkRow = { itemName: string; manufacturer: string; supplier: string; category: string; unit: string; batchNumber: string; expiryDate: string; count: number };
 type AnyRow = CatalogRow | BulkRow;
 
@@ -40,8 +40,6 @@ const HEADS: Record<Mode, Record<string, string[]>> = {
     minStock: ['حداقل موجودی', 'حداقل', 'minstock', 'min stock'],
     withdrawalDays: ['منع مصرف', 'دوره منع مصرف', 'منع مصرف (روز)', 'withdrawal', 'withdrawal days'],
     storage: ['شرایط نگهداری', 'نگهداری', 'storage'],
-    controlled: ['تحت کنترل', 'کنترل شده', 'controlled'],
-    coldChain: ['زنجیره سرد', 'نیازمند زنجیره سرد', 'coldchain', 'cold chain', 'cold'],
   },
   bulk: {
     itemName: ['نام دارو', 'نام کالا', 'نام', 'دارو', 'name', 'item'],
@@ -58,8 +56,8 @@ const HEADS: Record<Mode, Record<string, string[]>> = {
 const TEMPLATES: Record<Mode, { file: string; columns: string[]; sample: string[][] }> = {
   catalog: {
     file: 'قالب-کاتالوگ-داروها',
-    columns: ['نام دارو', 'شرکت سازنده', 'تامین‌کننده', 'دسته', 'واحد', 'حداقل موجودی', 'منع مصرف (روز)', 'شرایط نگهداری', 'تحت کنترل', 'زنجیره سرد'],
-    sample: [['داروی نمونه', 'شرکت سازنده نمونه', 'تامین‌کننده نمونه', 'دسته نمونه', 'ویال', '5', '14', 'یخچال ۲ تا ۸', 'خیر', 'بله']],
+    columns: ['نام دارو', 'شرکت سازنده', 'تامین‌کننده', 'دسته', 'واحد', 'حداقل موجودی', 'منع مصرف (روز)', 'شرایط نگهداری'],
+    sample: [['داروی نمونه', 'شرکت سازنده نمونه', 'تامین‌کننده نمونه', 'دسته نمونه', 'ویال', '5', '14', 'یخچال ۲ تا ۸']],
   },
   bulk: {
     file: 'قالب-ورود-دسته‌ای-بچ‌ها',
@@ -70,7 +68,6 @@ const TEMPLATES: Record<Mode, { file: string; columns: string[]; sample: string[
 
 const cell = (v: unknown) => (typeof v === 'number' ? String(v) : typeof v === 'boolean' ? (v ? 'بله' : '') : String(v ?? '').trim());
 const intOf = (v: unknown) => Number(normDigits(cell(v)).replace(/[^0-9]/g, '') || 0);
-const boolOf = (v: unknown) => ['بله', 'دارد', 'بلی', 'هست', '1', 'true', 'yes', 'y'].includes(normDigits(cell(v)).toLowerCase());
 
 /** Finds the value of a logical column by its Persian/English header aliases (headers are normalized once). */
 function picker(row: Record<string, unknown>, heads: Record<string, string[]>) {
@@ -141,7 +138,7 @@ function ImportPage() {
           return {
             name: cell(p.get('name')), manufacturer: cell(p.get('manufacturer')), supplier: cell(p.get('supplier')),
             category: cell(p.get('category')), unit: cell(p.get('unit')), minStock: intOf(p.get('minStock')), withdrawalDays: intOf(p.get('withdrawalDays')),
-            storage: cell(p.get('storage')), controlled: boolOf(p.get('controlled')), coldChain: boolOf(p.get('coldChain')),
+            storage: cell(p.get('storage')),
           };
         });
         setRows(out);
