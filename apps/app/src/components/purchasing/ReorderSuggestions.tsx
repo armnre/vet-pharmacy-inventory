@@ -38,7 +38,7 @@ export function ReorderSuggestions({ onDone }: { onDone: () => void }) {
         {s.data.map(x => (
           <Card key={x.itemId} onClick={x.supplierId && can('admin', 'keeper') ? () => toggle(x.itemId) : undefined}>
             <div className="flex items-center gap-3">
-              {can('admin', 'keeper') && <Checkbox checked={picked.has(x.itemId)} disabled={!x.supplierId} />}
+              {can('admin', 'keeper') && <Checkbox checked={picked.has(x.itemId)} disabled={!x.supplierId} label={x.name} />}
               <div className="min-w-0 flex-1">
                 <b className="block truncate">{x.name}</b>
                 <span className="text-xs text-muted-foreground">موجود {fa(x.onHand)} · در راه {fa(x.onOrder)} · نقطهٔ سفارش {fa(x.reorderPoint)}</span>

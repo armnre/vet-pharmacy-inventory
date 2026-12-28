@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Phases B–H through the real server functions on real PostgreSQL: suppliers, purchase-order
- * lifecycle, reorder suggestions, cold-chain alert, controlled-drug guard, API keys and scopes.
+ * lifecycle, reorder suggestions, notifications, API keys and scopes.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { suggestQty } from '../../src/lib/procurement.server';
@@ -26,7 +26,6 @@ describe.skipIf(!enabled)('phases B–H on PostgreSQL', async () => {
   const proc = await import('../../src/lib/procurement.functions');
   const comp = await import('../../src/lib/compliance.functions');
   const keys = await import('../../src/lib/apikeys.functions');
-  const admin = await import('../../src/lib/admin.functions');
   const { requireApiKey } = await import('../../src/lib/apikeys.server');
   const fn = (f: unknown) => f as Call;
   const tok: Record<string, string> = {};
@@ -64,20 +63,14 @@ describe.skipIf(!enabled)('phases B–H on PostgreSQL', async () => {
     await expect(fn(proc.savePurchaseOrder)({ data: { token: tok.keeper, id: po.id, supplierId: sup.id, locationId: loc, lines: [{ itemId, qty: 1, unitPrice: 0 }], note: '', expectedDate: '' } })).rejects.toThrow('پیش‌نویس');
   });
 
-  it('only admins flag a drug as controlled', async () => {
-    const base = { name: 'phB-drug', category: '', unit: '', minStock: 5, storage: '', withdrawalDays: 0, active: true, id: itemId };
-    await expect(fn(admin.saveItem)({ data: { token: tok.keeper, ...base, controlled: true } })).rejects.toThrow('فقط مدیر');
-    await fn(admin.saveItem)({ data: { token: tok.admin, ...base, controlled: true } });
-    const reg = await fn(comp.getControlledRegister)({ data: { token: tok.viewer } });
-    expect(reg).toHaveProperty('stock');
-  });
-
-  it('out-of-range fridge reading raises one notification', async () => {
-    expect((await fn(comp.addColdReading)({ data: { token: tok.keeper, loc, tempC: 5, note: '' } })).outOfRange).toBe(false);
-    expect((await fn(comp.addColdReading)({ data: { token: tok.keeper, loc, tempC: 11, note: 'در باز ماند' } })).outOfRange).toBe(true);
+  it('cold-chain and controlled-drug features are gone: no such endpoints remain', async () => {
+    expect(comp).not.toHaveProperty('addColdReading');
+    expect(comp).not.toHaveProperty('listColdReadings');
+    expect(comp).not.toHaveProperty('getControlledRegister');
+    // Notifications still work for the remaining alert kinds.
     const notes = await fn(comp.listNotifications)({ data: { token: tok.keeper } });
-    expect(notes.filter((n: any) => n.kind === 'cold').length).toBeGreaterThanOrEqual(1);
-    await fn(comp.markNotificationsRead)({ data: { token: tok.keeper, ids: [notes[0].id] } });
+    expect(Array.isArray(notes)).toBe(true);
+    expect(notes.filter((n: any) => n.kind === 'cold').length).toBe(0);
   });
 
   it('API keys: admin-only, shown once, scoped, revocable', async () => {

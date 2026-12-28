@@ -241,7 +241,9 @@ test('RBAC: branch user cannot open the import page or the invoice receipt form'
   await expect(page.getByText('به این بخش دسترسی ندارید.')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('heading', { name: 'ورود از فایل' })).toHaveCount(0);
   await page.goto('/receive?mode=invoice');
-  await expect(page.getByRole('heading', { name: 'ورود کالا' })).toBeVisible({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/goods-in/);
+  await expect(page.getByText('به این بخش دسترسی ندارید.')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'ورود کالا' })).toHaveCount(0);
   await expect(page.getByText('اقلام فاکتور')).toHaveCount(0);
   await expect(page.locator('#i-supplier')).toHaveCount(0);
 });

@@ -60,8 +60,6 @@ export type AppSettings = {
   labelShowBatch: boolean;
   labelShowExpiry: boolean;
   labelShowManual: boolean;
-  /** A5: print `<PUBLIC_BASE_URL>/q/<code>` in labels instead of the bare code. */
-  qrAsLink: boolean;
   videoMaxSec: number;
   videoKeepDays: number;
   /** C5: when true, «ثبت مصرف» is rejected without a video. */
@@ -93,7 +91,6 @@ export const SETTINGS_DEFAULTS: AppSettings = {
   labelShowBatch: true,
   labelShowExpiry: true,
   labelShowManual: true,
-  qrAsLink: false,
   videoMaxSec: 30,
   videoKeepDays: 90,
   videoRequired: false,
@@ -176,7 +173,6 @@ export const OP_NAMES: Record<string, string> = {
   login_otp_demo: 'ورود با کد دمو',
   login_password: 'ورود با رمز',
   purchase: 'خرید',
-  cold: 'زنجیرهٔ سرد',
 };
 
 /** One colour per operation type on the operations map. */

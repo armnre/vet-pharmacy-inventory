@@ -9,7 +9,7 @@ import { parseLines } from './procurement.server';
 import { dateTimeFa, daysUntil, fa, isoToJalali } from './jalali';
 
 /** Audit types that move goods; everything else (sign-ins, admin edits, settings) is the system log. */
-const GOODS_TYPES: Record<string, string> = { in: 'ورود', use: 'مصرف', send: 'ارسال', receive: 'دریافت', move: 'انتقال', dispose: 'معدوم‌سازی', count: 'انبارگردانی', recall: 'فراخوان', missing: 'مفقودی', box: 'جعبه', request: 'درخواست دارو', purchase: 'خرید', cold: 'زنجیرهٔ سرد' };
+const GOODS_TYPES: Record<string, string> = { in: 'ورود', use: 'مصرف', send: 'ارسال', receive: 'دریافت', move: 'انتقال', dispose: 'معدوم‌سازی', count: 'انبارگردانی', recall: 'فراخوان', missing: 'مفقودی', box: 'جعبه', request: 'درخواست دارو', purchase: 'خرید' };
 
 type Row = (string | number)[];
 
@@ -18,7 +18,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
   .validator(
     z.object({
       token: z.string(),
-      kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'cold', 'system', 'outflow', 'usage', 'requests', 'receives', 'supplierPurchases', 'stockByManufacturer']),
+      kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'system', 'outflow', 'usage', 'requests', 'receives', 'supplierPurchases', 'stockByManufacturer']),
       from: z.string().optional(),
       to: z.string().optional(),
       locationId: z.string().optional(),
@@ -99,7 +99,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
     } else if (data.kind === 'system') {
       if (me.role !== 'admin') throw new ZiteError('FORBIDDEN', 'لاگ سیستم فقط برای مدیر است');
       columns = ['زمان', 'نوع', 'شرح', 'کاربر'];
-      const LABELS: Record<string, string> = { admin: 'مدیریت', request: 'درخواست', purchase: 'خرید', cold: 'زنجیرهٔ سرد' };
+      const LABELS: Record<string, string> = { admin: 'مدیریت', request: 'درخواست', purchase: 'خرید' };
       const log = await fetchAll(offset => zite.auditLog.findAll({ sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset }));
       rows = log
         .filter(l => !GOODS_TYPES[l.type ?? ''] && inRange(l.createdAt))
@@ -225,10 +225,6 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
         byMk.set(key, g);
       }
       rows = [...byMk.values()].sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, 'fa')).map(g => [g.label, g.items.size, g.batches.size, g.total, g.usable]);
-    } else if (data.kind === 'cold') {
-      columns = ['زمان', 'محل', 'دما °C', 'وضعیت', 'کاربر', 'یادداشت'];
-      const rs = await fetchAll(offset => zite.coldReadings.findAll({ filters: { locationId: { in: locIds } }, sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset }));
-      rows = rs.filter(r => !data.from && !data.to ? true : inRange(r.createdAt)).map(r => [dateTimeFa(r.createdAt), L(r.locationId), r.tempC ?? 0, r.outOfRange ? 'خارج از محدوده' : 'مجاز', r.staffName ?? '', r.note ?? '']);
     } else {
       columns = ['شماره', 'زمان', 'محل', 'کاربر', 'وضعیت', 'مفقود', 'اصلاح محل'];
       const cs = await fetchAll(offset => zite.stockCounts.findAll({ sort: [{ field: 'createdAt', direction: 'desc' }], limit: 2000, offset }));

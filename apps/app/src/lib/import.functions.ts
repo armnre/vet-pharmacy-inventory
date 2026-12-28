@@ -19,8 +19,6 @@ const catalogRow = z.object({
   minStock: z.number().min(0).default(0),
   withdrawalDays: z.number().min(0).default(0),
   storage: z.string().max(200).default(''),
-  controlled: z.boolean().default(false),
-  coldChain: z.boolean().default(false),
 });
 
 /** B5: spreadsheet import of the drug catalog. Manufacturer (شرکت سازنده) and supplier (تامین‌کننده) are separate columns. */
@@ -80,7 +78,7 @@ export const importCatalog = publicFn({ method: 'POST', description: 'Imports or
       const unit = r.unit.trim();
       const storage = r.storage.trim();
       if (cur) {
-        const patch: { manufacturerId?: string; supplierId?: string; category?: string; unit?: string; storage?: string; minStock?: number; withdrawalDays?: number; controlled?: boolean; coldChain?: boolean } = {};
+        const patch: { manufacturerId?: string; supplierId?: string; category?: string; unit?: string; storage?: string; minStock?: number; withdrawalDays?: number } = {};
         if (makerId && cur.manufacturerId !== makerId) patch.manufacturerId = makerId;
         if (supId && cur.supplierId !== supId) patch.supplierId = supId;
         if (category && cur.category !== category) patch.category = category;
@@ -88,8 +86,6 @@ export const importCatalog = publicFn({ method: 'POST', description: 'Imports or
         if (storage && cur.storage !== storage) patch.storage = storage;
         if (r.minStock > 0 && cur.minStock !== r.minStock) patch.minStock = r.minStock;
         if (r.withdrawalDays > 0 && cur.withdrawalDays !== r.withdrawalDays) patch.withdrawalDays = r.withdrawalDays;
-        if (r.controlled && cur.controlled !== true) patch.controlled = true;
-        if (r.coldChain && cur.coldChain !== true) patch.coldChain = true;
         if (Object.keys(patch).length) {
           await zite.items.update({ id: cur.id, record: patch });
           updated++;
@@ -99,7 +95,7 @@ export const importCatalog = publicFn({ method: 'POST', description: 'Imports or
       const made = await zite.items.create({
         record: {
           name, manufacturerId: makerId, supplierId: supId, category, unit, storage, minStock: r.minStock, withdrawalDays: r.withdrawalDays,
-          controlled: r.controlled, coldChain: r.coldChain, active: true,
+          active: true,
         },
       });
       itemBy.set(fold(name), made);

@@ -63,12 +63,12 @@ function Stock() {
     const rows = (stock.data ?? []).flatMap(g =>
       g.batches.flatMap(b => b.packages.map(p => [p.serial, g.itemName, g.manufacturer || '—', g.category, b.batchNumber, b.supplier || '—', isoToJalali(b.expiryDate), STATUS_NAMES[p.status], showValue ? String(Math.round(g.value / Math.max(1, g.total))) : ''])),
     );
-    void exportXlsx(`موجودی-${locInfo.name}`, ['سریال', 'دارو', 'شرکت سازنده', 'دسته', 'بچ', 'تامین‌کننده', 'انقضا', 'وضعیت', ...(showValue ? ['ارزش (تومان)'] : [])], rows);
+    void exportXlsx(`انبارگردانی-${locInfo.name}`, ['سریال', 'دارو', 'شرکت سازنده', 'دسته', 'بچ', 'تامین‌کننده', 'انقضا', 'وضعیت', ...(showValue ? ['ارزش (تومان)'] : [])], rows);
   };
 
   return (
     <div>
-      <PageHeader icon={Boxes} title="موجودی" subtitle={`${locInfo.name} · به ترتیب انقضا (FEFO)`} />
+      <PageHeader icon={Boxes} title="انبارگردانی" subtitle={`${locInfo.name} · به ترتیب انقضا (FEFO)`} />
       {can('admin', 'keeper', 'branch') && (
         <Button onClick={() => start.mutate()} disabled={start.isPending || count.isLoading} className="mb-3 h-[52px] w-full rounded-2xl text-base">
           <ClipboardList className="h-5 w-5" /> شروع انبارگردانی در {locInfo.name}

@@ -3,10 +3,6 @@ import { getSettings } from './settings.server';
 import { daysUntil, isoPlusDays, todayIso } from './jalali';
 import { onHandByItem } from './procurement.server';
 
-export const COLD_MIN = 2;
-export const COLD_MAX = 8;
-export const isColdOutOfRange = (t: number) => t < COLD_MIN || t > COLD_MAX;
-
 type Note = { kind: string; severity: 'bad' | 'warn' | 'info'; title: string; body: string; dedupeKey: string; locationId?: string };
 
 /** Inserts notifications, skipping any whose dedupeKey already exists (one per alert per day). */

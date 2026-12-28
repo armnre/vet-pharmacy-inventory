@@ -3,7 +3,7 @@ import type { Role } from './constants';
 /** C12: the permission catalog behind the role builder. A custom role can never hold a permission outside its base pattern. */
 export type PermKey =
   | 'consume' | 'box-receive' | 'send' | 'receive-goods' | 'labels' | 'scan'
-  | 'stock-view' | 'cold-chain' | 'controlled' | 'items-manage' | 'import'
+  | 'stock-view' | 'items-manage' | 'import'
   | 'request' | 'requests-review' | 'purchasing' | 'invoices' | 'partners-view'
   | 'reports' | 'map-view' | 'notifications' | 'guide'
   | 'users-manage' | 'roles-manage' | 'locations-manage' | 'settings-manage' | 'geofences-manage' | 'api-keys-manage';
@@ -34,8 +34,6 @@ export const PERMISSION_GROUPS: { key: string; title: string; items: PermDef[] }
     title: 'موجودی و کالا',
     items: [
       { key: 'stock-view', title: 'مشاهده موجودی', base: ALL },
-      { key: 'cold-chain', title: 'ثبت دمای یخچال', base: ALL },
-      { key: 'controlled', title: 'داروهای تحت کنترل', base: STAFF },
       { key: 'items-manage', title: 'مدیریت داروها', base: MANAGERS },
       { key: 'import', title: 'ورود از فایل', base: MANAGERS },
     ],

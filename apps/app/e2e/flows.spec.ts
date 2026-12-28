@@ -43,7 +43,7 @@ test('dynamic role without consumption permission sees the reason, not the flow'
   test.skip(!TOKENS, 'DATABASE_URL (or E2E_TOKENS) not set');
   await signIn(page, TOKENS!.dynamic, false);
   await page.goto('/out?tab=use');
-  await expect(page.getByText(/اجازه‌ی ثبت مصرف ندارد/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('به این بخش دسترسی ندارید.')).toBeVisible({ timeout: 20_000 });
 });
 
 test('keeper: send-box stepper, goods receipt tabs and box receipt stepper', async ({ page }) => {
@@ -77,7 +77,7 @@ test('keeper: send-box stepper, goods receipt tabs and box receipt stepper', asy
 test('admin and viewer: stock page passes axe; viewer cannot open stepped flows', async ({ page }) => {
   test.skip(!TOKENS, 'DATABASE_URL (or E2E_TOKENS) not set');
   await axeBoth(page, TOKENS!.admin, '/stock', async () => {
-    await expect(page.getByRole('heading', { name: /موجودی/ }).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: /انبارگردانی/ }).first()).toBeVisible({ timeout: 20_000 });
   }, 'admin-stock');
   await signIn(page, TOKENS!.viewer, false);
   await page.goto('/out?tab=use');

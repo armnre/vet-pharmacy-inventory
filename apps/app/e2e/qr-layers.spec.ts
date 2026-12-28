@@ -347,14 +347,13 @@ test('labels from photos: 50×30, 70×40, A4, waybill; degraded; jsQR when wasm 
   }
 });
 
-// A5 — a label printed while «QR به‌صورت لینک» is on carries <PUBLIC_BASE_URL>/q/<code> and still opens the package.
+// Remove «QR به‌صورت لینک» — even with the legacy column true, labels print the short code; old /q/<code> labels still open.
 // eslint-disable-next-line no-empty-pattern -- this spec launches its own browser per scenario
-test('link-style QR label: prints /q/<code> and scanning it opens the package', async ({}, info) => {
+test('labels always carry the short code (legacy qrAsLink ignored); old /q/<code> labels still resolve', async ({}, info) => {
   test.skip(info.project.name !== 'mobile', 'launches its own browser once');
   test.skip(!process.env.PUBLIC_BASE_URL, 'requires the server and test to run with PUBLIC_BASE_URL (e.g. http://127.0.0.1:3000)');
   const cap = await getCaptured();
   const origin = new URL(base()).origin;
-  const publicBase = process.env.PUBLIC_BASE_URL!.replace(/\/+$/, '');
   const browser = await launch();
   try {
     const ctx = await standardContext(browser, origin);
@@ -381,9 +380,10 @@ test('link-style QR label: prints /q/<code> and scanning it opens the package', 
       await page.locator('input[type=file]').setInputFiles(file);
       // the wrapped link is accepted end-to-end by the server's QR verification
       await expect(page).toHaveURL(/\/scan\?code=/, { timeout: 25_000 });
-      expect(new URL(page.url()).searchParams.get('code')).toBe(`${publicBase}/q/${cap.pkg.qr}`);
+      // The printed payload stays the short signed code even though the legacy DB flag was set.
+      expect(new URL(page.url()).searchParams.get('code')).toBe(cap.pkg.qr);
       await expect(page.getByText(cap.itemName).first()).toBeVisible({ timeout: 15_000 });
-      console.log(`link QR: decoded ${publicBase}/q/${cap.pkg.qr} → ${cap.itemName}`);
+      console.log(`short QR: decoded ${cap.pkg.qr} → ${cap.itemName}`);
     } finally {
       await sql(`UPDATE "Settings" SET "qrAsLink" = false WHERE key = 'general'`);
     }

@@ -159,7 +159,6 @@ function SettingsPage() {
           {toggle('labelShowBatch', 'نمایش شمارهٔ بچ روی برچسب', 'شمارهٔ بچ در هر دو برچسب بسته و بچ چاپ می‌شود.')}
           {toggle('labelShowExpiry', 'نمایش تاریخ انقضا روی برچسب', 'تاریخ انقضای شمسی روی برچسب چاپ می‌شود.')}
           {toggle('labelShowManual', 'نمایش کد دستی روی برچسب', 'کد دستی کنار QR بسته چاپ می‌شود.')}
-          {toggle('qrAsLink', 'QR به‌صورت لینک', 'به‌جای کد کوتاه، نشانی کامل صفحهٔ اسکن چاپ می‌شود: PUBLIC_BASE_URL/q/<کد>. با دوربین معمولی گوشی هم باز می‌شود و کد داخل لینک همان کد امضاشده است. نیازمند تنظیم PUBLIC_BASE_URL روی سرور است؛ اگر خالی باشد کد کوتاه چاپ می‌شود.')}
           <LabelSizeHint w={form.labelWidthMm} h={form.labelHeightMm} columns={form.labelColumns} rows={form.labelRows} margin={form.labelMarginMm} qrMm={form.labelQrMm} fontPx={form.labelFontPx} />
         </Section>
 

@@ -15,7 +15,7 @@ const HELP = [
   ['ورود کالا', 'از «ورود کالا» دارو، بچ، انقضا و تعداد را ثبت کنید و برچسب‌های QR را چاپ کنید.'],
   ['مصرف و ارسال', 'در «ثبت مصرف» بسته‌ها را اسکن کنید. داروی منقضی یا فراخوان‌شده خودکار رد می‌شود.'],
   ['دریافت جعبه', 'QR جعبه را اسکن و بسته‌ها را یکی‌یکی یا یکجا تأیید کنید؛ کسری خودکار ثبت می‌شود.'],
-  ['انبارگردانی', 'از صفحه موجودی شروع کنید، همه بسته‌ها را اسکن کنید و مغایرت‌ها را بررسی و اعمال کنید.'],
+  ['انبارگردانی', 'از صفحه انبارگردانی شروع کنید، همه بسته‌ها را اسکن کنید و مغایرت‌ها را بررسی و اعمال کنید.'],
 ];
 
 export const Route = createFileRoute('/_app/more/')({ component: More });
@@ -29,7 +29,7 @@ function More() {
       <Profile />
       <div className="relative mt-5">
         <Search aria-hidden className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-        <input type="search" value={q} onChange={e => setQ(e.target.value)} aria-label="جستجوی صفحه‌ها" placeholder="جستجوی صفحه‌ها" className="h-12 w-full rounded-xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 bg-card pe-4 ps-12 text-[15px]" />
+        <input type="search" value={q} onChange={e => setQ(e.target.value)} aria-label="جستجوی صفحه‌ها" placeholder="جستجوی صفحه‌ها" className="h-[52px] w-full rounded-xl border border-input shadow-sm focus-visible:ring-2 focus-visible:ring-primary/30 bg-card pe-4 ps-12 text-[15px]" />
       </div>
       {q.trim() ? <Results user={user} q={q} /> : <Categories user={user} />}
       <Section title="حساب کاربری">
@@ -65,12 +65,12 @@ function Results({ user, q }: { user: NavUser; q: string }) {
 function Categories({ user }: { user: NavUser }) {
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   return (
-    <div className="mt-4 grid gap-3 lg:grid-cols-2 lg:items-start">
+    <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
       {menuFor(user).map(c => {
         const open = !closed[c.key];
         const id = `cat-${c.key}`;
         return (
-          <section key={c.key} className="rounded-2xl border border-border/80 bg-card shadow-sm">
+          <section key={c.key} className="min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
             <h2>
               <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setClosed(s => ({ ...s, [c.key]: !s[c.key] }))} className="flex min-h-16 w-full items-center gap-3 rounded-xl p-3 text-right">
                 <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/10">

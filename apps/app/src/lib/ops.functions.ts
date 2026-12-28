@@ -76,8 +76,6 @@ export const getCatalog = publicFn({ method: 'GET', description: 'Lists active d
       reorderPoint: i.reorderPoint ?? 0,
       reorderQty: i.reorderQty ?? 0,
       maxStock: i.maxStock ?? 0,
-      controlled: Boolean(i.controlled),
-      coldChain: Boolean(i.coldChain),
       supplierId: i.supplierId ?? '',
       manufacturerId: i.manufacturerId ?? '',
       form: i.form ?? '',
@@ -207,7 +205,7 @@ export const receiveGoods = publicFn({ method: 'POST', description: 'Registers i
       newItem: z
         .object({
           name: z.string().min(2), category: z.string(), unit: z.string(), minStock: z.number().min(0), withdrawalDays: z.number().min(0), storage: z.string(),
-          manufacturerId: z.string().optional(), supplierId: z.string().optional(), controlled: z.boolean().optional(), coldChain: z.boolean().optional(),
+          manufacturerId: z.string().optional(), supplierId: z.string().optional(),
           form: z.string().max(80).optional(), strength: z.string().max(80).optional(),
         })
         .optional(),

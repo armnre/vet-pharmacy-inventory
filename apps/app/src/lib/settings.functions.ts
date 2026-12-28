@@ -31,7 +31,6 @@ const settingsShape = z.object({
   labelShowBatch: z.boolean(),
   labelShowExpiry: z.boolean(),
   labelShowManual: z.boolean(),
-  qrAsLink: z.boolean(),
   videoMaxSec: z.number().int().min(5).max(60),
   videoKeepDays: z.number().int().min(7).max(3650),
   videoRequired: z.boolean(),
@@ -71,7 +70,6 @@ export const saveSystemSettings = publicFn({ method: 'POST', description: 'Saves
     if (before.labelFontPx !== next.labelFontPx) flags.push(`اندازهٔ قلم برچسب ${next.labelFontPx} پیکسل`);
     if (before.labelQrMm !== next.labelQrMm) flags.push(`اندازهٔ QR برچسب ${next.labelQrMm > 0 ? `${next.labelQrMm} میلی‌متر` : 'خودکار'}`);
     if (before.labelShowItem !== next.labelShowItem || before.labelShowManufacturer !== next.labelShowManufacturer || before.labelShowBatch !== next.labelShowBatch || before.labelShowExpiry !== next.labelShowExpiry || before.labelShowManual !== next.labelShowManual) flags.push(`فیلدهای برچسب تغییر کرد`);
-    if (before.qrAsLink !== next.qrAsLink) flags.push(`QR به‌صورت لینک ${next.qrAsLink ? 'روشن' : 'خاموش'}`);
     if (before.videoMaxSec !== next.videoMaxSec || before.videoKeepDays !== next.videoKeepDays) flags.push(`فیلم مصرف حداکثر ${next.videoMaxSec} ثانیه، نگهداری ${next.videoKeepDays} روز`);
     if (before.videoRequired !== next.videoRequired) flags.push(`فیلم مصرف ${next.videoRequired ? 'اجباری' : 'اختیاری'}`);
     if (before.archiveAfterDays !== next.archiveAfterDays) flags.push(`آرشیو پس از ${next.archiveAfterDays} روز`);

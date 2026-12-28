@@ -13,11 +13,15 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppGoodsInRouteImport } from './routes/_app/goods-in'
 import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppOutRouteImport } from './routes/_app/out'
 import { Route as AppReceiveRouteImport } from './routes/_app/receive'
+import { Route as AppRequestsRouteImport } from './routes/_app/requests'
 import { Route as AppScanRouteImport } from './routes/_app/scan'
+import { Route as AppSendRouteImport } from './routes/_app/send'
 import { Route as AppStockRouteImport } from './routes/_app/stock'
+import { Route as AppUseRouteImport } from './routes/_app/use'
 import { Route as QCodeRouteImport } from './routes/q.$code'
 import { Route as AppMoreIndexRouteImport } from './routes/_app/more/index'
 import { Route as AppMoreApiKeysRouteImport } from './routes/_app/more/api-keys'
@@ -63,6 +67,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppGoodsInRoute = AppGoodsInRouteImport.update({
+  id: '/goods-in',
+  path: '/goods-in',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMapRoute = AppMapRouteImport.update({
   id: '/map',
   path: '/map',
@@ -78,14 +87,29 @@ const AppReceiveRoute = AppReceiveRouteImport.update({
   path: '/receive',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRequestsRoute = AppRequestsRouteImport.update({
+  id: '/requests',
+  path: '/requests',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppScanRoute = AppScanRouteImport.update({
   id: '/scan',
   path: '/scan',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSendRoute = AppSendRouteImport.update({
+  id: '/send',
+  path: '/send',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppStockRoute = AppStockRouteImport.update({
   id: '/stock',
   path: '/stock',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUseRoute = AppUseRouteImport.update({
+  id: '/use',
+  path: '/use',
   getParentRoute: () => AppRoute,
 } as any)
 const QCodeRoute = QCodeRouteImport.update({
@@ -218,11 +242,15 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/admin': typeof AdminRoute
   '/login': typeof LoginRoute
+  '/goods-in': typeof AppGoodsInRoute
   '/map': typeof AppMapRoute
   '/out': typeof AppOutRoute
   '/receive': typeof AppReceiveRoute
+  '/requests': typeof AppRequestsRoute
   '/scan': typeof AppScanRoute
+  '/send': typeof AppSendRoute
   '/stock': typeof AppStockRoute
+  '/use': typeof AppUseRoute
   '/q/$code': typeof QCodeRoute
   '/more/api-keys': typeof AppMoreApiKeysRoute
   '/more/cold-chain': typeof AppMoreColdChainRoute
@@ -252,11 +280,15 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/login': typeof LoginRoute
+  '/goods-in': typeof AppGoodsInRoute
   '/map': typeof AppMapRoute
   '/out': typeof AppOutRoute
   '/receive': typeof AppReceiveRoute
+  '/requests': typeof AppRequestsRoute
   '/scan': typeof AppScanRoute
+  '/send': typeof AppSendRoute
   '/stock': typeof AppStockRoute
+  '/use': typeof AppUseRoute
   '/q/$code': typeof QCodeRoute
   '/': typeof AppIndexRoute
   '/more/api-keys': typeof AppMoreApiKeysRoute
@@ -289,11 +321,15 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/admin': typeof AdminRoute
   '/login': typeof LoginRoute
+  '/_app/goods-in': typeof AppGoodsInRoute
   '/_app/map': typeof AppMapRoute
   '/_app/out': typeof AppOutRoute
   '/_app/receive': typeof AppReceiveRoute
+  '/_app/requests': typeof AppRequestsRoute
   '/_app/scan': typeof AppScanRoute
+  '/_app/send': typeof AppSendRoute
   '/_app/stock': typeof AppStockRoute
+  '/_app/use': typeof AppUseRoute
   '/q/$code': typeof QCodeRoute
   '/_app/': typeof AppIndexRoute
   '/_app/more/api-keys': typeof AppMoreApiKeysRoute
@@ -327,11 +363,15 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/login'
+    | '/goods-in'
     | '/map'
     | '/out'
     | '/receive'
+    | '/requests'
     | '/scan'
+    | '/send'
     | '/stock'
+    | '/use'
     | '/q/$code'
     | '/more/api-keys'
     | '/more/cold-chain'
@@ -361,11 +401,15 @@ export interface FileRouteTypes {
   to:
     | '/admin'
     | '/login'
+    | '/goods-in'
     | '/map'
     | '/out'
     | '/receive'
+    | '/requests'
     | '/scan'
+    | '/send'
     | '/stock'
+    | '/use'
     | '/q/$code'
     | '/'
     | '/more/api-keys'
@@ -397,11 +441,15 @@ export interface FileRouteTypes {
     | '/_app'
     | '/admin'
     | '/login'
+    | '/_app/goods-in'
     | '/_app/map'
     | '/_app/out'
     | '/_app/receive'
+    | '/_app/requests'
     | '/_app/scan'
+    | '/_app/send'
     | '/_app/stock'
+    | '/_app/use'
     | '/q/$code'
     | '/_app/'
     | '/_app/more/api-keys'
@@ -471,6 +519,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/goods-in': {
+      id: '/_app/goods-in'
+      path: '/goods-in'
+      fullPath: '/goods-in'
+      preLoaderRoute: typeof AppGoodsInRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/map': {
       id: '/_app/map'
       path: '/map'
@@ -492,6 +547,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppReceiveRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/requests': {
+      id: '/_app/requests'
+      path: '/requests'
+      fullPath: '/requests'
+      preLoaderRoute: typeof AppRequestsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/scan': {
       id: '/_app/scan'
       path: '/scan'
@@ -499,11 +561,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppScanRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/send': {
+      id: '/_app/send'
+      path: '/send'
+      fullPath: '/send'
+      preLoaderRoute: typeof AppSendRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/stock': {
       id: '/_app/stock'
       path: '/stock'
       fullPath: '/stock'
       preLoaderRoute: typeof AppStockRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/use': {
+      id: '/_app/use'
+      path: '/use'
+      fullPath: '/use'
+      preLoaderRoute: typeof AppUseRouteImport
       parentRoute: typeof AppRoute
     }
     '/q/$code': {
@@ -685,11 +761,15 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppGoodsInRoute: typeof AppGoodsInRoute
   AppMapRoute: typeof AppMapRoute
   AppOutRoute: typeof AppOutRoute
   AppReceiveRoute: typeof AppReceiveRoute
+  AppRequestsRoute: typeof AppRequestsRoute
   AppScanRoute: typeof AppScanRoute
+  AppSendRoute: typeof AppSendRoute
   AppStockRoute: typeof AppStockRoute
+  AppUseRoute: typeof AppUseRoute
   AppIndexRoute: typeof AppIndexRoute
   AppMoreApiKeysRoute: typeof AppMoreApiKeysRoute
   AppMoreColdChainRoute: typeof AppMoreColdChainRoute
@@ -714,11 +794,15 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppGoodsInRoute: AppGoodsInRoute,
   AppMapRoute: AppMapRoute,
   AppOutRoute: AppOutRoute,
   AppReceiveRoute: AppReceiveRoute,
+  AppRequestsRoute: AppRequestsRoute,
   AppScanRoute: AppScanRoute,
+  AppSendRoute: AppSendRoute,
   AppStockRoute: AppStockRoute,
+  AppUseRoute: AppUseRoute,
   AppIndexRoute: AppIndexRoute,
   AppMoreApiKeysRoute: AppMoreApiKeysRoute,
   AppMoreColdChainRoute: AppMoreColdChainRoute,
@@ -759,11 +843,10 @@ export const routeTree = rootRouteImport
   ._addFileTypes<FileRouteTypes>()
 
 import type { getRouter } from './router.tsx'
-import type { startInstance } from '../.zite/start.ts'
+import type { createStart } from '@tanstack/react-start'
 declare module '@tanstack/react-start' {
   interface Register {
     ssr: true
     router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
   }
 }

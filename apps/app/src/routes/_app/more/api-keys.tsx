@@ -54,7 +54,7 @@ function ApiKeys() {
       <BackHeader title="کلیدهای API" subtitle="اتصال سامانه‌های دیگر با هدر Authorization: Bearer" />
       <Card className="mb-3">
         <Input className="h-[52px] rounded-2xl" placeholder="نام کلید (مثلاً حسابداری)" value={name} onChange={e => setName(e.target.value)} />
-        <div className="mt-2 space-y-1">{SCOPES.map(s => <button key={s.v} type="button" onClick={() => toggle(s.v)} className="flex min-h-11 w-full items-center gap-3 text-right text-sm"><Checkbox checked={scopes.includes(s.v)} />{s.l}</button>)}</div>
+        <div className="mt-2 space-y-1">{SCOPES.map(s => <button key={s.v} type="button" onClick={() => toggle(s.v)} className="flex min-h-[52px] w-full items-center gap-3 text-right text-sm"><Checkbox checked={scopes.includes(s.v)} label={s.l} />{s.l}</button>)}</div>
         <Button className="mt-2 h-12 w-full rounded-2xl" disabled={name.trim().length < 2 || !scopes.length || create.isPending} onClick={() => create.mutate()}><KeyRound className="h-4 w-4" /> ساخت کلید</Button>
         {shown && (
           <div className="mt-3 rounded-2xl bg-warning-soft p-3 text-sm">

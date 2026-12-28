@@ -124,7 +124,7 @@ export function InvoiceReceive() {
         newItem: ni
           ? {
               name: ni.name.trim(), category: ni.category, unit: ni.unit, storage: ni.storage, minStock: intOf(ni.minStock), withdrawalDays: intOf(ni.withdrawalDays),
-              manufacturerId: ni.manufacturerId, supplierId: ni.supplierId || undefined, controlled: ni.controlled, coldChain: ni.coldChain,
+              manufacturerId: ni.manufacturerId, supplierId: ni.supplierId || undefined,
               form: ni.form || undefined, strength: ni.strength || undefined,
             }
           : undefined,

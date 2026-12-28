@@ -19,11 +19,11 @@ import { Waybill } from './Waybill';
 const sel = 'h-[52px] w-full min-w-0 rounded-2xl border border-input bg-card px-3 shadow-sm';
 
 /** Method B: choose destination → scan packages into the draft waybill → send (no box re-scan) → print waybill. */
-export function SendTab() {
+export function SendTab({ initialDraftId }: { initialDraftId?: string }) {
   const { q } = useSession();
   const qc = useQueryClient();
   const data = useQuery({ queryKey: ['shipments', q.loc], queryFn: () => getShipping({ data: q }) });
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(initialDraftId ?? null);
   const [closing, setClosing] = useState(false);
   const [labels, setLabels] = useState(false);
   const [print, setPrint] = useState<{ id: string; reprint: boolean } | null>(null);

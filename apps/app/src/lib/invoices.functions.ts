@@ -32,7 +32,7 @@ export const scanInvoice = publicFn({ method: 'POST', description: 'Reads an inv
 
 const newItem = z.object({
   name: z.string().trim().min(2), category: z.string().max(80), unit: z.string().max(80), minStock: z.number().min(0), withdrawalDays: z.number().min(0), storage: z.string().max(200),
-  manufacturerId: z.string().trim().min(1, { error: 'شرکت سازنده را انتخاب کنید' }), supplierId: z.string().optional(), controlled: z.boolean().optional(), coldChain: z.boolean().optional(),
+  manufacturerId: z.string().trim().min(1, { error: 'شرکت سازنده را انتخاب کنید' }), supplierId: z.string().optional(),
   form: z.string().max(80).optional(), strength: z.string().max(80).optional(),
 });
 const line = z.object({

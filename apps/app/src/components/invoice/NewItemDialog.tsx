@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 import { Plus } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
-import { Switch } from '@project/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@project/components/ui/dialog';
 import { listManufacturers, listSuppliers, quickAddManufacturer } from '../../lib/procurement.functions';
 import { useSession } from '../../lib/session';
@@ -24,14 +23,12 @@ export type NewItemDraft = {
   minStock: string;
   withdrawalDays: string;
   storage: string;
-  controlled: boolean;
-  coldChain: boolean;
   supplierId: string;
 };
 
 export const emptyNewItemDraft = (supplierId = ''): NewItemDraft => ({
   name: '', manufacturerId: '', form: '', strength: '', category: '', unit: '', minStock: '', withdrawalDays: '', storage: '',
-  controlled: false, coldChain: false, supplierId,
+  supplierId,
 });
 
 /** A draft kept in localStorage may come from before the manufacturer field existed; fill the missing parts. */
@@ -140,8 +137,6 @@ export function NewItemDialog(props: {
           <option value="">بدون پیش‌فرض</option>
           {sups.data?.filter(s => s.active || s.id === d.supplierId).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
-        <label className="mt-2 flex min-h-12 items-center justify-between rounded-2xl border px-3 text-sm">تحت کنترل <Switch checked={d.controlled} onCheckedChange={v => set({ controlled: v })} /></label>
-        <label className="mt-2 flex min-h-12 items-center justify-between rounded-2xl border px-3 text-sm">نیازمند زنجیرهٔ سرد <Switch checked={d.coldChain} onCheckedChange={v => set({ coldChain: v })} /></label>
         <Button type="button" className="mt-3 h-[52px] w-full rounded-2xl text-base" onClick={save}>تأیید قلم جدید</Button>
       </DialogContent>
     </Dialog>

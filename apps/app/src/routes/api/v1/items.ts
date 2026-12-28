@@ -12,7 +12,7 @@ export const Route = createFileRoute('/api/v1/items')({
         const refused = await requireApiKey(request, 'items:read');
         if (refused) return refused;
         const { records } = await zite.items.findAll({ sort: [{ field: 'name', direction: 'asc' }], limit: 2000 });
-        const data = records.map(i => ({ id: i.id, name: i.name ?? '', category: i.category ?? '', unit: i.unit ?? '', minStock: i.minStock ?? 0, reorderPoint: i.reorderPoint ?? 0, withdrawalDays: i.withdrawalDays ?? 0, controlled: Boolean(i.controlled), coldChain: Boolean(i.coldChain), active: i.active !== false }));
+        const data = records.map(i => ({ id: i.id, name: i.name ?? '', category: i.category ?? '', unit: i.unit ?? '', minStock: i.minStock ?? 0, reorderPoint: i.reorderPoint ?? 0, withdrawalDays: i.withdrawalDays ?? 0, active: i.active !== false }));
         return Response.json({ data }, { headers: { 'cache-control': 'no-store' } });
       },
     },

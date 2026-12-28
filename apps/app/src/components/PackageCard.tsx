@@ -45,7 +45,7 @@ export function PackageCard({ data }: { data: Data }) {
   const reprintable = !['used', 'disposed'].includes(p.status) && can('admin', 'keeper');
 
   const nav = useNavigate();
-  const onUse = () => nav({ to: '/out', search: { tab: 'use', code: p.serial } });
+  const onUse = () => nav({ to: '/use', search: { code: p.serial } });
   return (
     <>
       <Card>
