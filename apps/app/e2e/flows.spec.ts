@@ -32,11 +32,12 @@ test('branch: consumption stepper (location → scan) and request stepper', asyn
   // geofence is off in the seed, so the location step clears itself and lands on scanning
   await expect(page.getByText('بسته‌های اسکن‌شده')).toBeVisible();
   await expect(page.getByRole('button', { name: 'ادامه' })).toBeDisabled();
-  await axeBoth(page, TOKENS!.branch, '/out?tab=requests', () => expectStepper(page, ['مقصد', 'داروها و تعداد', 'پیوست', 'ارسال']), 'branch-request');
-  await page.getByRole('button', { name: 'ادامه' }).click();
-  await expect(page.getByRole('combobox', { name: /دارو/ }).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: /افزودن داروی دیگر/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'ادامه' })).toBeDisabled();
+  await axeBoth(page, TOKENS!.branch, '/out?tab=requests', async () => {
+    await expect(page.getByText('هر درخواست برای یک دارو است؛ برای داروی دیگر درخواست جداگانه بفرستید.')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('combobox', { name: /^درخواست از/ })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: /^دارو/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /ارسال درخواست/ })).toBeDisabled();
+  }, 'branch-request');
 });
 
 test('dynamic role without consumption permission sees the reason, not the flow', async ({ page }) => {
@@ -68,7 +69,7 @@ test('keeper: send-box stepper, goods receipt tabs and box receipt stepper', asy
   await expect(page.getByPlaceholder('OX-2291')).toHaveValue('E2E-777');
   await page.getByPlaceholder('OX-2291').fill('');
 
-  await axeBoth(page, TOKENS!.keeper, '/receive?mode=box', () => expectStepper(page, ['باز کردن جعبه', 'اسکن بسته‌ها', 'تأیید یا مغایرت']), 'keeper-receive-box');
+  await axeBoth(page, TOKENS!.keeper, '/receive?mode=box', () => expectStepper(page, ['باز کردن جعبه', 'بررسی محتویات', 'تأیید دریافت']), 'keeper-receive-box');
   await axeBoth(page, TOKENS!.keeper, '/receive?mode=invoice', async () => {
     await expect(page.getByRole('heading', { name: 'ورود کالا' })).toBeVisible({ timeout: 20_000 });
   }, 'keeper-receive-invoice');

@@ -22,7 +22,6 @@ describe.skipIf(!enabled)('section C sweep — reports, role snapshots and reque
   let branch = '';
   let itemId = '';
   let itemName = '';
-  let item2Id = '';
   const tok: Record<string, string> = {};
   const box = { id: '', no: 0, p1: 0, p2: 0 };
   const reqIds: { rej: string; cancel: string } = { rej: '', cancel: '' };
@@ -42,7 +41,6 @@ describe.skipIf(!enabled)('section C sweep — reports, role snapshots and reque
     branch = (await zite.locations.create({ record: { name: `${tag}-branch`, kind: 'branch', parentId: null, isCentral: false, active: true } as any })).id;
     itemName = `${tag}-دارو`;
     itemId = (await zite.items.create({ record: { name: itemName, category: '', unit: '', minStock: 0, storage: '', withdrawalDays: 0, active: true } as any })).id;
-    item2Id = (await zite.items.create({ record: { name: `${tag}-دارو۲`, category: '', unit: '', minStock: 0, storage: '', withdrawalDays: 0, active: true } as any })).id;
     await session('admin', 'admin', 'admin', [central]);
     await session('keeper', 'keeper', 'keeper', [central]);
     await session('branch', 'branch', 'branch', [branch]);
@@ -104,8 +102,8 @@ describe.skipIf(!enabled)('section C sweep — reports, role snapshots and reque
   });
 
   it('C9 / C15: a rejected request keeps the reason and notifies the requester; the requester can cancel a pending one; both reach the report', async () => {
-    const r1 = await fn(req.createRequest)({ data: { token: tok.branch, loc: branch, toLocationId: central, lines: [{ itemId, quantity: 2 }, { itemId: item2Id, quantity: 1 }], note: 'چندقلمی' } });
-    expect(r1.nos).toHaveLength(2);
+    const r1 = await fn(req.createRequest)({ data: { token: tok.branch, loc: branch, toLocationId: central, itemId, quantity: 2, note: 'درخواست' } });
+    expect(r1.nos).toHaveLength(1);
     const first = await zite.requests.findOne({ filters: { requestNo: r1.nos[0] } });
     reqIds.rej = first!.id;
     await expect(fn(req.decideRequest)({ data: { token: tok.keeper, loc: central, requestId: reqIds.rej, decision: 'reject' } })).rejects.toThrow(/علت رد/);

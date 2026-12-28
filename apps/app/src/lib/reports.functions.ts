@@ -146,7 +146,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
         .filter(b => !data.from && !data.to ? true : inRange(b.sentAt ?? b.createdAt))
         .map(b => {
           const ps = pk.filter(p => p.shipmentId === b.id);
-          return [boxCodeOf(b.boxNo), L(b.fromLocationId), L(b.toLocationId), SHIP_STATUS[b.status ?? ''] ?? '', dateTimeFa(b.sentAt), dateTimeFa(b.receivedAt), b.receiveMode === 'all' ? 'کلی' : b.receiveMode === 'single' ? 'تکی' : '', ps.length, ps.filter(p => p.status === 'missing').length, b.senderName ? `${b.senderName} (${b.senderRole ?? ''})` : '', b.receiverName ? `${b.receiverName} (${b.receiverRole ?? ''})` : ''];
+          return [boxCodeOf(b.boxNo), L(b.fromLocationId), L(b.toLocationId), SHIP_STATUS[b.status ?? ''] ?? '', dateTimeFa(b.sentAt), dateTimeFa(b.receivedAt), b.receiveMode === 'all' ? 'کلی' : b.receiveMode === 'single' ? 'تکی' : b.receiveMode === 'mark' ? (b.status === 'partial' ? 'کلی با مغایرت' : 'کلی') : '', ps.length, ps.filter(p => p.status === 'missing').length, b.senderName ? `${b.senderName} (${b.senderRole ?? ''})` : '', b.receiverName ? `${b.receiverName} (${b.receiverRole ?? ''})` : ''];
         });
     } else if (data.kind === 'receives') {
       columns = ['زمان دریافت', 'جعبه', 'مبدا', 'مقصد', 'وضعیت', 'نوع دریافت', 'بسته‌ها', 'دریافت‌شده', 'مفقود', 'سریال‌های مفقود', 'فرستنده', 'دریافت‌کننده'];
@@ -159,7 +159,7 @@ export const getReport = publicFn({ method: 'GET', description: 'Builds one of t
         .map(b => {
           const ps = pk.filter(p => p.shipmentId === b.id && itemOk(p.itemId ?? undefined));
           const miss = ps.filter(p => p.status === 'missing');
-          return [dateTimeFa(b.receivedAt), boxCodeOf(b.boxNo), L(b.fromLocationId), L(b.toLocationId), SHIP_STATUS[b.status ?? ''] ?? '', b.receiveMode === 'all' ? 'کلی' : b.receiveMode === 'single' ? 'تکی' : '', ps.length, ps.length - miss.length, miss.length, miss.map(p => serialOf(p.serialNo)).join('، '), b.senderName ? `${b.senderName} (${b.senderRole ?? ''})` : '', b.receiverName ? `${b.receiverName} (${b.receiverRole ?? ''})` : ''] as Row;
+          return [dateTimeFa(b.receivedAt), boxCodeOf(b.boxNo), L(b.fromLocationId), L(b.toLocationId), SHIP_STATUS[b.status ?? ''] ?? '', b.receiveMode === 'all' ? 'کلی' : b.receiveMode === 'single' ? 'تکی' : b.receiveMode === 'mark' ? (b.status === 'partial' ? 'کلی با مغایرت' : 'کلی') : '', ps.length, ps.length - miss.length, miss.length, miss.map(p => serialOf(p.serialNo)).join('، '), b.senderName ? `${b.senderName} (${b.senderRole ?? ''})` : '', b.receiverName ? `${b.receiverName} (${b.receiverRole ?? ''})` : ''] as Row;
         })
         .filter(r => !data.itemId || Number(r[6]) > 0);
     } else if (data.kind === 'requests') {

@@ -80,27 +80,82 @@ describe.skipIf(!enabled)('drug request flow on PostgreSQL', async () => {
     expect(after.find((x: any) => x.id === idb).status).toBe('cancel');
   });
 
-  it('multi-drug request: one record per drug, shared group, merged duplicates, shared prescription, independent decisions', async () => {
+  it('single-drug only: a second drug is rejected, duplicate lines merge into one request, a drug is required', async () => {
     const item2 = (await zite.items.create({ record: { name: 'rq-drug-2', category: '', unit: '', minStock: 0, storage: '', withdrawalDays: 0, active: true } as any })).id;
-    const c = await fn(rq.createRequest)({ data: { token: branchUser, loc: branch, toLocationId: central, lines: [{ itemId, quantity: 2 }, { itemId: item2, quantity: 3 }, { itemId, quantity: 1 }], files: [{ name: 'p.png', data: PNG }] } });
-    expect(c.nos).toHaveLength(2);
+    await expect(fn(rq.createRequest)({ data: { token: branchUser, loc: branch, toLocationId: central, lines: [{ itemId, quantity: 2 }, { itemId: item2, quantity: 3 }] } })).rejects.toThrow(/یک دارو/);
+    const c = await fn(rq.createRequest)({ data: { token: branchUser, loc: branch, toLocationId: central, lines: [{ itemId, quantity: 2 }, { itemId, quantity: 1 }], files: [{ name: 'p.png', data: PNG }] } });
+    expect(c.nos).toHaveLength(1);
     const inc = (await fn(rq.getRequests)({ data: { token: keeper, loc: central } })).incoming.filter((x: any) => c.nos.includes(x.no));
-    expect(inc).toHaveLength(2);
-    expect(new Set(inc.map((x: any) => x.groupId)).size).toBe(1);
-    expect(inc[0].groupId).toBeTruthy();
-    expect(inc.find((x: any) => x.itemId === itemId).quantity).toBe(3);
-    for (const r of inc) {
-      const files = await fn(rq.listRequestFiles)({ data: { token: keeper, loc: central, requestId: r.id } });
-      expect(files).toHaveLength(1);
-      expect((await fn(rq.getRequestFile)({ data: { token: keeper, loc: central, requestId: r.id, fileId: files[0].id } })).data).toBe(PNG);
-    }
-    const a = inc.find((x: any) => x.itemId === itemId), b = inc.find((x: any) => x.itemId === item2);
-    await fn(rq.decideRequest)({ data: { token: keeper, loc: central, requestId: a.id, decision: 'approve', approvedQty: 1 } });
-    await fn(rq.decideRequest)({ data: { token: keeper, loc: central, requestId: b.id, decision: 'reject', note: 'نداریم' } });
+    expect(inc).toHaveLength(1);
+    expect(inc[0]).toMatchObject({ itemId, quantity: 3, groupId: '' });
+    const files = await fn(rq.listRequestFiles)({ data: { token: keeper, loc: central, requestId: inc[0].id } });
+    expect(files).toHaveLength(1);
+    expect((await fn(rq.getRequestFile)({ data: { token: keeper, loc: central, requestId: inc[0].id, fileId: files[0].id } })).data).toBe(PNG);
+    await fn(rq.decideRequest)({ data: { token: keeper, loc: central, requestId: inc[0].id, decision: 'approve', approvedQty: 1 } });
     const after = (await fn(rq.getRequests)({ data: { token: branchUser, loc: branch } })).mine;
-    expect(after.find((x: any) => x.id === a.id)).toMatchObject({ status: 'ok', approvedQty: 1, partial: true });
-    expect(after.find((x: any) => x.id === b.id).status).toBe('rej');
-    await expect(fn(rq.createRequest)({ data: { token: branchUser, loc: branch, toLocationId: central, lines: [] } })).rejects.toThrow(/حداقل/);
+    expect(after.find((x: any) => x.id === inc[0].id)).toMatchObject({ status: 'ok', approvedQty: 1, partial: true });
+    await expect(fn(rq.createRequest)({ data: { token: branchUser, loc: branch, toLocationId: central, lines: [] } })).rejects.toThrow(/دارو/);
+    await expect(fn(rq.createRequest)({ data: { token: branchUser, loc: branch, toLocationId: central, lines: [{ itemId: '', quantity: 1 }] } })).rejects.toThrow(/دارو/);
+  });
+
+  it('prepare approves a new request, owns its box, and manual/request boxes for one destination coexist', async () => {
+    const ship = await import('../../src/lib/shipping.functions');
+    const manual = await fn(ship.createShipment)({ data: { token: keeper, loc: central, to: branch } });
+    const mk = async (quantity: number) => {
+      const c = await fn(rq.createRequest)({ data: { token: branchUser, loc: branch, toLocationId: central, itemId, quantity } });
+      return (await fn(rq.getRequests)({ data: { token: branchUser, loc: branch } })).mine.find((x: any) => x.no === c.no).id;
+    };
+    const id = await mk(2);
+    const p1 = await fn(rq.prepareRequest)({ data: { token: keeper, loc: central, requestId: id } });
+    expect(p1.boxId).toBeTruthy();
+    expect(p1.boxId).not.toBe(manual.id);
+    // preparing the same request again reuses its own box
+    expect((await fn(rq.prepareRequest)({ data: { token: keeper, loc: central, requestId: id } })).boxId).toBe(p1.boxId);
+    const r = (await fn(rq.getRequests)({ data: { token: branchUser, loc: branch } })).mine.find((x: any) => x.id === id);
+    expect(r).toMatchObject({ status: 'prep', approvedQty: 2, boxId: p1.boxId, decidedBy: 'rq-keeper' });
+    // manual createShipment still returns the manual draft, never the request's box
+    expect((await fn(ship.createShipment)({ data: { token: keeper, loc: central, to: branch } })).id).toBe(manual.id);
+    // a second request while the first box is still open gets its own box
+    const id2 = await mk(1);
+    const p3 = await fn(rq.prepareRequest)({ data: { token: keeper, loc: central, requestId: id2 } });
+    expect(p3.boxId).not.toBe(p1.boxId);
+    const open = await zite.shipments.findAll({ filters: { fromLocationId: central, toLocationId: branch, status: 'pack' }, limit: 20 });
+    expect(open.records.map(s => s.id)).toEqual(expect.arrayContaining([manual.id, p1.boxId, p3.boxId]));
+    // a rejected request cannot be prepared
+    const id3 = await mk(1);
+    await fn(rq.decideRequest)({ data: { token: keeper, loc: central, requestId: id3, decision: 'reject', note: 'نداریم' } });
+    await expect(fn(rq.prepareRequest)({ data: { token: keeper, loc: central, requestId: id3 } })).rejects.toThrow(/رد یا لغو/);
+  });
+
+  it('box receipt defaults to accepting everything; only explicitly marked packages become missing', async () => {
+    const ship = await import('../../src/lib/shipping.functions');
+    const src = (await zite.locations.create({ record: { name: 'rq-src', kind: 'warehouse', parentId: null, isCentral: false, active: true } as any })).id;
+    const dst = (await zite.locations.create({ record: { name: 'rq-dst', kind: 'branch', parentId: null, isCentral: false, active: true } as any })).id;
+    const srcTok = await session('keeper', [src]);
+    const dstTok = await session('branch', [dst]);
+    const mkPkg = async () => zite.packages.create({ record: { itemId, batchId: null, batchNumber: 'rq-b', expiryDate: '2031-01-01', locationId: src, status: 'active', recallFlag: false } as any });
+    const sendBox = async (pkgs: Awaited<ReturnType<typeof mkPkg>>[]) => {
+      const b = await fn(ship.createShipment)({ data: { token: srcTok, loc: src, to: dst } });
+      for (const p of pkgs) await fn(ship.addToShipment)({ data: { token: srcTok, loc: src, shipmentId: b.id, code: `P-${p.serialNo}` } });
+      await fn(ship.sendShipment)({ data: { token: srcTok, loc: src, shipmentId: b.id } });
+      return b.id as string;
+    };
+    // one marked package: the other two are accepted by default
+    const a = await mkPkg(), b = await mkPkg(), c = await mkPkg();
+    const box1 = await sendBox([a, b, c]);
+    await expect(fn(ship.receiveShipment)({ data: { token: dstTok, loc: dst, shipmentId: box1, mode: 'mark', missingIds: ['not-in-box'] } })).rejects.toThrow(/مغایرت/);
+    expect((await fn(ship.receiveShipment)({ data: { token: dstTok, loc: dst, shipmentId: box1, mode: 'mark', missingIds: [c.id] } })).missing).toBe(1);
+    expect(await zite.packages.findOne({ id: a.id })).toMatchObject({ status: 'active', locationId: dst });
+    expect(await zite.packages.findOne({ id: b.id })).toMatchObject({ status: 'active', locationId: dst });
+    expect(await zite.packages.findOne({ id: c.id })).toMatchObject({ status: 'missing', locationId: dst });
+    expect(await zite.shipments.findOne({ id: box1 })).toMatchObject({ status: 'partial', receiveMode: 'mark' });
+    // no marks at all: everything is accepted
+    const d = await mkPkg(), e = await mkPkg();
+    const box2 = await sendBox([d, e]);
+    expect((await fn(ship.receiveShipment)({ data: { token: dstTok, loc: dst, shipmentId: box2, mode: 'mark', missingIds: [] } })).missing).toBe(0);
+    expect(await zite.packages.findOne({ id: d.id })).toMatchObject({ status: 'active', locationId: dst });
+    expect(await zite.packages.findOne({ id: e.id })).toMatchObject({ status: 'active', locationId: dst });
+    expect(await zite.shipments.findOne({ id: box2 })).toMatchObject({ status: 'done', receiveMode: 'mark' });
   });
 
   it('reviewer can both lower and raise the quantity', async () => {

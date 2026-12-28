@@ -23,7 +23,7 @@ function ReceivePage() {
   return (
     <RoleGate roles={['admin', 'keeper', 'branch']} perm="box-receive">
       <div>
-        <PageHeader icon={PackageCheck} title="دریافت جعبه" subtitle="جعبه‌های ارسالی به این محل را باز کنید و تأیید یا مغایرت ثبت کنید" />
+        <PageHeader icon={PackageCheck} title="دریافت جعبه" subtitle="همهٔ اقلام سالم فرض می‌شود؛ فقط اقلام کم را به‌عنوان مغایرت علامت بزنید" />
         <InboundTab />
       </div>
     </RoleGate>

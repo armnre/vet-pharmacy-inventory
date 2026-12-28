@@ -54,6 +54,11 @@ function GoodsIn() {
       <div className="no-print">
         <PageHeader icon={PackagePlus} title="ورود کالا" subtitle={`ثبت بسته‌های جدید در ${locInfo.name}`} />
         <Segmented<Mode> value={mode} onChange={m => nav({ search: { mode: m } })} options={options} />
+        <p className="mb-3 mt-2 rounded-2xl bg-muted/60 p-3 text-xs leading-5 text-muted-foreground">
+          {mode === 'invoice'
+            ? 'با فاکتور: چند قلم از یک فاکتور خرید را یکجا ثبت کنید؛ جمع مبلغ، تخفیف و مالیات حساب می‌شود و برای هر بچ برچسب QR ساخته می‌شود.'
+            : 'تک‌قلم: یک دارو و یک بچ را سریع ثبت کنید؛ مناسب ورودهای جزئی یا بدون فاکتور.'}
+        </p>
       </div>
       {mode === 'invoice' ? <InvoiceReceive /> : <SingleReceive />}
     </div>
@@ -149,8 +154,14 @@ function SingleReceive() {
 
   return (
     <div>
-      <div className="no-print space-y-1.5 rounded-3xl border border-border/60 bg-card p-4 shadow-sm sm:p-6">
-        <p className="text-caption text-muted-foreground">پیش‌نویس این فرم در همین مرورگر نگه داشته می‌شود.</p>
+      <div className="no-print space-y-3 rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:p-6">
+        <div className="flex items-start gap-2">
+          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">۱</span>
+          <div>
+            <h2 className="font-bold leading-7">مشخصات دارو و بچ</h2>
+            <p className="text-caption text-muted-foreground">پیش‌نویس این فرم در همین مرورگر نگه داشته می‌شود.</p>
+          </div>
+        </div>
         {label('دارو', 'r-item')}
         <select
           id="r-item"
@@ -191,9 +202,22 @@ function SingleReceive() {
             <Factory className="h-4 w-4 shrink-0" aria-hidden /> شرکت سازنده: {selMaker || 'تعیین نشده (از کاتالوگ داروها تنظیم کنید)'}
           </p>
         ) : null}
-        {label('شماره بچ', 'r-batch')}
-        <Input id="r-batch" dir="ltr" className={`${field} text-left font-mono uppercase`} value={batch} onChange={e => setBatch(e.target.value)} placeholder="OX-2291" />
-        {err('batchNumber')}
+        <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+          <div>
+            {label('شماره بچ', 'r-batch')}
+            <Input id="r-batch" dir="ltr" className={`${field} text-left font-mono uppercase`} value={batch} onChange={e => setBatch(e.target.value)} placeholder="OX-2291" />
+            {err('batchNumber')}
+          </div>
+          <div>
+            {label('تعداد بسته', 'r-count')}
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" className="h-[52px] w-[52px] shrink-0 rounded-2xl p-0 text-lg" aria-label="کاهش تعداد" onClick={() => setCount(String(Math.max(1, num(count) - 1)))}>−</Button>
+              <Input id="r-count" className={`${field} min-w-0 flex-1 text-center text-lg font-bold`} inputMode="numeric" value={count} onChange={e => setCount(e.target.value)} />
+              <Button type="button" variant="outline" className="h-[52px] w-[52px] shrink-0 rounded-2xl p-0 text-lg" aria-label="افزایش تعداد" onClick={() => setCount(String(Math.min(500, num(count) + 1)))}>+</Button>
+            </div>
+            {err('count')}
+          </div>
+        </div>
         {label('تاریخ انقضا (شمسی)')}
         <JalaliPicker value={date} onChange={setDate} years={Array.from({ length: 9 }, (_, k) => today[0] + k)} />
         {err('date')}
@@ -215,10 +239,7 @@ function SingleReceive() {
             </Button>
           </div>
         )}
-        {label('تعداد بسته', 'r-count')}
-        <Input id="r-count" className={field} inputMode="numeric" value={count} onChange={e => setCount(e.target.value)} />
-        {err('count')}
-        <Button onClick={submit} disabled={save.isPending} className="mt-4 h-[52px] w-full rounded-2xl text-base">
+        <Button onClick={submit} disabled={save.isPending} className="h-[56px] w-full rounded-2xl text-base shadow-sm">
           <QrCode className="h-5 w-5" /> {save.isPending ? 'در حال ثبت…' : 'ثبت ورود و ساخت QR'}
         </Button>
       </div>
