@@ -11,6 +11,13 @@
 - **تست‌ها:** `tests/unit/permissions.test.ts`، `nav.test.ts`، `qr-link.test.ts`، `tests/api/phases-b-h.test.ts`، `manufacturer-supplier.test.ts`، `role-builder.test.ts` و `e2e/roles.spec.ts`، `flows.spec.ts`، `qr-layers.spec.ts`، `manufacturer-supplier.spec.ts` به‌روزرسانی شدند. `vitest` کامل ۲۹ فایل / ۲۰۸ تست روی PG 18.7 و 14.25 سبز؛ `build:node` و `lint` بدون خطا؛ Playwright روی build تولید پشت CSP (نقش‌ها، جریان‌ها، جریان‌های کاری، بخش C، لیبل قدیمی QR، سازنده/تامین‌کننده) سبز.
 - **مهاجرت:** ندارد (ساختار دیتابیس تغییری نکرد؛ شمارهٔ بعدی `020` است).
 
+## مگاپرامپت ۵ — U0: ممیزی UX و خط پایه — ۱۴۰۵/۱۰/۰۷
+- `docs/ux/AUDIT-UX.md` (جدید): روش و محیط، ۶ جدول خروجی خودکار (خلاصهٔ نقش‌ها، ماتریس نقش×مسیر، سنگین‌ترین صفحه‌ها، axe، pageerror، شمارش ضربه)، ۱۱ یافتهٔ اکتشافی با شدت/اولویت و محدودیت‌ها.
+- `docs/ux/CHANGELOG-UX.md` (جدید): از این پس هر PR رابط کاربری، قبل/بعد و ضربه را اینجا ثبت می‌کند.
+- `e2e-ux/ux-audit.spec.ts` + `playwright.ux.config.ts` (جدید): ممیزی خودکار ۷ نقش × (۲۷ مسیر + `/login`) × ۲ ویوپورت (۳۹۰×۸۴۴ و ۱۴۴۰×۹۰۰) روی build تولید پشت CSP؛ خروجی در `docs/ux/audit/`: `metrics.json`، `taps.json` و ۳۲۶ اسکرین‌شات JPEG تمام‌صفحه.
+- یافته‌های خط پایه: `/more` موبایل ۱۵۴px سرریز افقی؛ ۱۳۲ صفحهٔ «به این بخش دسترسی ندارید»؛ تخلف axe در `/more/api-keys` و `/more/notifications`؛ ۲۷۳ هدف لمسی < ۵۲px برای مدیر در موبایل؛ صفحه‌های بسیار بلند `/more/settings` (۵۰۶۵px) و `/more/guide`؛ ثبت حضور `N/A`؛ پوشش ضربهٔ کارهای اصلی ۱–۲ به‌جز «ورود کالا» و «دریافت جعبه» از «بیشتر» (۲).
+- بدون تغییر در کد محصول؛ فقط ابزار ممیزی و مستندات.
+
 ## مگاپرامپت ۵ — PR-3d: جاروی باقی‌ماندهٔ بخش C (C3، C4، C8–C11، C14، C15، C17) + راهنمای پذیرش کارفرما — ۱۴۰۵/۱۰/۰۶
 - مهاجرت `019_one_open_draft_per_destination.sql`: ایندکس یکتای `Shipments_one_open_box` از `("fromLocationId")` به `("fromLocationId","toLocationId") WHERE "status" = 'pack'` تغییر کرد تا چند پیش‌نویس باز برای مقصدهای مختلف هم‌زمان ممکن باشد (رفع خطای `duplicate key` در «شروع اسکن بسته‌ها» برای مقصد دوم)؛ `createShipment` برای همان مقصد همان پیش‌نویس باز را برمی‌گرداند.
 - `standalone/platform/db/postgres.ts`: `pool.on('error', …)` اضافه شد تا قطع اتصال بی‌کار توسط PostgreSQL (reset/restart) سرور را با unhandled error خارج نکند.
