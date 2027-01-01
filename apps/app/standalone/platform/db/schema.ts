@@ -581,8 +581,8 @@ export type AttendanceHolidaysRecordType = { id: string; date?: string; title?: 
 export type AttendanceHolidaysRecordInput = { date?: string | null; title?: string | null; active?: string | boolean | null };
 export type StaffDevicesRecordType = { id: string; staffId?: string; deviceHash?: string; firstSeenAt?: string; lastSeenAt?: string; approved?: boolean; note?: string };
 export type StaffDevicesRecordInput = { staffId?: string | null; deviceHash?: string | null; firstSeenAt?: string | Date | null; lastSeenAt?: string | Date | null; approved?: string | boolean | null; note?: string | null };
-export type AttendanceProofsRecordType = { id: string; eventId?: string; staffId?: string; kind?: string; mimeType?: string; size?: number; durationSec?: number; data?: string; createdAt?: string };
-export type AttendanceProofsRecordInput = { eventId?: string | null; staffId?: string | null; kind?: string | null; mimeType?: string | null; size?: string | number | null; durationSec?: string | number | null; data?: string | null };
+export type AttendanceProofsRecordType = { id: string; eventId?: string; staffId?: string; kind?: string; mimeType?: string; size?: number; durationSec?: number; data?: string; storage?: string; path?: string; sha256?: string; purgedAt?: string; createdAt?: string };
+export type AttendanceProofsRecordInput = { eventId?: string | null; staffId?: string | null; kind?: string | null; mimeType?: string | null; size?: string | number | null; durationSec?: string | number | null; data?: string | null; storage?: string | null; path?: string | null; sha256?: string | null; purgedAt?: string | Date | null };
 
 export type ColumnKind = 'text' | 'number' | 'boolean' | 'serial' | 'created';
 
@@ -594,8 +594,8 @@ export type RolesRecordType = { id: string; name?: string; baseRole?: string; ge
 export type RolesRecordInput = { name?: string | null; baseRole?: string | null; geoRequired?: string | boolean | null; canRequest?: string | boolean | null; canConsume?: string | boolean | null; description?: string | null; active?: string | boolean | null; permissions?: string | null; locationIds?: string | null; attendanceTracked?: string | boolean | null; deletedAt?: string | Date | null };
 export type UsagesRecordType = { id: string; summary?: string; locationId?: string; staffId?: string; staffName?: string; roleTitle?: string; consumer?: string; reason?: string; usedFor?: string; packageCount?: number; packageIds?: string; note?: string; hasVideo?: boolean; insideFlag?: boolean; auditLogId?: string; createdAt?: string };
 export type UsagesRecordInput = { summary?: string | null; locationId?: string | null; staffId?: string | null; staffName?: string | null; roleTitle?: string | null; consumer?: string | null; reason?: string | null; usedFor?: string | null; packageCount?: string | number | null; packageIds?: string | null; note?: string | null; hasVideo?: string | boolean | null; insideFlag?: string | boolean | null; auditLogId?: string | null };
-export type UsageVideosRecordType = { id: string; usageId?: string; name?: string; mimeType?: string; size?: number; durationSec?: number; data?: string; createdAt?: string };
-export type UsageVideosRecordInput = { usageId?: string | null; name?: string | null; mimeType?: string | null; size?: string | number | null; durationSec?: string | number | null; data?: string | null };
+export type UsageVideosRecordType = { id: string; usageId?: string; name?: string; mimeType?: string; size?: number; durationSec?: number; data?: string; storage?: string; path?: string; sha256?: string; purgedAt?: string; createdAt?: string };
+export type UsageVideosRecordInput = { usageId?: string | null; name?: string | null; mimeType?: string | null; size?: string | number | null; durationSec?: string | number | null; data?: string | null; storage?: string | null; path?: string | null; sha256?: string | null; purgedAt?: string | Date | null };
 export type AuditLogArchiveRecordType = { id: string; originalId?: string; summary?: string; type?: string; locationId?: string; toLocationId?: string; staffId?: string; staffName?: string; packageCount?: number; originalCreatedAt?: string; archivedAt?: string };
 export type AuditLogArchiveRecordInput = { originalId?: string | null; summary?: string | null; type?: string | null; locationId?: string | null; toLocationId?: string | null; staffId?: string | null; staffName?: string | null; packageCount?: string | number | null; originalCreatedAt?: string | null };
 export type PackageEventsArchiveRecordType = { id: string; originalId?: string; text?: string; packageId?: string; type?: string; locationId?: string; staffName?: string; originalCreatedAt?: string; archivedAt?: string };
@@ -809,7 +809,7 @@ export const TABLES = {
   "Manufacturers": { "name": "text", "country": "text", "phone": "text", "notes": "text", "active": "boolean", "createdAt": "created" },
   "Roles": { "name": "text", "baseRole": "text", "geoRequired": "boolean", "canRequest": "boolean", "canConsume": "boolean", "description": "text", "active": "boolean", "permissions": "text", "locationIds": "text", "attendanceTracked": "boolean", "deletedAt": "text", "createdAt": "created" },
   "Usages": { "summary": "text", "locationId": "text", "staffId": "text", "staffName": "text", "roleTitle": "text", "consumer": "text", "reason": "text", "usedFor": "text", "packageCount": "number", "packageIds": "text", "note": "text", "hasVideo": "boolean", "insideFlag": "boolean", "auditLogId": "text", "createdAt": "created" },
-  "UsageVideos": { "usageId": "text", "name": "text", "mimeType": "text", "size": "number", "durationSec": "number", "data": "text", "createdAt": "created" },
+  "UsageVideos": { "usageId": "text", "name": "text", "mimeType": "text", "size": "number", "durationSec": "number", "data": "text", "storage": "text", "path": "text", "sha256": "text", "purgedAt": "created", "createdAt": "created" },
   "AuditLogArchive": { "originalId": "text", "summary": "text", "type": "text", "locationId": "text", "toLocationId": "text", "staffId": "text", "staffName": "text", "packageCount": "number", "originalCreatedAt": "text", "archivedAt": "created" },
   "PackageEventsArchive": { "originalId": "text", "text": "text", "packageId": "text", "type": "text", "locationId": "text", "staffName": "text", "originalCreatedAt": "text", "archivedAt": "created" },
   "attendance_points": { "locationId": "text", "name": "text", "code": "text", "mode": "text", "rotatingSecret": "text", "active": "boolean", "direction": "text", "createdAt": "created", "revokedAt": "text", "rotatedAt": "text" },
@@ -819,7 +819,7 @@ export const TABLES = {
   "attendance_assignments": { "staffId": "text", "roleId": "text", "shiftId": "text", "fromDate": "text", "toDate": "text", "active": "boolean", "createdAt": "created" },
   "attendance_holidays": { "date": "text", "title": "text", "active": "boolean", "createdAt": "created" },
   "staff_devices": { "staffId": "text", "deviceHash": "text", "firstSeenAt": "text", "lastSeenAt": "text", "approved": "boolean", "note": "text" },
-  "attendance_proofs": { "eventId": "text", "staffId": "text", "kind": "text", "mimeType": "text", "size": "number", "durationSec": "number", "data": "text", "createdAt": "created" }
+  "attendance_proofs": { "eventId": "text", "staffId": "text", "kind": "text", "mimeType": "text", "size": "number", "durationSec": "number", "data": "text", "storage": "text", "path": "text", "sha256": "text", "purgedAt": "created", "createdAt": "created" }
 } as const satisfies Record<string, Record<string, ColumnKind>>;
 
 export const CLIENT_TABLES = {

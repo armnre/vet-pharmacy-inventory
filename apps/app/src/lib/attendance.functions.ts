@@ -8,6 +8,7 @@ import { zite } from 'zitejs/db';
 import { BASE_ATTENDANCE_TRACKED, locName, requireStaff } from './auth.server';
 import { logEvent } from './inventory.server';
 import { getSettings, saveSettings } from './settings.server';
+import { readMedia } from './media.server';
 import { loadFences } from './geo.server';
 import { fa, isoToJalali, jalaliToday, MONTHS } from './jalali';
 import { randomToken } from './crypto.server';
@@ -398,15 +399,17 @@ export const getAttendanceProof = publicFn({ method: 'GET', description: 'Return
     if (!allowed.some(l => l.id === ev.locationId)) throw new ZiteError('FORBIDDEN', 'به این محل دسترسی ندارید');
     const rows = (await zite.attendanceProofs.findAll({ filters: { eventId: ev.id }, limit: 5 })).records;
     const p = rows[0];
-    if (!p || !p.data) throw new ZiteError('NOT_FOUND', 'عکس یا فیلم این رویداد پیدا نشد یا پس از مدت نگهداری پاک شده است');
+    const stored = p ? await readMedia(p) : null;
+    if (!p || !stored) throw new ZiteError('NOT_FOUND', 'عکس یا فیلم این رویداد پیدا نشد یا پس از مدت نگهداری پاک شده است');
+    const mimeType = p.mimeType ?? stored.mimeType;
     return {
       id: p.id,
       eventId: ev.id,
       kind: p.kind === 'video' ? 'video' : 'photo',
-      mimeType: p.mimeType ?? (p.kind === 'video' ? 'video/webm' : 'image/jpeg'),
-      size: p.size != null ? Number(p.size) : null,
+      mimeType,
+      size: p.size != null ? Number(p.size) : stored.bytes.length,
       durationSec: p.durationSec != null ? Number(p.durationSec) : null,
-      data: p.data,
+      data: p.data ?? `data:${mimeType};base64,${stored.bytes.toString('base64')}`,
       createdAt: isoOf(p.createdAt),
     };
   });

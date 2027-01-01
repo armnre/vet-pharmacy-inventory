@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { purgeVideosBefore, videoBytesUsed, videoQuotaBytes } from './videos.server';
+import { ensureMediaCapacity, notifyMediaGuard, readMedia, storeMedia } from './media.server';
 import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { MANAGERS, WRITERS, groupOf, locName, requireStaff, seesAll } from './auth.server';
@@ -377,7 +378,7 @@ export const consumePackages = publicFn({ method: 'POST', description: 'Records 
         auditLogId: log.id,
       },
     });
-    if (prepared) await zite.usageVideos.create({ record: { usageId: created.id, ...prepared } });
+    if (prepared) await saveUsageVideo(prepared, created.id);
     return created;
     });
     return { count: records.length, usageId: usage.id, hasVideo: Boolean(prepared) };
@@ -401,13 +402,33 @@ async function prepareVideo(st: AppSettings, v: { name: string; data: string; du
     // disk guard: make room by dropping videos past their keep period, then refuse if still full
     await purgeVideosBefore(new Date(Date.now() - st.videoKeepDays * 86_400_000).toISOString());
     if ((await videoBytesUsed()) + size > quota) {
+      await notifyMediaGuard('quota', `سهمیهٔ ویدئو (${Math.round(quota / 1048576)} مگابایت) پر است؛ ثبت فیلم مصرف رد شد.`);
       console.error(`video quota reached: ${Math.round(quota / 1048576)} MB`);
       throw new ZiteError('CONFLICT', st.videoRequired
         ? 'فضای ذخیره‌ی فیلم پر است و با تنظیم فعلی ثبت مصرف بدون فیلم مجاز نیست. به مدیر اطلاع دهید تا فیلم‌های قدیمی پاک شوند.'
         : 'فضای ذخیره‌ی فیلم پر است؛ مصرف بدون فیلم ثبت شد. به مدیر اطلاع دهید تا فیلم‌های قدیمی پاک شوند.');
     }
   }
+  await ensureMediaCapacity({ video: false, size });
   return { name: v.name.slice(0, 200), mimeType: m[1], size, durationSec: Math.round(v.durationSec), data: v.data };
+}
+
+/** Persists a validated video: file on disk when UPLOAD_DIR is set, otherwise the data URL in the DB row (fallback). */
+async function saveUsageVideo(prepared: PreparedVideo, usageId: string) {
+  const stored = await storeMedia('usage_video', prepared.data, prepared.mimeType);
+  await zite.usageVideos.create({
+    record: {
+      usageId,
+      name: prepared.name,
+      mimeType: prepared.mimeType,
+      size: prepared.size,
+      durationSec: prepared.durationSec,
+      data: stored.data,
+      storage: stored.storage,
+      path: stored.path,
+      sha256: stored.sha256,
+    },
+  });
 }
 
 /** Optional short video of opening / pouring / giving the drug, attached to a consumption record by its author. */
@@ -419,7 +440,7 @@ export const attachUsageVideo = publicFn({ method: 'POST', description: 'Attache
     const u = await zite.usages.findOne({ id: data.usageId });
     if (!u || u.staffId !== staff.id) throw new ZiteError('NOT_FOUND', 'رکورد مصرف پیدا نشد');
     const prepared = await prepareVideo(st, data);
-    await zite.usageVideos.create({ record: { usageId: u.id, ...prepared } });
+    await saveUsageVideo(prepared, u.id);
     await zite.usages.update({ id: u.id, record: { hasVideo: true } });
     return { ok: true };
   });
@@ -461,7 +482,15 @@ export const getUsageVideo = publicFn({ method: 'GET', description: 'Returns the
     if (!u || !allowed.some(l => l.id === u.locationId)) throw new ZiteError('NOT_FOUND', 'فیلم پیدا نشد');
     const v = await zite.usageVideos.findOne({ filters: { usageId: u.id } });
     if (!v) throw new ZiteError('NOT_FOUND', 'فیلم پیدا نشد یا پس از مدت نگهداری پاک شده');
-    return { name: v.name ?? 'video', mimeType: v.mimeType ?? 'video/webm', data: v.data ?? '' };
+    const stored = await readMedia(v);
+    if (!stored) throw new ZiteError('NOT_FOUND', 'فیلم پیدا نشد یا پس از مدت نگهداری پاک شده');
+    const mimeType = v.mimeType ?? stored.mimeType;
+    return {
+      name: v.name ?? 'video',
+      mimeType,
+      data: v.data ?? `data:${mimeType};base64,${stored.bytes.toString('base64')}`,
+      size: v.size ?? stored.bytes.length,
+    };
   });
 
 export const disposePackage = publicFn({ method: 'POST', description: 'Disposes an expired or damaged package with a reason' })
