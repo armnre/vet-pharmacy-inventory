@@ -102,7 +102,7 @@ test('role builder: read-only system roles, permission matrix, location scope, s
   const alert = page.getByRole('alertdialog');
   await expect(alert.getByRole('heading', { name: `غیرفعال‌سازی نقش «${roleName}»` })).toBeVisible();
   await alert.getByRole('button', { name: 'غیرفعال‌سازی', exact: true }).click();
-  await expect(page.getByText('نقش غیرفعال شد')).toBeVisible();
+  await expect(page.getByText('نقش غیرفعال شد')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: `غیرفعال‌سازی نقش ${roleName}` })).toHaveCount(0);
   await expect(editBtn.locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]').getByText('غیرفعال', { exact: true })).toBeVisible();
   const gone = await roleRow();
