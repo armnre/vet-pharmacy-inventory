@@ -1,4 +1,8 @@
 # تغییرات
+## مستندات تحویل و گزارش استقرار روی سرور مشترک — ۱۴۰۵/۱۰/۱۱
+- **مستندات جدید:** `docs/DEPLOY-SITECTL.md` (ساختار سایت `vetpharm`، نکتهٔ `SITE_BRANCH`، دپلوی/مهاجرت/rollback/پشتیبان/عیب‌یابی، جدول تاریخ‌های استقرار و گزارش ۱۴۰۵/۱۰/۱۱)، `docs/RELEASE-NOTES.md`، `docs/HANDOFF.md`، `docs/GLOSSARY.md`، `docs/SECURITY.md`.
+- **شاهد استقرار:** نسخهٔ `2963546` با اعمال مهاجرت‌های `021`–`023`، سپس `c85756a`؛ `/api/health` شناسهٔ `c85756a3a252`؛ `verify.sh` روی دامنه «سالم — همهٔ بررسی‌ها درست بود» (خروج ۰).
+
 ## رفع شناسهٔ build در `/api/health`، هم‌راستایی `verify.sh` و نخستین استقرار کامل روی سرور مشترک — ۱۴۰۵/۱۰/۱۱
 - **شناسهٔ build:** `deploy/native/build.sh` مقدار `BUILD_COMMIT` را از مخزن می‌گیرد و `vite.config.node.ts` اول از env می‌خواند؛ `/api/health` دیگر `unknown` برنمی‌گرداند (ساخت محلی با `BUILD_COMMIT=testcommit1234` تأیید شد).
 - **verify.sh:** `seroval.pages.dev` (رشتهٔ بی‌اثر در پیام خطای `seroval`) به فهرست هم‌راستا با `tests/unit/csp.test.ts` اضافه شد.
