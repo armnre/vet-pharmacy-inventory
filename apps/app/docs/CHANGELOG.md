@@ -1,4 +1,11 @@
 # تغییرات
+## مگاپرامپت ۵ — دروازهٔ کیفیت UX (U7/U8): رگرسیون بصری، بودجهٔ ضربه، Lighthouse، اسکریپت کاربردپذیری — ۱۴۰۵/۱۰/۱۱
+- **رگرسیون بصری:** `playwright.visual.config.ts` و `e2e-visual/visual.spec.ts` — ۱۳ صفحهٔ اصلی × روشن/تاریک × موبایل ۳۹۰×۸۴۴ و دسکتاپ ۱۴۴۰×۹۰۰ (۵۲ تست، ۵۲ خط پایه در `e2e-visual/__screenshots__/`)؛ روی دیتابیس تازه seed شده دو ران پیاپی ۵۲/۵۲ سبز.
+- **بودجهٔ ضربه:** `e2e/tap-targets.spec.ts` — ۱۲ تست (ثبت مصرف ≤۳، ثبت حضور ≤۲، دریافت جعبه ≤۴، ارسال ≤۵، درخواست ≤۵) در موبایل و دسکتاپ؛ ۱۲/۱۲ سبز.
+- **Lighthouse CI:** `lighthouserc.cjs`، `scripts/lighthouse.mjs`، `scripts/lhci-auth.cjs` و `npm run audit:lighthouse`؛ دسترس‌پذیری ۱۰۰ در همهٔ صفحه‌ها، کارایی `/login` ۹۹–۱۰۰ و صفحه‌های داخل برنامه ۶۵–۷۵ (بودجهٔ ≥۸۵ هنوز برآورده نشده؛ دروازهٔ CI نیست).
+- **پراکسی CSP:** `e2e/support/csp-proxy.mjs` دارایی‌های متنی را مثل nginx تولید gzip می‌کند تا اندازهٔ انتقال در E2E/Lighthouse واقعی باشد.
+- **کاربردپذیری:** `docs/ux/USABILITY-SCRIPT.md` (۱۰ وظیفه با بودجهٔ ضربه/زمان و جدول نتیجهٔ خالی برای اجرای انسانی)؛ `docs/ux/CHANGELOG-UX.md` به‌روز شد.
+
 
 ## مگاپرامپت ۵ — D6: نصب CI (PG 14/18 + E2E پشت CSP)، غیرفعال‌سازی deploy قدیمی، مهاجرت 023 (Packages.createdAt) و typecheck تمیز — ۱۴۰۵/۱۰/۱۱
 - **CI:** `.github/workflows/ci.yml` از نسخهٔ پیشنهادی نصب شد (ماتریس PostgreSQL 14 و 18: typecheck:node، lint، shellcheck، migrate+seed، vitest، build:node، تست CSP روی dist، maintenance، و E2E پشت CSP روی PG18)؛ `docs/ci.proposed.yml` هم‌سان شد؛ جاب قدیمی `workspace` (zitejs) حذف شد؛ راهنما: `docs/CI-INSTALL.md`.

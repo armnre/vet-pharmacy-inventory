@@ -18,7 +18,8 @@
     "test:e2e": "playwright test",
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "node scripts/seed.mjs",
-    "db:admin": "node scripts/create-admin.mjs"
+    "db:admin": "node scripts/create-admin.mjs",
+    "audit:lighthouse": "node scripts/lighthouse.mjs"
   },
   "dependencies": {
     "@fontsource/vazirmatn": "^5.3.1",
