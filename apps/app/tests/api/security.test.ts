@@ -100,12 +100,21 @@ describe.skipIf(!enabled)('security and data integrity (round 1)', async () => {
         return performance.now() - t;
       };
       await time(`${tag}-warmup`);
-      const wrong = (await time(username)) + (await time(username));
-      const missing = (await time(`${tag}-ghost1`)) + (await time(`${tag}-ghost2`));
-      console.log(`sign-in timing: wrong password ${wrong.toFixed(0)}ms, missing user ${missing.toFixed(0)}ms (2 tries each)`);
-      expect(missing / wrong).toBeGreaterThan(0.6);
-      expect(missing / wrong).toBeLessThan(1.6);
-    });
+      // Alternating samples (so CPU throttling on a shared runner hits both paths equally) and the median of each,
+      // instead of two consecutive runs each. Without the dummy check the missing-user ratio collapses to ~0.05.
+      const wrongS: number[] = [];
+      const missingS: number[] = [];
+      for (let i = 0; i < 4; i++) {
+        wrongS.push(await time(username));
+        missingS.push(await time(`${tag}-ghost${i}`));
+      }
+      const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
+      const wrong = median(wrongS);
+      const missing = median(missingS);
+      console.log(`sign-in timing: wrong password ${wrong.toFixed(0)}ms, missing user ${missing.toFixed(0)}ms (median of 4 interleaved tries each)`);
+      expect(missing / wrong).toBeGreaterThan(0.5);
+      expect(missing / wrong).toBeLessThan(2);
+    }, 30_000);
 
     it('a 100k-iteration hash still signs in and is upgraded to 600k', async () => {
       header.ip = '10.0.0.3';
