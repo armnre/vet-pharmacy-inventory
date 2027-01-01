@@ -138,7 +138,7 @@ else
   fi
 fi
 # Same inert list as tests/unit/csp.test.ts: XML namespaces / doc links inside libraries, never requested.
-sort -u "$TMP/found-urls.txt" | grep -Ev '^https?://(www\.w3\.org|schemas\.(openxmlformats|microsoft)\.org|schemas\.microsoft\.com|purl\.(org|oclc\.org)|openoffice\.org|docs\.oasis-open\.org|json-schema\.org|react\.dev|radix-ui\.com|leafletjs\.com|sheetjs\.openxmlformats\.org|macVmlSchemaUri|localhost|tile\.openstreetmap\.org|[a-c]\.tile\.openstreetmap\.org)$' >"$TMP/ext.txt" || true
+sort -u "$TMP/found-urls.txt" | grep -Ev '^https?://(www\.w3\.org|schemas\.(openxmlformats|microsoft)\.org|schemas\.microsoft\.com|purl\.(org|oclc\.org)|openoffice\.org|docs\.oasis-open\.org|json-schema\.org|react\.dev|radix-ui\.com|leafletjs\.com|sheetjs\.openxmlformats\.org|macVmlSchemaUri|localhost|seroval\.pages\.dev|tile\.openstreetmap\.org|[a-c]\.tile\.openstreetmap\.org)$' >"$TMP/ext.txt" || true
 if [ -s "$TMP/ext.txt" ]; then
   bad "نشانی بیرونی در باندل پیدا شد (نباید به اینترنت بیرونی وابسته باشد): $(tr '\n' ' ' <"$TMP/ext.txt")"
 else
