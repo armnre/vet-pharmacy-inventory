@@ -53,7 +53,9 @@ it('the self-hosted Node server serves .wasm as application/wasm', () => {
 });
 
 // Hosts that appear only as XML namespaces / doc links inside libraries (never requested).
-const INERT = /^(www\.w3\.org|schemas\.(openxmlformats|microsoft)\.org|schemas\.microsoft\.com|purl\.(org|oclc\.org)|openoffice\.org|docs\.oasis-open\.org|json-schema\.org|react\.dev|radix-ui\.com|leafletjs\.com|sheetjs\.openxmlformats\.org|macVmlSchemaUri|localhost)$/;
+// seroval (1.9.4, pulled by the standalone lockfile) puts "https://seroval.pages.dev/docs/errors/<code>" inside its
+// error-message strings only; nothing fetches it.
+const INERT = /^(www\.w3\.org|schemas\.(openxmlformats|microsoft)\.org|schemas\.microsoft\.com|purl\.(org|oclc\.org)|openoffice\.org|docs\.oasis-open\.org|json-schema\.org|react\.dev|radix-ui\.com|leafletjs\.com|sheetjs\.openxmlformats\.org|macVmlSchemaUri|localhost|seroval\.pages\.dev)$/;
 const dist = join(app, 'dist/client');
 const files = (d: string): string[] => readdirSync(d).flatMap(f => (statSync(join(d, f)).isDirectory() ? files(join(d, f)) : [join(d, f)]));
 

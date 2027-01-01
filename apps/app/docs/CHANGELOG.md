@@ -4,6 +4,7 @@
 - **CI:** `.github/workflows/ci.yml` از نسخهٔ پیشنهادی نصب شد (ماتریس PostgreSQL 14 و 18: typecheck:node، lint، shellcheck، migrate+seed، vitest، build:node، تست CSP روی dist، maintenance، و E2E پشت CSP روی PG18)؛ `docs/ci.proposed.yml` هم‌سان شد؛ جاب قدیمی `workspace` (zitejs) حذف شد؛ راهنما: `docs/CI-INSTALL.md`.
 - **Deploy:** `.github/workflows/deploy.yml` غیرفعال شد (فقط اجرای دستی توضیحی، بدون اتصال به سرور) چون با سرور `sitectl` نمی‌خواند؛ دپلوی از سرور طبق `docs/DEPLOY-SITECTL.md`.
 - **داده:** مهاجرت افزایشی `023_packages_created_at.sql` ستون `Packages.createdAt` را اضافه و از اولین رویداد بسته پر می‌کند؛ `standalone/platform/db/schema.ts` به‌روز شد؛ گزارش «خرید از هر تامین‌کننده» حالا «آخرین ورود» و فیلتر بازهٔ تاریخ را درست نشان می‌دهد (تست API اضافه شد).
+- **تست CSP:** میزبان بی‌اثر `seroval.pages.dev` (فقط متن پیام خطای `seroval@1.9.4` در build مستقل) به فهرست `INERT` اضافه شد؛ تست روی build مستقل (کپی تمیز + `npm ci` + `build:node`) ۱۶/۱۶ سبز.
 - **کیفیت:** هر ۲۰ خطای پایهٔ `npm run typecheck:node` رفع شد (۳ خطای واقعی + ۱۷ assert غیرتهی در تست‌ها)؛ `vitest` ۳۲ فایل / ۲۶۵ تست روی PG 14 و 18 سبز.
 
 ## مگاپرامپت ۵ — PR #28: حضور و غیاب با QR/ژئوفنس/آفلاین + افزوده‌های کارفرما (مکان/سالن با موقعیت، QR ورود و خروج، عکس یا فیلم ضدتقلب) — ۱۴۰۵/۱۰/۱۱
