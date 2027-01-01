@@ -317,3 +317,12 @@
 - **رفع Lint CI در PR #30:** دو فایل `.cjs` جدید در `eslint.config.js` globalهای Node/browser نگرفته بودند (۱۲ خطای `no-undef` در `lighthouserc.cjs` و `scripts/lhci-auth.cjs`)؛ الگوی `**/*.{js,mjs,cjs}` و بلوک `scripts/lhci-auth.cjs` اضافه شد؛ لینت محلی ۰ خطا.
 - **شناسهٔ build در `/api/health` و `verify.sh`:** در build روی سرور (`deploy/native/build.sh`) کپی ریلیز `.git` ندارد پس `BUILD_COMMIT` برابر `unknown` می‌شد و `verify.sh` آن را «با main برابر نیست» می‌دید؛ اکنون `BUILD_COMMIT` از مخزن روی سرور گرفته و به build پاس می‌شود (`vite.config.node.ts` اول env را می‌خواند). `seroval.pages.dev` (رشتهٔ غیرفعال داخل پیام خطای کتابخانه) به فهرست بی‌اثر `verify.sh` مثل `tests/unit/csp.test.ts` اضافه شد. تولید: `nginx.sh` مجدد برای افزودن `'wasm-unsafe-eval'` و مکان `.wasm` در vhost `vetpharm` (فقط همان vhost؛ با پشتیبان و `nginx -t`)؛ دپلوی `2963546` با مهاجرت‌های ۰۲۱–۰۲۳ و پشتیبان predeploy موفق (`healthy ✔`).
 - **مستندات تحویل + استقرار واقعی:** `docs/DEPLOY-SITECTL.md`، `RELEASE-NOTES.md`، `HANDOFF.md`، `GLOSSARY.md`، `SECURITY.md` اضافه شدند؛ جدول تاریخ استقرار و خروجی نهایی `verify.sh` (سالم، خروج ۰، ۱۲۵ فایل JS، wasm با MIME درست) ثبت شد. کارهای باقی‌مانده (Lighthouse perf ≥۸۵، D1، D2، D3، D5، D7، اقدام‌های انسانی) در `RELEASE-NOTES.md`/`SECURITY.md`/`HANDOFF.md` فهرست شده‌اند.
+
+## رفع باگ «فعال کردم ولی خاموش می‌ماند» — شاخهٔ `fix/attendance-enable-persist` (۱۴۰۵/۱۰/۱۱)
+
+### علت و راه‌حل
+- **علت:** تولید نشان داد `Settings.attendanceEnabled=false` و `updatedAt=NULL` و هیچ POST `saveSystemSettings` در لاگ nginx نبود؛ کلید اصلی در فرم طولانی فقط با دکمهٔ ذخیره اعمال می‌شد. `PUBLIC_BASE_URL` هم تنظیم نشده بود.
+- **سرور:** `setAttendanceEnabled` (فقط `admin` + `settings-manage`) با `saveSettings` روی تنظیمات فعلی، ثبت `AuditLog` («سامانهٔ حضور و غیاب روشن/خاموش شد») و `changed:false` برای تکرار مقدار؛ `canSettings` در `getAttendanceAdmin`؛ `pubBase()` با fallback به `https://${SITE_DOMAIN}`.
+- **رابط:** ذخیرهٔ فوری کلید اصلی در دو صفحهٔ تنظیمات + بازگشت در خطا؛ نوار چسبان تغییرات ذخیره‌نشده؛ دکمهٔ یک‌کلیکی فعال‌سازی در بنر هشدار `/more/attendance`.
+- **تست:** API جدید در `tests/api/attendance.test.ts` (۱۸/۱۸ محلی سبز)؛ E2E فعال‌سازی از بنر و ذخیرهٔ خودکار کلید در `e2e/attendance.spec.ts` (اجرا در CI). `typecheck:node` تمیز و `lint` ۰ خطا.
+- **نکته‌های عملیاتی:** مدیر طبق `BASE_ATTENDANCE_TRACKED` مشمول ثبت حضور نیست (برای تست کارکنان باید کاربر/نقش مشمول ساخت)؛ تولید هنوز نقطهٔ حضور و شیفت ندارد و پس از استقرار باید ساخته شوند؛ `PUBLIC_BASE_URL=https://inventory.paramistech.ir` به env سرور اضافه می‌شود.

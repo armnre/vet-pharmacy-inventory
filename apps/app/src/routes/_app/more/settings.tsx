@@ -9,6 +9,7 @@ import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Switch } from '@project/components/ui/switch';
 import { getSystemSettings, saveSystemSettings } from '../../../lib/settings.functions';
+import { setAttendanceEnabled } from '../../../lib/attendance.functions';
 import { GEO_OPS, GEO_OP_NAMES, type AppSettings, type GeoOp } from '../../../lib/constants';
 import { useSession } from '../../../lib/session';
 import { fa } from '../../../lib/jalali';
@@ -43,6 +44,20 @@ function SettingsPage() {
     onError: e => toast.error(e.message),
   });
 
+  // The attendance master switch saves the moment it is flipped (the rest of the form still uses «ذخیرهٔ تنظیمات»).
+  const toggleEnabled = useMutation({
+    mutationFn: (enabled: boolean) => setAttendanceEnabled({ data: { token: q.token, enabled } }),
+    onMutate: enabled => setForm(f => (f ? { ...f, attendanceEnabled: enabled } : f)),
+    onSuccess: (_r, enabled) => {
+      toast.success(enabled ? 'سامانهٔ حضور و غیاب روشن شد' : 'سامانهٔ حضور و غیاب خاموش شد');
+      return Promise.all([qc.invalidateQueries({ queryKey: ['attendance'] }), qc.invalidateQueries({ queryKey: ['settings'] })]);
+    },
+    onError: (e, enabled) => {
+      setForm(f => (f ? { ...f, attendanceEnabled: !enabled } : f));
+      toast.error(e.message);
+    },
+  });
+
   if (!form) return <ListSkeleton />;
 
   const num = (k: keyof AppSettings, label: string, hint: string) => (
@@ -59,13 +74,18 @@ function SettingsPage() {
       />
     </label>
   );
-  const toggle = (k: keyof AppSettings, label: string, hint: string) => (
+  const toggle = (k: keyof AppSettings, label: string, hint: string, onToggle?: (v: boolean) => void) => (
     <label className="flex items-start justify-between gap-4 rounded-2xl border border-border/70 bg-card shadow-sm p-4">
       <span>
         <span className="text-sm font-semibold">{label}</span>
         <span className="mt-0.5 block text-xs leading-6 text-muted-foreground">{hint}</span>
       </span>
-      <Switch checked={Boolean(form[k])} onCheckedChange={v => setForm({ ...form, [k]: v })} aria-label={label} />
+      <Switch
+        checked={Boolean(form[k])}
+        disabled={Boolean(onToggle) && toggleEnabled.isPending}
+        onCheckedChange={v => (onToggle ? onToggle(v) : setForm({ ...form, [k]: v }))}
+        aria-label={label}
+      />
     </label>
   );
 
@@ -152,7 +172,7 @@ function SettingsPage() {
         </Section>
 
         <Section title="حضور و غیاب">
-          {toggle('attendanceEnabled', 'سامانهٔ حضور و غیاب فعال باشد', 'وقتی روشن باشد، کارکنان نقش‌های «مشمول حضور» دکمهٔ ثبت حضور و صفحهٔ «حضور» را می‌بینند و مدیر بخش «حضور و غیاب» را در گزارش‌ها و منو دارد. پیش‌فرض خاموش.')}
+          {toggle('attendanceEnabled', 'سامانهٔ حضور و غیاب فعال باشد', 'با تغییر این کلید بلافاصله ذخیره می‌شود؛ وقتی روشن باشد، کارکنان نقش‌های «مشمول حضور» دکمهٔ ثبت حضور و صفحهٔ «حضور» را می‌بینند و مدیر بخش «حضور و غیاب» را در گزارش‌ها و منو دارد. پیش‌فرض خاموش.', v => toggleEnabled.mutate(v))}
           {toggle('attendanceEnforceGeofence', 'الزام داخل محدودهٔ نقطهٔ حضور', 'روشن: اسکن خارج از محدودهٔ نقطه رد می‌شود. خاموش (حالت ثبت و علامت): حضور ثبت می‌شود اما با برچسب «خارج از محدوده» برای بررسی مدیر می‌رود.')}
           {num('attendanceMaxAccuracyM', 'حداکثر خطای مجاز GPS (متر)', 'دقت بدتر از این مقدار (accuracy بزرگ‌تر) به‌عنوان «دقت کم» علامت می‌خورد و در حالت الزام رد می‌شود. بین ۱۰ تا ۱۰۰۰؛ پیش‌فرض ۱۰۰.')}
           {num('attendanceMinIntervalSec', 'فاصلهٔ حداقل بین دو اسکن (ثانیه)', 'اسکن تکراری در این فاصلهٔ کوتاه دوباره ثبت نمی‌شود و همان نتیجهٔ قبلی برگردانده می‌شود. بین ۱۰ تا ۳۶۰۰؛ پیش‌فرض ۶۰.')}
@@ -194,6 +214,16 @@ function SettingsPage() {
         >
           <Save className="h-5 w-5" /> ذخیرهٔ تنظیمات
         </Button>
+        {query.data && JSON.stringify(form) !== JSON.stringify(query.data) && (
+          <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-20 lg:bottom-4">
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-card/95 p-3 shadow-lg backdrop-blur">
+              <span className="text-sm font-semibold">تغییرات ذخیره‌نشده دارید</span>
+              <Button onClick={() => save.mutate(form)} disabled={save.isPending || invalid} className="h-[52px] shrink-0 rounded-2xl px-5 text-base">
+                <Save className="h-5 w-5" /> ذخیرهٔ تغییرات
+              </Button>
+            </div>
+          </div>
+        )}
         <p className="pb-4 flex items-center gap-1.5 text-center text-xs text-muted-foreground">
           <SlidersHorizontal className="h-3.5 w-3.5" /> تغییرات در لاگ ممیزی ثبت می‌شود · {fa(form.nearDays)}/{fa(form.criticalDays)} روز انقضا
         </p>

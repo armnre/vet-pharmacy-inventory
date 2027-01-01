@@ -192,6 +192,16 @@ async function pointCode(name: string): Promise<string> {
 test('admin enables attendance with a short scan interval; the proof-required switch is available', async ({ page }, info) => {
   test.skip(!TOKENS, 'DATABASE_URL (or E2E_TOKENS) not set');
   await signIn(page, TOKENS!.admin, false);
+
+  // Fresh database: attendance is off → the warning banner offers a one-click enable that saves right away.
+  await page.goto('/more/attendance?tab=present');
+  const banner = page.getByRole('note').filter({ hasText: 'سامانهٔ حضور و غیاب خاموش است' });
+  await expect(banner).toBeVisible({ timeout: 20_000 });
+  await banner.getByRole('button', { name: 'فعال‌سازی سامانهٔ حضور و غیاب' }).click();
+  await expect(page.getByText('سامانهٔ حضور و غیاب روشن شد')).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  expect((await db<{ attendanceEnabled: boolean }>(`SELECT "attendanceEnabled" FROM "Settings" WHERE id = 'general'`))[0].attendanceEnabled).toBe(true);
+
   await page.goto('/more/attendance?tab=settings');
   const swEnabled = page.getByRole('switch', { name: 'سامانهٔ حضور و غیاب فعال باشد' });
   const swEnforce = page.getByRole('switch', { name: 'الزام محدودهٔ مکانی (رد اسکن بیرون از محدوده)' });
@@ -217,6 +227,16 @@ test('admin enables attendance with a short scan interval; the proof-required sw
     )
   )[0];
   expect(s).toEqual({ attendanceEnabled: true, attendanceProofRequired: false, attendanceEnforceGeofence: true, attendanceMinIntervalSec: 10 });
+
+  // Flipping the master switch persists by itself — no separate save button press needed.
+  await swEnabled.click();
+  await expect(page.getByText('سامانهٔ حضور و غیاب خاموش شد')).toBeVisible();
+  await expect.poll(async () => (await db<{ attendanceEnabled: boolean }>(`SELECT "attendanceEnabled" FROM "Settings" WHERE id = 'general'`))[0].attendanceEnabled).toBe(false);
+  await swEnabled.click();
+  await expect(page.getByText('سامانهٔ حضور و غیاب روشن شد')).toBeVisible();
+  await expect.poll(async () => (await db<{ attendanceEnabled: boolean }>(`SELECT "attendanceEnabled" FROM "Settings" WHERE id = 'general'`))[0].attendanceEnabled).toBe(true);
+  await expect(swEnabled).toHaveAttribute('aria-checked', 'true');
+
   expect(await axe(page), 'axe attendance settings light').toEqual([]);
   await shot(page, info, 'attendance-settings');
 

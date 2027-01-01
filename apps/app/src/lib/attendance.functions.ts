@@ -7,7 +7,7 @@ import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { BASE_ATTENDANCE_TRACKED, locName, requireStaff } from './auth.server';
 import { logEvent } from './inventory.server';
-import { getSettings } from './settings.server';
+import { getSettings, saveSettings } from './settings.server';
 import { loadFences } from './geo.server';
 import { fa, isoToJalali, jalaliToday, MONTHS } from './jalali';
 import { randomToken } from './crypto.server';
@@ -60,7 +60,13 @@ const hhmm = z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/);
 const isoDateOpt = z.union([isoDate, z.literal('')]).optional();
 const hhmmOpt = z.union([hhmm, z.literal('')]).optional();
 
-const pubBase = () => (process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
+/** Public base URL for printable links: PUBLIC_BASE_URL, else derived from SITE_DOMAIN (sitectl env). */
+function pubBase(): string {
+  const explicit = (process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
+  if (explicit) return explicit;
+  const host = (process.env.SITE_DOMAIN || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  return host ? `https://${host}` : '';
+}
 
 /** Read endpoints are open to attendance.view and attendance.manage; writes need attendance.manage. */
 async function staffWithAny(token: string, perms: PermKey[]) {
@@ -313,6 +319,7 @@ export const getAttendanceAdmin = publicFn({ method: 'GET', description: 'Admin 
       now: new Date(nowMs).toISOString(),
       today: tehranIso(nowMs),
       canManage: me.permissions.includes('attendance.manage'),
+      canSettings: me.permissions.includes('settings-manage'),
       publicBaseUrl: pubBase(),
       settings: {
         enabled: st.attendanceEnabled,
@@ -443,6 +450,20 @@ export const getAttendanceDisplay = publicFn({ method: 'GET', description: 'Curr
       serverNow: nowMs,
       publicBaseUrl: pubBase(),
     };
+  });
+
+/** Turns the attendance system on or off right away — the master switch saves on every flip, no separate save button. */
+export const setAttendanceEnabled = publicFn({ method: 'POST', description: 'Turns the attendance system on or off immediately (admin with settings-manage)' })
+  .validator(tok.extend({ enabled: z.boolean() }))
+  .handler(async ({ data }) => {
+    const { staff } = await requireStaff(data.token, { perm: 'settings-manage', roles: ['admin'] });
+    const before = await getSettings();
+    const changed = before.attendanceEnabled !== data.enabled;
+    if (changed) {
+      await saveSettings({ ...before, attendanceEnabled: data.enabled });
+      await logEvent(staff, { type: 'admin', summary: `سامانهٔ حضور و غیاب ${data.enabled ? 'روشن' : 'خاموش'} شد` });
+    }
+    return { ok: true as const, enabled: data.enabled, changed };
   });
 
 export const runAttendanceMaintenance = publicFn({ method: 'POST', description: 'Runs attendance maintenance now: auto-close stale open sessions and purge raw coordinates older than the retention window' })
