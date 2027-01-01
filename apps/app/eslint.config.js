@@ -19,7 +19,8 @@ export default tseslint.config(
       '@typescript-eslint/no-non-null-assertion': 'off',
     },
   },
-  { files: ['**/*.{js,mjs}'], languageOptions: { globals: globals.node } },
+  { files: ['**/*.{js,mjs,cjs}'], languageOptions: { globals: globals.node } },
+  { files: ['scripts/lhci-auth.cjs'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   { files: ['public/sw.js'], languageOptions: { globals: globals.serviceworker } },
   { files: ['tailwind.config.ts'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
 );

@@ -5,6 +5,7 @@
 - **Lighthouse CI:** `lighthouserc.cjs`، `scripts/lighthouse.mjs`، `scripts/lhci-auth.cjs` و `npm run audit:lighthouse`؛ دسترس‌پذیری ۱۰۰ در همهٔ صفحه‌ها، کارایی `/login` ۹۹–۱۰۰ و صفحه‌های داخل برنامه ۶۵–۷۵ (بودجهٔ ≥۸۵ هنوز برآورده نشده؛ دروازهٔ CI نیست).
 - **پراکسی CSP:** `e2e/support/csp-proxy.mjs` دارایی‌های متنی را مثل nginx تولید gzip می‌کند تا اندازهٔ انتقال در E2E/Lighthouse واقعی باشد.
 - **کاربردپذیری:** `docs/ux/USABILITY-SCRIPT.md` (۱۰ وظیفه با بودجهٔ ضربه/زمان و جدول نتیجهٔ خالی برای اجرای انسانی)؛ `docs/ux/CHANGELOG-UX.md` به‌روز شد.
+- **رفع Lint CI:** `eslint.config.js` برای فایل‌های `.cjs` جدید (`lighthouserc.cjs`، `scripts/lhci-auth.cjs`) globalهای Node/browser تعریف کرد (۱۲ خطای `no-undef` در ران اول CI PR #30).
 
 
 ## مگاپرامپت ۵ — D6: نصب CI (PG 14/18 + E2E پشت CSP)، غیرفعال‌سازی deploy قدیمی، مهاجرت 023 (Packages.createdAt) و typecheck تمیز — ۱۴۰۵/۱۰/۱۱
