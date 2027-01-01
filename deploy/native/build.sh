@@ -31,6 +31,9 @@ if [ "$(uname -s)-$(uname -m)" = "Linux-x86_64" ]; then
   ensure_native rolldown @rolldown/binding-linux-x64-gnu
   ensure_native lightningcss lightningcss-linux-x64-gnu
 fi
+# The copy in $DEST has no .git, so the commit reported by /api/health is derived from the repo here.
+BUILD_COMMIT="$(git -C "$REPO" rev-parse --short=12 HEAD 2>/dev/null || true)"
+export BUILD_COMMIT
 npm run build:node
 test -f dist/server/server.js
 npm prune --omit=dev --no-audit --no-fund

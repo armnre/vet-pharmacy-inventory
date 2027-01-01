@@ -11,7 +11,11 @@ import viteReact from '@vitejs/plugin-react';
 const src = (p: string) => path.resolve(__dirname, p);
 
 /** A7: build identity baked into the bundle and reported by /api/health (verify.sh compares it with main). */
+// A release built on the server has no .git inside it (deploy/native/build.sh rsyncs apps/app out of the repo), so
+// build.sh passes the repo commit in BUILD_COMMIT; the git fallback covers local builds.
 const buildCommit = (() => {
+  const fromEnv = process.env.BUILD_COMMIT?.trim();
+  if (fromEnv) return fromEnv;
   try {
     return execSync('git rev-parse --short=12 HEAD', { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || 'unknown';
   } catch {

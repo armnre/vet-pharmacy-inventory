@@ -1,4 +1,8 @@
 # تغییرات
+## رفع شناسهٔ build در `/api/health`، هم‌راستایی `verify.sh` و نخستین استقرار کامل روی سرور مشترک — ۱۴۰۵/۱۰/۱۱
+- **شناسهٔ build:** `deploy/native/build.sh` مقدار `BUILD_COMMIT` را از مخزن می‌گیرد و `vite.config.node.ts` اول از env می‌خواند؛ `/api/health` دیگر `unknown` برنمی‌گرداند (ساخت محلی با `BUILD_COMMIT=testcommit1234` تأیید شد).
+- **verify.sh:** `seroval.pages.dev` (رشتهٔ بی‌اثر در پیام خطای `seroval`) به فهرست هم‌راستا با `tests/unit/csp.test.ts` اضافه شد.
+- **استقرار روی هاست:** `sitectl deploy vetpharm origin/main` نسخهٔ `2963546` را ساخت، پشتیبان `predeploy` گرفت، مهاجرت‌های `021`–`023` را اعمال کرد و سالم بالا آمد؛ `SITE_BRANCH` در `/etc/sites/vetpharm.env` به `main` اصلاح شد؛ `nginx.sh` مجدد vhost `vetpharm` را با CSP دارای `'wasm-unsafe-eval'` و مکان `.wasm` هم‌راستا کرد.
 ## مگاپرامپت ۵ — دروازهٔ کیفیت UX (U7/U8): رگرسیون بصری، بودجهٔ ضربه، Lighthouse، اسکریپت کاربردپذیری — ۱۴۰۵/۱۰/۱۱
 - **رگرسیون بصری:** `playwright.visual.config.ts` و `e2e-visual/visual.spec.ts` — ۱۳ صفحهٔ اصلی × روشن/تاریک × موبایل ۳۹۰×۸۴۴ و دسکتاپ ۱۴۴۰×۹۰۰ (۵۲ تست، ۵۲ خط پایه در `e2e-visual/__screenshots__/`)؛ روی دیتابیس تازه seed شده دو ران پیاپی ۵۲/۵۲ سبز.
 - **بودجهٔ ضربه:** `e2e/tap-targets.spec.ts` — ۱۲ تست (ثبت مصرف ≤۳، ثبت حضور ≤۲، دریافت جعبه ≤۴، ارسال ≤۵، درخواست ≤۵) در موبایل و دسکتاپ؛ ۱۲/۱۲ سبز.
