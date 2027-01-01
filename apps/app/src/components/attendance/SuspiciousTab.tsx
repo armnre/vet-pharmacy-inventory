@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Check, ImageIcon, RefreshCw, ShieldAlert, ShieldCheck, Smartphone, X } from 'lucide-react';
@@ -6,7 +6,7 @@ import { Button } from '@project/components/ui/button';
 import { Textarea } from '@project/components/ui/textarea';
 import { Switch } from '@project/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@project/components/ui/dialog';
-import { approveStaffDevice, getAttendanceProof, getAttendanceSuspicious, reviewAttendanceEvent } from '../../lib/attendance.functions';
+import { approveStaffDevice, getAttendanceSuspicious, reviewAttendanceEvent } from '../../lib/attendance.functions';
 import { ATT_PROOF_NAMES } from '../../lib/attendance';
 import { dateTimeFa, fa } from '../../lib/jalali';
 import { Card, EmptyState, ErrorState, LoadingSkeleton, SectionTitle, StatusBadge } from '../ds';
@@ -16,14 +16,36 @@ import { selCls, type AdminData, type SuspiciousItem } from './types';
 
 const VIA_NAMES: Record<string, string> = { scan: 'اسکن QR', manual: 'ثبت دستی', auto_close: 'بستن خودکار' };
 
+/** Loads a proof through the authenticated media endpoint and turns it into a blob: URL (data: URLs are CSP-blocked). */
+async function fetchProof(token: string, eventId: string) {
+  const res = await fetch(`/api/media/proof/${encodeURIComponent(eventId)}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { message?: string } | null;
+    throw new Error(body?.message || 'دریافت مدرک ناموفق بود');
+  }
+  const blob = await res.blob();
+  const duration = res.headers.get('x-media-duration-sec');
+  return {
+    kind: res.headers.get('x-media-kind') === 'video' ? 'video' : 'photo',
+    size: blob.size,
+    durationSec: duration != null && duration !== '' ? Number(duration) : null,
+    createdAt: res.headers.get('x-media-created-at') ?? '',
+    src: URL.createObjectURL(blob),
+  };
+}
+
 function ProofViewer({ token, eventId, proofKind, onClose }: { token: string; eventId: string; proofKind: string; onClose: () => void }) {
   const q = useQuery({
     queryKey: ['attendance', 'proof', token, eventId],
-    queryFn: () => getAttendanceProof({ data: { token, eventId } }),
+    queryFn: () => fetchProof(token, eventId),
     retry: false,
-    staleTime: 60_000,
+    gcTime: 0,
   });
   const d = q.data;
+  useEffect(() => {
+    if (!d?.src) return undefined;
+    return () => URL.revokeObjectURL(d.src);
+  }, [d?.src]);
   return (
     <Dialog open onOpenChange={v => !v && onClose()}>
       <DialogContent dir="rtl" className="max-h-[92dvh] w-[94%] max-w-lg overflow-y-auto rounded-3xl">
@@ -37,9 +59,9 @@ function ProofViewer({ token, eventId, proofKind, onClose }: { token: string; ev
         ) : d ? (
           <div className="space-y-2.5">
             {d.kind === 'video' ? (
-              <video src={d.data} controls playsInline className="max-h-[60dvh] w-full rounded-2xl border bg-black" />
+              <video src={d.src} controls playsInline className="max-h-[60dvh] w-full rounded-2xl border bg-black" />
             ) : (
-              <img src={d.data} alt={`مدرک ${ATT_PROOF_NAMES[d.kind] ?? 'حضور'}`} className="max-h-[60dvh] w-full rounded-2xl border bg-black object-contain" />
+              <img src={d.src} alt={`مدرک ${ATT_PROOF_NAMES[d.kind] ?? 'حضور'}`} className="max-h-[60dvh] w-full rounded-2xl border bg-black object-contain" />
             )}
             <p className="text-caption leading-6 text-muted-foreground">
               ثبت‌شده: {dateTimeFa(d.createdAt)} · حجم: {fa(Math.max(1, Math.round((d.size ?? 0) / 1024)))} کیلوبایت

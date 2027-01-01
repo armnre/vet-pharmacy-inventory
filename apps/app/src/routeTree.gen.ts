@@ -50,6 +50,7 @@ import { Route as ApiV1HealthRouteImport } from './routes/api/v1/health'
 import { Route as ApiV1ItemsRouteImport } from './routes/api/v1/items'
 import { Route as ApiV1PurchaseOrdersRouteImport } from './routes/api/v1/purchase-orders'
 import { Route as ApiV1StockRouteImport } from './routes/api/v1/stock'
+import { Route as ApiMediaKindRefIdRouteImport } from './routes/api/media/$kind/$refId'
 import { Route as AppMoreAttendancePointsIdDisplayRouteImport } from './routes/_app/more/attendance_.points.$id.display'
 
 const AppRoute = AppRouteImport.update({
@@ -256,6 +257,11 @@ const ApiV1StockRoute = ApiV1StockRouteImport.update({
   path: '/api/v1/stock',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMediaKindRefIdRoute = ApiMediaKindRefIdRouteImport.update({
+  id: '/api/media/$kind/$refId',
+  path: '/api/media/$kind/$refId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppMoreAttendancePointsIdDisplayRoute =
   AppMoreAttendancePointsIdDisplayRouteImport.update({
     id: '/more/attendance_/points/$id/display',
@@ -304,6 +310,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/purchase-orders': typeof ApiV1PurchaseOrdersRoute
   '/api/v1/stock': typeof ApiV1StockRoute
   '/more/': typeof AppMoreIndexRoute
+  '/api/media/$kind/$refId': typeof ApiMediaKindRefIdRoute
   '/more/attendance/points/$id/display': typeof AppMoreAttendancePointsIdDisplayRoute
 }
 export interface FileRoutesByTo {
@@ -347,6 +354,7 @@ export interface FileRoutesByTo {
   '/api/v1/purchase-orders': typeof ApiV1PurchaseOrdersRoute
   '/api/v1/stock': typeof ApiV1StockRoute
   '/more': typeof AppMoreIndexRoute
+  '/api/media/$kind/$refId': typeof ApiMediaKindRefIdRoute
   '/more/attendance/points/$id/display': typeof AppMoreAttendancePointsIdDisplayRoute
 }
 export interface FileRoutesById {
@@ -392,6 +400,7 @@ export interface FileRoutesById {
   '/api/v1/purchase-orders': typeof ApiV1PurchaseOrdersRoute
   '/api/v1/stock': typeof ApiV1StockRoute
   '/_app/more/': typeof AppMoreIndexRoute
+  '/api/media/$kind/$refId': typeof ApiMediaKindRefIdRoute
   '/_app/more/attendance_/points/$id/display': typeof AppMoreAttendancePointsIdDisplayRoute
 }
 export interface FileRouteTypes {
@@ -437,6 +446,7 @@ export interface FileRouteTypes {
     | '/api/v1/purchase-orders'
     | '/api/v1/stock'
     | '/more/'
+    | '/api/media/$kind/$refId'
     | '/more/attendance/points/$id/display'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -480,6 +490,7 @@ export interface FileRouteTypes {
     | '/api/v1/purchase-orders'
     | '/api/v1/stock'
     | '/more'
+    | '/api/media/$kind/$refId'
     | '/more/attendance/points/$id/display'
   id:
     | '__root__'
@@ -524,6 +535,7 @@ export interface FileRouteTypes {
     | '/api/v1/purchase-orders'
     | '/api/v1/stock'
     | '/_app/more/'
+    | '/api/media/$kind/$refId'
     | '/_app/more/attendance_/points/$id/display'
   fileRoutesById: FileRoutesById
 }
@@ -537,6 +549,7 @@ export interface RootRouteChildren {
   ApiV1ItemsRoute: typeof ApiV1ItemsRoute
   ApiV1PurchaseOrdersRoute: typeof ApiV1PurchaseOrdersRoute
   ApiV1StockRoute: typeof ApiV1StockRoute
+  ApiMediaKindRefIdRoute: typeof ApiMediaKindRefIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -828,6 +841,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1StockRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/media/$kind/$refId': {
+      id: '/api/media/$kind/$refId'
+      path: '/api/media/$kind/$refId'
+      fullPath: '/api/media/$kind/$refId'
+      preLoaderRoute: typeof ApiMediaKindRefIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/more/attendance_/points/$id/display': {
       id: '/_app/more/attendance_/points/$id/display'
       path: '/more/attendance/points/$id/display'
@@ -922,6 +942,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1ItemsRoute: ApiV1ItemsRoute,
   ApiV1PurchaseOrdersRoute: ApiV1PurchaseOrdersRoute,
   ApiV1StockRoute: ApiV1StockRoute,
+  ApiMediaKindRefIdRoute: ApiMediaKindRefIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

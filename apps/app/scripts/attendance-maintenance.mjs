@@ -3,9 +3,29 @@
 //   1) auto-closes open attendance sessions older than Settings."attendanceAutoCloseHours"
 //      (checkout assumed at the deadline, flagged "auto_close", notification + audit log);
 //   2) clears raw coordinates (lat/lng/accuracy) of attendance events older than
-//      Settings."attendanceRetentionDays" — inside/distance stay, nothing is deleted.
-// Prints what it did as one JSON line.  Usage: DATABASE_URL=... node scripts/attendance-maintenance.mjs
+//      Settings."attendanceRetentionDays" — inside/distance stay, nothing is deleted;
+//   3) purges the photo/video content of proofs older than "attendanceRetentionDays": the disk file is removed
+//      (UPLOAD_DIR) and "data"/"path" are cleared while the row (kind/size/date) stays with "purgedAt".
+// Prints what it did as one JSON line.  Usage: DATABASE_URL=... [UPLOAD_DIR=...] node scripts/attendance-maintenance.mjs
+import { unlink } from 'node:fs/promises';
+import path from 'node:path';
 import pg from 'pg';
+
+const uploadRoot = (process.env.UPLOAD_DIR || '').trim() ? path.resolve(process.env.UPLOAD_DIR.trim()) : '';
+
+/** Removes one stored media file under UPLOAD_DIR (paths escaping the directory are refused). */
+async function removeMediaFile(rel) {
+  if (!uploadRoot || !rel) return false;
+  const abs = path.resolve(uploadRoot, rel);
+  if (abs !== uploadRoot && !abs.startsWith(uploadRoot + path.sep)) return false;
+  try {
+    await unlink(abs);
+    return true;
+  } catch (e) {
+    if (e?.code !== 'ENOENT') console.error('attendance-maintenance: media file delete failed:', e instanceof Error ? e.message : e);
+    return false;
+  }
+}
 
 const fa = v => String(v ?? '').replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 const parseFlags = raw => {
@@ -105,8 +125,39 @@ try {
     );
   }
 
+  // Proof media past the retention window: the row stays (kind/size/date), only the heavy content is cleared
+  // (data/path nulled, purgedAt stamped); disk files are unlinked after COMMIT.
+  let purgedProofs = 0;
+  const proofFiles = [];
+  for (let round = 0; round < 40; round++) {
+    const old = await db.query(
+      `SELECT "id", "path", "storage" FROM "attendance_proofs"
+        WHERE "createdAt" < $1::timestamptz AND ("data" IS NOT NULL OR "path" IS NOT NULL)
+        ORDER BY "createdAt"
+        LIMIT 200`,
+      [cutoffIso],
+    );
+    if (!old.rowCount) break;
+    for (const r of old.rows) if (r.storage === 'disk' && r.path) proofFiles.push(r.path);
+    const batch = await db.query(
+      `UPDATE "attendance_proofs" SET "data" = NULL, "path" = NULL, "purgedAt" = now() WHERE "id" = ANY($1::text[])`,
+      [old.rows.map(r => r.id)],
+    );
+    purgedProofs += batch.rowCount;
+    if (old.rowCount < 200) break;
+  }
+  if (purgedProofs) {
+    await db.query(
+      `INSERT INTO "AuditLog" ("type", "summary", "staffName", "packageCount")
+       VALUES ('attendance', $1, 'سامانه', 0)`,
+      [`پاک‌سازی محتوای ${fa(purgedProofs)} عکس/فیلم حضور قدیمی‌تر از ${fa(retentionDays)} روز (سابقه حفظ شد)`],
+    );
+  }
+
   await db.query('COMMIT');
-  console.log(JSON.stringify({ at: new Date().toISOString(), autoCloseHours, retentionDays, closed, purged }));
+  let filesDeleted = 0;
+  for (const rel of proofFiles) if (await removeMediaFile(rel)) filesDeleted++;
+  console.log(JSON.stringify({ at: new Date().toISOString(), autoCloseHours, retentionDays, closed, purged, purgedProofs, filesDeleted }));
 } catch (e) {
   await db.query('ROLLBACK').catch(() => {});
   console.error('attendance maintenance failed:', e.message);

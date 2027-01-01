@@ -4,26 +4,29 @@ import { toast } from 'sonner';
 import { PlayCircle } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@project/components/ui/dialog';
-import { getUsageVideo, listUsages } from '../lib/ops.functions';
+import { listUsages } from '../lib/ops.functions';
 import { useSession } from '../lib/session';
 import { dateTimeFa } from '../lib/jalali';
 import { Card } from './ui-bits';
 
-/** data: URLs are blocked by the site's media CSP, so play from a blob: URL instead. */
-function toBlobUrl(dataUrl: string, mime: string) {
-  const bin = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return URL.createObjectURL(new Blob([bytes], { type: mime }));
+/** Error message of a failed media request (JSON `{ message }` from /api/media). */
+async function mediaError(res: Response, fallback: string): Promise<Error> {
+  const body = (await res.json().catch(() => null)) as { message?: string } | null;
+  return new Error(body?.message || fallback);
 }
 
-/** Consumption records that carry a video, each playable in place. */
+/** Consumption records that carry a video, each playable in place (streamed from /api/media/video). */
 export function UsageVideos({ locationId }: { locationId?: string }) {
   const { q } = useSession();
   const list = useQuery({ queryKey: ['usages', locationId ?? 'all'], queryFn: () => listUsages({ data: { token: q.token, loc: locationId } }) });
   const [open, setOpen] = useState<{ title: string; src: string } | null>(null);
   const play = useMutation({
-    mutationFn: (u: { id: string; title: string }) => getUsageVideo({ data: { token: q.token, usageId: u.id } }).then(v => ({ title: u.title, src: toBlobUrl(v.data, v.mimeType) })),
+    mutationFn: async (u: { id: string; title: string }) => {
+      const res = await fetch(`/api/media/video/${encodeURIComponent(u.id)}`, { headers: { Authorization: `Bearer ${q.token}` } });
+      if (!res.ok) throw await mediaError(res, 'دریافت فیلم ناموفق بود');
+      // data: URLs are blocked by the site's media CSP, so play from a blob: URL
+      return { title: u.title, src: URL.createObjectURL(await res.blob()) };
+    },
     onSuccess: setOpen,
     onError: e => toast.error(e.message),
   });

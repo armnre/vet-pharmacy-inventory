@@ -8,7 +8,6 @@ import { zite } from 'zitejs/db';
 import { BASE_ATTENDANCE_TRACKED, locName, requireStaff } from './auth.server';
 import { logEvent } from './inventory.server';
 import { getSettings, saveSettings } from './settings.server';
-import { readMedia } from './media.server';
 import { loadFences } from './geo.server';
 import { fa, isoToJalali, jalaliToday, MONTHS } from './jalali';
 import { randomToken } from './crypto.server';
@@ -387,31 +386,6 @@ export const getAttendanceSuspicious = publicFn({ method: 'GET', description: 'S
       reviewed: Boolean(r.correctedBy),
     }));
     return { items, openCount: items.filter(i => !i.reviewed).length, canManage: me.permissions.includes('attendance.manage') };
-  });
-
-/** Returns the photo/video attached to one attendance event (for the reviewer of suspicious items). */
-export const getAttendanceProof = publicFn({ method: 'GET', description: 'Returns the photo or video proof attached to an attendance event' })
-  .validator(tok.extend({ eventId: z.string().min(1) }))
-  .handler(async ({ data }) => {
-    const { allowed } = await staffWithAny(data.token, ['attendance.view', 'attendance.manage']);
-    const ev = await zite.attendanceEvents.findOne({ id: data.eventId });
-    if (!ev) throw new ZiteError('NOT_FOUND', 'رویداد حضور پیدا نشد');
-    if (!allowed.some(l => l.id === ev.locationId)) throw new ZiteError('FORBIDDEN', 'به این محل دسترسی ندارید');
-    const rows = (await zite.attendanceProofs.findAll({ filters: { eventId: ev.id }, limit: 5 })).records;
-    const p = rows[0];
-    const stored = p ? await readMedia(p) : null;
-    if (!p || !stored) throw new ZiteError('NOT_FOUND', 'عکس یا فیلم این رویداد پیدا نشد یا پس از مدت نگهداری پاک شده است');
-    const mimeType = p.mimeType ?? stored.mimeType;
-    return {
-      id: p.id,
-      eventId: ev.id,
-      kind: p.kind === 'video' ? 'video' : 'photo',
-      mimeType,
-      size: p.size != null ? Number(p.size) : stored.bytes.length,
-      durationSec: p.durationSec != null ? Number(p.durationSec) : null,
-      data: p.data ?? `data:${mimeType};base64,${stored.bytes.toString('base64')}`,
-      createdAt: isoOf(p.createdAt),
-    };
   });
 
 export const getAttendanceReport = publicFn({ method: 'GET', description: 'Attendance report for a date range: per-person day totals (late, early leave, no checkout, absence), site and role comparison' })

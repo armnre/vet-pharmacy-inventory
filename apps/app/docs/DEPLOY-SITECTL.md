@@ -75,7 +75,7 @@ sudo -s -c '. /etc/sites/vetpharm.env; psql "$DATABASE_URL" -Atc "select name fr
 ## ۵. بازگشت (Rollback)
 
 - **بازگشت کد به نسخهٔ قبلی:** `sudo sitectl rollback vetpharm` (نسخهٔ قبلی را فعال و ری‌استارت می‌کند و سلامت را می‌سنجد)، یا `sudo sitectl rollback vetpharm <نام-پوشه-ریلیز>`. فهرست نسخه‌ها: `sudo sitectl releases vetpharm`.
-- مهاجرت‌های افزوده‌شده در این نسخه‌بندی همگی افزایشی‌اند (فقط ستون/جدول/ایندکس جدید؛ بدون حذف رکورد یا ستون): `021_attendance.sql`، `022_attendance_geo_proof_qr.sql`، `023_packages_created_at.sql`. بنابراین بازگشت کد به نسخهٔ قبل نیازی به بازگردانی دیتابیس ندارد و کد قدیمی با اسکیمای جدید کار می‌کند.
+- مهاجرت‌های افزوده‌شده در این نسخه‌بندی همگی افزایشی‌اند (فقط ستون/جدول/ایندکس جدید؛ بدون حذف رکورد یا ستون): `021_attendance.sql`، `022_attendance_geo_proof_qr.sql`، `023_packages_created_at.sql`، `024_media_disk_storage.sql`. بنابراین بازگشت کد به نسخهٔ قبل نیازی به بازگردانی دیتابیس ندارد و کد قدیمی با اسکیمای جدید کار می‌کند؛ **تنها استثنا:** اگر `scripts/migrate-media.mjs` اجرا شده باشد، ردیف‌های مهاجرت‌شده `data=NULL` دارند و در کد قبل از D5 قابل نمایش نیستند؛ در صورت نیاز به بازگشت به نسخهٔ قبل از D5، ابتدا `sitectl rollback vetpharm` را انجام دهید (فایل‌های دیسک حذف نمی‌شوند) و سپس در صورت لزوم از پشتیبان `predeploy` بازگردانی کنید.
 - **بازگردانی دیتابیس (فقط در صورت خرابی داده):** `sudo sitectl restore vetpharm /var/backups/sites/vetpharm/<file>.dump` — ابتدا خودش یک پشتیبان `prerestore` می‌گیرد، سرویس را متوقف، دیتابیس را بازمی‌گرداند و سرویس را روشن می‌کند.
 - **بازگشت پیکربندی nginx:** `nginx.sh` پیش از هر تغییر از کل `/etc/nginx` پشتیبان می‌گیرد (`/root/nginx-backup-<ts>`) و در صورت خطای `nginx -t` یا تغییر وضعیت سایت‌های دیگر خودکار همان را برمی‌گرداند؛ بازگشت دستی: `rm -rf /etc/nginx && cp -a /root/nginx-backup-<ts> /etc/nginx && nginx -t && systemctl reload nginx`.
 
@@ -87,9 +87,17 @@ sudo -s -c '. /etc/sites/vetpharm.env; psql "$DATABASE_URL" -Atc "select name fr
 
 ## ۷. پیکربندی محیط (`/etc/sites/vetpharm.env`)
 
-کلیدهای موجود (فقط نام؛ مقدارها راز هستند و در این سند نیستند): `SITE_NAME`، `SITE_DOMAIN`، `SITE_REPO`، `SITE_BRANCH`، `NODE_ENV`، `PORT`، `DATABASE_URL`، `SESSION_SECRET`، `COOKIE_SECURE`، `UPLOAD_DIR`، `QR_SECRET`، `QR_REQUIRE_SIGNED`، `SMS_PROVIDER`، `TRUSTED_PROXY_CIDRS`، `TRUSTED_PROXY_HEADER`، `TILE_URL`، `ADMIN_PHONE`، `ADMIN_USERNAME`، `ADMIN_PASSWORD`، `SEED_DEMO`.
+کلیدهای موجود (فقط نام؛ مقدارها راز هستند و در این سند نیستند): `SITE_NAME`، `SITE_DOMAIN`، `SITE_REPO`، `SITE_BRANCH`، `NODE_ENV`، `PORT`، `DATABASE_URL`، `SESSION_SECRET`، `COOKIE_SECURE`، `UPLOAD_DIR`، `QR_SECRET`، `QR_REQUIRE_SIGNED`، `SMS_PROVIDER`، `TRUSTED_PROXY_CIDRS`، `TRUSTED_PROXY_HEADER`، `TILE_URL`، `ADMIN_PHONE`، `ADMIN_USERNAME`، `ADMIN_PASSWORD`، `SEED_DEMO`؛ کلیدهای اختیاری D5/حضور: `PUBLIC_BASE_URL` (آدرس پایهٔ عمومی برای QR پوسترها، مثلاً `https://inventory.paramistech.ir`)، `VIDEO_QUOTA_MB` (سهمیهٔ دیسک ویدئوها به مگابایت؛ پیش‌فرض ۵۱۲)، `MEDIA_MIN_FREE_MB` (حداقل فضای آزاد دیسک به مگابایت؛ پیش‌فرض ۳۰۷۲).
 
-مقادیر غیرحساس فعلی: `NODE_ENV=production`، `PORT=3104`، `UPLOAD_DIR=/srv/sites/vetpharm/shared/uploads`، `SMS_PROVIDER=demo`، `SEED_DEMO=false`.
+مقادیر غیرحساس فعلی: `NODE_ENV=production`، `PORT=3104`، `UPLOAD_DIR=/srv/sites/vetpharm/shared/uploads`، `PUBLIC_BASE_URL=https://inventory.paramistech.ir`، `SMS_PROVIDER=demo`، `SEED_DEMO=false`؛ `VIDEO_QUOTA_MB` و `MEDIA_MIN_FREE_MB` تنظیم نشده‌اند و پیش‌فرض‌های کد (۵۱۲ و ۳۰۷۲) اعمال می‌شوند.
+
+**پس از دپلوی D5 (یک‌بار):** انتقال ردیف‌های قدیمی base64 به دیسک — در پوشهٔ نسخهٔ فعال، با env سرور (بدون چاپ مقدارها):
+
+```bash
+sudo -s -c 'cd /srv/sites/vetpharm/current/api && set -a && . /etc/sites/vetpharm.env && set +a && node scripts/migrate-media.mjs --dry-run && node scripts/migrate-media.mjs'
+```
+
+خروجی یک خط JSON با `proofs`/`videos` (`migrated`, `bytes`, `failed`) و `remaining` است؛ کد خروج ۱ یعنی دست‌کم یک ردیف خطا داده و دست‌نخورده مانده (اجرای دوباره آن را امتحان می‌کند). اجرای دوبارهٔ موفق ۰ ردیف مهاجرت می‌دهد. cron پیشنهادی نگهداری (خرید سرور زمان‌بندی cron را تعیین کند): `scripts/maintenance.mjs` (پاک‌سازی فیلم‌های قدیمی‌تر از `videoKeepDays` و نشست‌های منقضی) و `scripts/attendance-maintenance.mjs` (بستن خودکار، پاک‌سازی مختصات و مدرک‌های قدیمی با حذف فایل دیسک).
 
 - تغییر env بدون دپلوی: ویرایش `/etc/sites/vetpharm.env` و `sudo sitectl restart vetpharm`.
 - `SEED_DEMO=false` است؛ `deploy/native/seed.sh` فقط در نصب اولیهٔ مدیر را می‌سازد و روی نصب موجود کاری نمی‌کند.
@@ -123,6 +131,7 @@ sudo -s -c '. /etc/sites/vetpharm.env; psql "$DATABASE_URL" -Atc "select name fr
 | ۱۴۰۵/۱۰/۰۸ (۲۰۲۶-۱۲-۲۹) | `d8c9d64` (PR #27) | تا `020_multi_open_boxes.sql` | سالم |
 | ۱۴۰۵/۱۰/۱۱ (۲۰۲۷-۰۱-۰۱) | `2963546` (PR #28 حضور و غیاب + PR #29 CI + PR #30 دروازهٔ کیفیت UX) | `021`، `022`، `023` | `healthy ✔`؛ پشتیبان `predeploy` ‏(۱٫۷M) |
 | ۱۴۰۵/۱۰/۱۱ (۲۰۲۷-۰۱-۰۱) | `c85756a` (PR #31 اصلاح `BUILD_COMMIT` + هم‌راستایی `verify.sh`/nginx) | به‌روز (بدون مهاجرت جدید) | `healthy ✔`؛ CSP تولید با `'wasm-unsafe-eval'` هم‌راستا شد؛ سایت‌های دیگر بدون تغییر |
+| ۱۴۰۵/۱۰/۱۱ (۲۰۲۷-۰۱-۰۱) | `f58d460` (PR #33: فعال‌سازی حضور و غیاب در تولید + `PUBLIC_BASE_URL`) | به‌روز (بدون مهاجرت جدید) | `healthy ✔` (ریلیز `20270101-072759`)؛ `Settings.attendanceEnabled=true` با ثبت `AuditLog`؛ `PUBLIC_BASE_URL` در env سرویس؛ `verify.sh` همه سالم (خروج ۰) |
 
 ### گزارش استقرار ۱۴۰۵/۱۰/۱۱ (خلاصه)
 

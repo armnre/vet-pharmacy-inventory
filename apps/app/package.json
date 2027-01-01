@@ -19,6 +19,7 @@
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "node scripts/seed.mjs",
     "db:admin": "node scripts/create-admin.mjs",
+    "db:migrate-media": "node scripts/migrate-media.mjs",
     "audit:lighthouse": "node scripts/lighthouse.mjs"
   },
   "dependencies": {

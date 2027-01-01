@@ -90,9 +90,11 @@ describe.skipIf(!enabled)('C5 — mandatory usage video setting', async () => {
     const row = await zite.usageVideos.findOne({ filters: { usageId: r.usageId } });
     expect(row).toMatchObject({ mimeType: 'video/webm', name: 'usage-test.webm', durationSec: 4 });
     expect(row!.size).toBe(2048);
-    const got = await fn(ops.getUsageVideo)({ data: { token: tok.keeper, usageId: r.usageId } });
-    expect(got.mimeType).toBe('video/webm');
-    expect(got.data).toBe(v);
+    const { handleMediaHttp } = await import('../../src/lib/media-http.server');
+    const got = await handleMediaHttp('video', String(r.usageId), new Request(`http://localhost/api/media/video/${r.usageId}`, { headers: { authorization: `Bearer ${tok.keeper}` } }));
+    expect(got.status).toBe(200);
+    expect(got.headers.get('content-type')).toBe('video/webm');
+    expect(Buffer.from(await got.arrayBuffer()).equals(Buffer.from(v.split(',')[1], 'base64'))).toBe(true);
     expect((await zite.packages.findOne({ id }))!.status).toBe('used');
     const list = await fn(ops.listUsages)({ data: { token: tok.keeper, loc } });
     expect(list.find((x: any) => x.id === r.usageId)).toMatchObject({ hasVideo: true, consumer: 'دکتر آزمون' });

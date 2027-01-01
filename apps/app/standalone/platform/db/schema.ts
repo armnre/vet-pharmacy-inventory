@@ -809,7 +809,7 @@ export const TABLES = {
   "Manufacturers": { "name": "text", "country": "text", "phone": "text", "notes": "text", "active": "boolean", "createdAt": "created" },
   "Roles": { "name": "text", "baseRole": "text", "geoRequired": "boolean", "canRequest": "boolean", "canConsume": "boolean", "description": "text", "active": "boolean", "permissions": "text", "locationIds": "text", "attendanceTracked": "boolean", "deletedAt": "text", "createdAt": "created" },
   "Usages": { "summary": "text", "locationId": "text", "staffId": "text", "staffName": "text", "roleTitle": "text", "consumer": "text", "reason": "text", "usedFor": "text", "packageCount": "number", "packageIds": "text", "note": "text", "hasVideo": "boolean", "insideFlag": "boolean", "auditLogId": "text", "createdAt": "created" },
-  "UsageVideos": { "usageId": "text", "name": "text", "mimeType": "text", "size": "number", "durationSec": "number", "data": "text", "storage": "text", "path": "text", "sha256": "text", "purgedAt": "created", "createdAt": "created" },
+  "UsageVideos": { "usageId": "text", "name": "text", "mimeType": "text", "size": "number", "durationSec": "number", "data": "text", "storage": "text", "path": "text", "sha256": "text", "purgedAt": "text", "createdAt": "created" },
   "AuditLogArchive": { "originalId": "text", "summary": "text", "type": "text", "locationId": "text", "toLocationId": "text", "staffId": "text", "staffName": "text", "packageCount": "number", "originalCreatedAt": "text", "archivedAt": "created" },
   "PackageEventsArchive": { "originalId": "text", "text": "text", "packageId": "text", "type": "text", "locationId": "text", "staffName": "text", "originalCreatedAt": "text", "archivedAt": "created" },
   "attendance_points": { "locationId": "text", "name": "text", "code": "text", "mode": "text", "rotatingSecret": "text", "active": "boolean", "direction": "text", "createdAt": "created", "revokedAt": "text", "rotatedAt": "text" },
@@ -819,7 +819,7 @@ export const TABLES = {
   "attendance_assignments": { "staffId": "text", "roleId": "text", "shiftId": "text", "fromDate": "text", "toDate": "text", "active": "boolean", "createdAt": "created" },
   "attendance_holidays": { "date": "text", "title": "text", "active": "boolean", "createdAt": "created" },
   "staff_devices": { "staffId": "text", "deviceHash": "text", "firstSeenAt": "text", "lastSeenAt": "text", "approved": "boolean", "note": "text" },
-  "attendance_proofs": { "eventId": "text", "staffId": "text", "kind": "text", "mimeType": "text", "size": "number", "durationSec": "number", "data": "text", "storage": "text", "path": "text", "sha256": "text", "purgedAt": "created", "createdAt": "created" }
+  "attendance_proofs": { "eventId": "text", "staffId": "text", "kind": "text", "mimeType": "text", "size": "number", "durationSec": "number", "data": "text", "storage": "text", "path": "text", "sha256": "text", "purgedAt": "text", "createdAt": "created" }
 } as const satisfies Record<string, Record<string, ColumnKind>>;
 
 export const CLIENT_TABLES = {

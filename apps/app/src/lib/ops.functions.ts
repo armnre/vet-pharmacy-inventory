@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { purgeVideosBefore, videoBytesUsed, videoQuotaBytes } from './videos.server';
-import { ensureMediaCapacity, notifyMediaGuard, readMedia, storeMedia } from './media.server';
+import { ensureMediaCapacity, notifyMediaGuard, storeMedia } from './media.server';
 import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
 import { MANAGERS, WRITERS, groupOf, locName, requireStaff, seesAll } from './auth.server';
@@ -406,7 +406,7 @@ async function prepareVideo(st: AppSettings, v: { name: string; data: string; du
       console.error(`video quota reached: ${Math.round(quota / 1048576)} MB`);
       throw new ZiteError('CONFLICT', st.videoRequired
         ? 'فضای ذخیره‌ی فیلم پر است و با تنظیم فعلی ثبت مصرف بدون فیلم مجاز نیست. به مدیر اطلاع دهید تا فیلم‌های قدیمی پاک شوند.'
-        : 'فضای ذخیره‌ی فیلم پر است؛ مصرف بدون فیلم ثبت شد. به مدیر اطلاع دهید تا فیلم‌های قدیمی پاک شوند.');
+        : 'فضای ذخیره‌ی فیلم پر است؛ ثبت مصرف رد شد. به مدیر اطلاع دهید تا فیلم‌های قدیمی پاک شوند.');
     }
   }
   await ensureMediaCapacity({ video: false, size });
@@ -471,26 +471,6 @@ export const listUsages = publicFn({ method: 'GET', description: 'Lists consumpt
       outside: r.insideFlag === false,
       createdAt: String(r.createdAt),
     }));
-  });
-
-/** Streams back a consumption video to people who can see that location. */
-export const getUsageVideo = publicFn({ method: 'GET', description: 'Returns the video of a consumption record' })
-  .validator(z.object({ token: z.string(), usageId: z.string() }))
-  .handler(async ({ data }) => {
-    const { allowed } = await requireStaff(data.token);
-    const u = await zite.usages.findOne({ id: data.usageId });
-    if (!u || !allowed.some(l => l.id === u.locationId)) throw new ZiteError('NOT_FOUND', 'فیلم پیدا نشد');
-    const v = await zite.usageVideos.findOne({ filters: { usageId: u.id } });
-    if (!v) throw new ZiteError('NOT_FOUND', 'فیلم پیدا نشد یا پس از مدت نگهداری پاک شده');
-    const stored = await readMedia(v);
-    if (!stored) throw new ZiteError('NOT_FOUND', 'فیلم پیدا نشد یا پس از مدت نگهداری پاک شده');
-    const mimeType = v.mimeType ?? stored.mimeType;
-    return {
-      name: v.name ?? 'video',
-      mimeType,
-      data: v.data ?? `data:${mimeType};base64,${stored.bytes.toString('base64')}`,
-      size: v.size ?? stored.bytes.length,
-    };
   });
 
 export const disposePackage = publicFn({ method: 'POST', description: 'Disposes an expired or damaged package with a reason' })
