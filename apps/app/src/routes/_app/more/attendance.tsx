@@ -1,12 +1,14 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
-import { AlertTriangle, Eye, Info } from 'lucide-react';
+import { toast } from 'sonner';
+import { AlertTriangle, Eye, Info, Power } from 'lucide-react';
+import { Button } from '@project/components/ui/button';
 import { BackHeader } from '../../../components/BackHeader';
 import { ErrorState, LoadingSkeleton } from '../../../components/ds';
 import { RoleGate } from '../../../components/RoleGate';
-import { getAttendanceAdmin } from '../../../lib/attendance.functions';
+import { getAttendanceAdmin, setAttendanceEnabled } from '../../../lib/attendance.functions';
 import { useSession } from '../../../lib/session';
 import { PresentTab } from '../../../components/attendance/PresentTab';
 import { ReportTab } from '../../../components/attendance/ReportTab';
@@ -54,6 +56,14 @@ function AttendanceAdminPage() {
     refetchInterval: 30_000,
   });
   const d = q.data;
+  const enable = useMutation({
+    mutationFn: () => setAttendanceEnabled({ data: { token, enabled: true } }),
+    onSuccess: () => {
+      toast.success('سامانهٔ حضور و غیاب روشن شد');
+      return Promise.all([qc.invalidateQueries({ queryKey: ['attendance'] }), qc.invalidateQueries({ queryKey: ['settings'] })]);
+    },
+    onError: e => toast.error(e.message),
+  });
 
   if (print) {
     return (
@@ -77,12 +87,19 @@ function AttendanceAdminPage() {
       ) : (
         <>
           {!d.settings.enabled && (
-            <div role="note" className="no-print mb-3 flex items-start gap-2 rounded-2xl border border-warning/30 bg-warning-soft p-3 text-sm leading-6 text-warning">
-              <Info aria-hidden className="mt-1 h-4 w-5 shrink-0" />
-              <span>
-                سامانهٔ حضور و غیاب خاموش است؛ دکمهٔ «ثبت حضور» و اسکن QR برای کارکنان کار نمی‌کند.
-                {d.canManage ? ' برای فعال‌سازی به تب «تنظیمات» بروید.' : ' فعال‌سازی در اختیار مدیر سیستم است.'}
+            <div role="note" className="no-print mb-3 flex flex-col gap-3 rounded-2xl border border-warning/30 bg-warning-soft p-3 text-sm leading-6 text-warning sm:flex-row sm:items-center">
+              <span className="flex flex-1 items-start gap-2">
+                <Info aria-hidden className="mt-1 h-4 w-5 shrink-0" />
+                <span>
+                  سامانهٔ حضور و غیاب خاموش است؛ دکمهٔ «ثبت حضور» و اسکن QR برای کارکنان کار نمی‌کند.
+                  {d.canSettings ? ' برای فعال‌سازی فوری روی دکمهٔ زیر بزنید.' : d.canManage ? ' برای فعال‌سازی به تب «تنظیمات» بروید.' : ' فعال‌سازی در اختیار مدیر سیستم است.'}
+                </span>
               </span>
+              {d.canSettings && (
+                <Button onClick={() => enable.mutate()} disabled={enable.isPending} className="min-h-[52px] shrink-0 rounded-2xl px-4 text-base">
+                  <Power aria-hidden className="h-5 w-5" /> {enable.isPending ? 'در حال فعال‌سازی…' : 'فعال‌سازی سامانهٔ حضور و غیاب'}
+                </Button>
+              )}
             </div>
           )}
           {!d.canManage && (

@@ -146,6 +146,33 @@ describe.skipIf(!enabled)('attendance (Section H)', async () => {
     expect(h.open).toBeNull();
   });
 
+  it('master switch: setAttendanceEnabled persists immediately, is audited and admin-only', async () => {
+    // keeper (attendance.manage) and viewer cannot flip the system switch
+    await expect((att.setAttendanceEnabled as Call)({ data: { token: tok.keeper, enabled: false } })).rejects.toThrow(/دسترسی/);
+    await expect((att.setAttendanceEnabled as Call)({ data: { token: tok.viewer, enabled: false } })).rejects.toThrow(/دسترسی/);
+    expect((await adminGet(tok.admin)).canSettings).toBe(true);
+    expect((await adminGet(tok.viewer)).canSettings).toBe(false);
+    const offAuditBefore = await auditAny('سامانهٔ حضور و غیاب خاموش شد');
+    const onAuditBefore = await auditAny('سامانهٔ حضور و غیاب روشن شد');
+
+    const off = (await (att.setAttendanceEnabled as Call)({ data: { token: tok.admin, enabled: false } })) as { enabled: boolean; changed: boolean };
+    expect(off).toMatchObject({ enabled: false, changed: true });
+    expect((await sql(`SELECT "attendanceEnabled" FROM "Settings" WHERE id = 'general'`)).rows[0].attendanceEnabled).toBe(false);
+    expect((await adminGet(tok.admin)).settings.enabled).toBe(false);
+    expect(await auditAny('سامانهٔ حضور و غیاب خاموش شد')).toBe(offAuditBefore + 1);
+    // the system really is off for staff until it is turned back on
+    await expect(scan(tok.branch, { code: pFixed.code, ...IN, accuracy: 12 })).rejects.toThrow(/غیرفعال/);
+
+    const on = (await (att.setAttendanceEnabled as Call)({ data: { token: tok.admin, enabled: true } })) as { enabled: boolean; changed: boolean };
+    expect(on).toMatchObject({ enabled: true, changed: true });
+    expect((await sql(`SELECT "attendanceEnabled" FROM "Settings" WHERE id = 'general'`)).rows[0].attendanceEnabled).toBe(true);
+    expect(await auditAny('سامانهٔ حضور و غیاب روشن شد')).toBe(onAuditBefore + 1);
+    // flipping to the value already stored is a no-op and writes no audit entry
+    const again = (await (att.setAttendanceEnabled as Call)({ data: { token: tok.admin, enabled: true } })) as { changed: boolean };
+    expect(again.changed).toBe(false);
+    expect(await auditAny('سامانهٔ حضور و غیاب روشن شد')).toBe(onAuditBefore + 1);
+  });
+
   it('resolves raw codes, links and rejects invalid codes', async () => {
     const r = (await (att.resolveAttendanceCode as Call)({ data: { token: tok.branch, code: pFixed.link } })) as { point: { id: string; locationName: string; mode: string }; code: string };
     expect(r.point.id).toBe(pFixed.id);

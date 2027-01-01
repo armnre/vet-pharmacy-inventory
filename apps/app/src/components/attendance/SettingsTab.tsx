@@ -6,7 +6,7 @@ import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Switch } from '@project/components/ui/switch';
 import { getSystemSettings, saveSystemSettings } from '../../lib/settings.functions';
-import { runAttendanceMaintenance } from '../../lib/attendance.functions';
+import { runAttendanceMaintenance, setAttendanceEnabled } from '../../lib/attendance.functions';
 import type { AppSettings } from '../../lib/constants';
 import { useSession } from '../../lib/session';
 import { fa } from '../../lib/jalali';
@@ -41,6 +41,21 @@ export function SettingsTab({ token, admin }: { token: string; admin: AdminData 
       return qc.invalidateQueries();
     },
     onError: e => toast.error(e.message),
+  });
+
+  // The master switch persists the moment it is flipped; leaving the tab with unsaved edits must never
+  // silently leave attendance off.
+  const toggleEnabled = useMutation({
+    mutationFn: (enabled: boolean) => setAttendanceEnabled({ data: { token, enabled } }),
+    onMutate: enabled => setForm(f => (f ? { ...f, attendanceEnabled: enabled } : f)),
+    onSuccess: (_r, enabled) => {
+      toast.success(enabled ? 'سامانهٔ حضور و غیاب روشن شد' : 'سامانهٔ حضور و غیاب خاموش شد');
+      return Promise.all([qc.invalidateQueries({ queryKey: ['attendance'] }), qc.invalidateQueries({ queryKey: ['settings'] })]);
+    },
+    onError: (e, enabled) => {
+      setForm(f => (f ? { ...f, attendanceEnabled: !enabled } : f));
+      toast.error(e.message);
+    },
   });
 
   const maint = useMutation({
@@ -122,9 +137,23 @@ export function SettingsTab({ token, admin }: { token: string; admin: AdminData 
     </label>
   );
 
+  const dirty = Boolean(q.data && form && JSON.stringify(form) !== JSON.stringify(q.data));
+
   return (
     <div className="space-y-3">
-      {toggle('attendanceEnabled', 'سامانهٔ حضور و غیاب فعال باشد', 'تا وقتی خاموش است، دکمهٔ ثبت حضور و اسکن QR کار نمی‌کند. پیش‌فرض: خاموش.')}
+      <label className="flex items-start justify-between gap-4 rounded-2xl border border-border/70 bg-card p-4 shadow-sm">
+        <span>
+          <span className="text-sm font-semibold">سامانهٔ حضور و غیاب فعال باشد</span>
+          <span className="mt-0.5 block text-xs leading-6 text-muted-foreground">با تغییر این کلید بلافاصله ذخیره می‌شود. تا وقتی خاموش است، دکمهٔ ثبت حضور و اسکن QR کار نمی‌کند. پیش‌فرض: خاموش.</span>
+          {toggleEnabled.isPending && <span className="mt-1 block text-xs font-semibold text-muted-foreground">در حال ذخیره…</span>}
+        </span>
+        <Switch
+          checked={Boolean(form.attendanceEnabled)}
+          disabled={toggleEnabled.isPending}
+          onCheckedChange={v => toggleEnabled.mutate(v)}
+          aria-label="سامانهٔ حضور و غیاب فعال باشد"
+        />
+      </label>
       {toggle('attendanceEnforceGeofence', 'الزام محدودهٔ مکانی (رد اسکن بیرون از محدوده)', 'روشن: اسکنی که خارج از محدودهٔ محل باشد با پیام فاصله رد می‌شود. خاموش: فقط ثبت می‌شود و علامت «خارج محدوده» می‌خورد. پیش‌فرض: روشن.')}
       {num('attendanceMaxAccuracyM', 'حداکثر خطای مجاز موقعیت (متر)', 'اگر دقت GPS از این بدتر باشد، «دقت پایین» علامت می‌خورد یا رد می‌شود. ۱۰ تا ۱۰۰۰؛ پیش‌فرض ۱۰۰.')}
       {num('attendanceMinIntervalSec', 'فاصلهٔ حداقل بین دو اسکن (ثانیه)', 'اسکن تکراری در این فاصله ثبت دوباره نمی‌کند (idempotent). ۱۰ تا ۳۶۰۰؛ پیش‌فرض ۶۰.')}
@@ -137,6 +166,17 @@ export function SettingsTab({ token, admin }: { token: string; admin: AdminData 
       <Button onClick={() => save.mutate(form)} disabled={invalid || save.isPending || !q.data} className="h-[52px] w-full rounded-2xl text-base">
         <Save aria-hidden className="h-5 w-5" /> ذخیرهٔ تنظیمات حضور و غیاب
       </Button>
+
+      {dirty && (
+        <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-20 lg:bottom-4">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-card/95 p-3 shadow-lg backdrop-blur">
+            <span className="text-sm font-semibold">تغییرات ذخیره‌نشده دارید</span>
+            <Button onClick={() => save.mutate(form)} disabled={invalid || save.isPending} className="h-[52px] shrink-0 rounded-2xl px-5 text-base">
+              <Save aria-hidden className="h-5 w-5" /> ذخیرهٔ تغییرات
+            </Button>
+          </div>
+        </div>
+      )}
 
       <Card>
         <span className="text-sm font-semibold">اجرای نگهداری الان</span>
