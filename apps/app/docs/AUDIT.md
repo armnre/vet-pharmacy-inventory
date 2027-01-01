@@ -284,3 +284,27 @@
 - **پایداری E2E آنلاین:** در ویندوز مقدار `navigator.onLine` و رویدادهای `online`/`offline` با نوسان آداپتور شبکهٔ سیستم بالا/پایین می‌شوند و یک‌بار در اجرای موبایل باعث شدند اسکن دوم به‌اشتباه در صف آفلاین برود. در `e2e/attendance.spec.ts` مقدار `navigator.onLine` در هر صفحه پیش‌فرض آنلاین است و فقط تست آفلاین وضعیت را صریح با `window.__e2eOnline(true/false)` (همراه با `context.setOffline`) عوض می‌کند تا رویداد `online`/`offline` قطعی باشد. رفتار خود برنامه تغییر نکرد (اسکن آفلاین به‌درستی صف و بعد همگام می‌شود).
 - آزمون با گوشی/کاربر واقعی انجام نشد؛ فقط Chromium موبایل/دسکتاپ با build تولید پشت CSP واقعی. دوربین با `--use-fake-device-for-media-stream` شبیه‌سازی شد؛ تست ضبط واقعی فیلم روی دستگاه واقعی انجام نشد.
 - باقی‌ماندهٔ مگاپرامپت ۵ (بعد از این PR): U4–U8 (جریان‌های تکمیلی، بهینه‌سازی موبایل/کارایی، axe کامل، رگرسیون بصری و Lighthouse CI)، D1 (حداقل موجودی هر محل)، D2 (API/webhook)، D3 (آفلاین کامل)، D5 (فیلم روی دیسک)، D6 (CI/deploy)، D7 و مستندات/بستهٔ تحویل نهایی.
+
+## مگاپرامپت ۵ — D6: نصب CI، غیرفعال‌سازی deploy قدیمی، مهاجرت `023` و رفع ۲۰ خطای پایهٔ typecheck — شاخهٔ `chore/d6-ci-clean-typecheck` (۱۴۰۵/۱۰/۱۱)
+
+### خواسته‌ها و نتیجه
+| خواسته | وضعیت | مدرک |
+|---|---|---|
+| نصب CI در `.github/workflows/ci.yml` (ماتریس PostgreSQL 14/18) | **انجام شد** | فایل از `docs/ci.proposed.yml` هم‌سان شد و `docs/ci.proposed.yml` هم نسخهٔ فعلی است؛ جاب `test`: کپی اپ به `../standalone-app`، `npm ci`، `typecheck:node`، `lint`، `shellcheck`، migrate+seed، `npm test`، `build:node`، `csp.test.ts` روی dist، `maintenance.mjs`، و روی PG18 اجرای E2E پشت CSP واقعی (سرور 3100 + پراکسی 3000)؛ جاب قدیمی `workspace` (`zitejs check`) که روی npm در دسترس نیست و همیشه قرمز بود حذف شد |
+| `deploy.yml` با سرور `sitectl` نمی‌خواند؛ غیرفعال شود | **انجام شد** | `.github/workflows/deploy.yml` فقط `workflow_dispatch` دستی است، هیچ سروری را صدا نمی‌زند، هیچ secret لازم ندارد و به `docs/DEPLOY-SITECTL.md` ارجاع می‌دهد |
+| راهنمای نصب CI | **انجام شد** | `docs/CI-INSTALL.md` (نصب، محتوای جاب‌ها، روش دستی از سایت GitHub وقتی توکن دسترسی `workflow` ندارد، وضعیت تأیید صادقانه) |
+| رفع خطاهای پایهٔ `npm run typecheck:node` | **انجام شد** | ۳ خطای `reports.functions.ts` با ستون واقعی `Packages.createdAt` (مهاجرت `023_packages_created_at.sql` + `schema.ts`) و ۱۷ خطای `possibly undefined` در `tests/api/invoices.test.ts` و `tests/api/manufacturer-supplier.test.ts` با assert غیرتهی؛ اکنون `tsc -p tsconfig.standalone.json` بدون خطا |
+
+### خروجی‌های واقعی
+- `npm run typecheck:node`: **بدون خطا** (قبلاً ۲۰ خطا).
+- `npm run lint`: بدون خطا (`0 errors, 4 warnings` — همان هشدارهای `any` در `tests/api/attendance.test.ts`).
+- `vitest` (unit + API): **۳۲ فایل / ۲۶۵ تست موفق** روی PostgreSQL 18.7 (پورت 55418) و **۳۲ فایل / ۲۶۵ تست موفق** روی PostgreSQL 14.25 (پورت 55414)؛ هر دو روی دیتابیس تازه (reset، مهاجرت ۰۰۱ تا ۰۲۳ و seed).
+- مهاجرت `023_packages_created_at.sql` روی هر دو نسخه اعمال شد؛ شبیه‌سازی backfill روی ردیف‌های قدیمی (در تراکنش برگشتی) روی PG18: ۴۶ بسته، ۴۶ مقدار پرشده، ۴۰ مورد دقیقاً برابر اولین `PackageEvents.createdAt`، ۶ بسته بدون رویداد با `now()`.
+- `npm run build:node`: موفق. `npx vitest ... tests/unit/csp.test.ts`: ۱۶ تست موفق. `node scripts/maintenance.mjs`: اجرای خشک بدون خطا.
+- **تست‌نشده:** `shellcheck` در این محیط نصب نیست و خود GitHub Actions در این محیط اجرا نشد؛ اولین اجرای CI آن‌ها و E2E کامل همهٔ specها در یک ران واحد را بررسی می‌کند.
+
+### یادداشت‌ها و ریسک‌ها
+- **مهاجرت 023 (افزایشی):** `Packages.createdAt timestamptz` با backfill از `min(PackageEvents.createdAt)` (یا `PackageEventsArchive.originalCreatedAt` اگر ISO باشد) و در نهایت `now()`؛ سپس `DEFAULT now()` و `NOT NULL` و ایندکس `Packages_createdAt_idx`. بدون حذف رکورد/ستون. rollback: ستون اضافه با کد قبلی سازگار است (کد قبلی از آن نمی‌خواند مگر گزارش `supplierPurchases` که قبلاً این فیلد را نداشت و «آخرین ورود» را همیشه «—» نشان می‌داد).
+- `Packages` در `standalone/platform/db/schema.ts` هم `createdAt` گرفت (هم در `PackagesRecordType` هم در `TABLES` به‌صورت `created` — فقط‌خواندنی و خودکار).
+- در `tests/api/manufacturer-supplier.test.ts` تست گزارش `supplierPurchases` حالا پر بودن «آخرین ورود» و کارکرد فیلتر بازهٔ شمسی (`from/to`) را هم بررسی می‌کند.
+- CI روی GitHub نیاز به توکن با دسترسی `workflow` برای push فایل‌های `.github/workflows/` دارد؛ اگر push رد شد، `docs/CI-INSTALL.md` روش ساخت دستی فایل را از سایت GitHub توضیح می‌دهد.

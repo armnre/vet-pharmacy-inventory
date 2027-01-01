@@ -3,22 +3,20 @@ on:
   push:
   pull_request:
 
+# Installed from apps/app/docs/ci.proposed.yml (see apps/app/docs/CI-INSTALL.md).
+# No secrets are needed. The obsolete "workspace" job (zitejs check) was dropped: zitejs is not on npm,
+# so it could never pass; the standalone app is the supported runtime and is typechecked below.
 jobs:
-  workspace:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund --ignore-scripts
-      - name: Typecheck (Zite workspace root)
-        run: npm run typecheck
   test:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ['14', '18']
+    name: test (PostgreSQL ${{ matrix.postgres }})
     services:
       postgres:
-        image: postgres:16
+        image: postgres:${{ matrix.postgres }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -33,6 +31,8 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/vetpharm
       QR_SECRET: ci-only-not-a-secret
       SMS_PROVIDER: demo
+      # lets tests/unit/csp.test.ts read deploy/shared-server/vetpharm.conf.tpl from outside the copied app
+      REPO_ROOT: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,11 +60,19 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build:node
+      - name: Bundle check (no outside URLs, wasm shipped) — re-runs the CSP test against dist/
+        run: npx vitest run --config vitest.config.mts tests/unit/csp.test.ts
+      - name: Maintenance script dry run
+        run: node scripts/maintenance.mjs
+      # E2E once (PostgreSQL 18): production build behind the real nginx CSP (e2e/support/csp-proxy.mjs),
+      # Chromium with a simulated camera (--use-fake-device-for-media-stream) for the QR / proof tests.
       - name: E2E + accessibility
+        if: matrix.postgres == '18'
         run: |
           npx playwright install --with-deps chromium
-          PORT=3000 node server/index.mjs &
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/v1/health && break; sleep 1; done
+          PORT=3100 node server/index.mjs &
+          UPSTREAM=http://127.0.0.1:3100 PORT=3000 node e2e/support/csp-proxy.mjs &
+          for i in $(seq 1 40); do curl -fsS http://127.0.0.1:3000/api/v1/health && break; sleep 1; done
           npx playwright test
       - name: Collect E2E report
         if: failure()
@@ -73,6 +81,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-pg${{ matrix.postgres }}
           path: playwright-report
           if-no-files-found: ignore
