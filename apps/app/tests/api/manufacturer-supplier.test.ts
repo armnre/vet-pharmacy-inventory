@@ -118,8 +118,8 @@ describe.skipIf(!enabled)('manufacturer vs supplier in goods receipt (Section B)
     expect(r2.manufacturer).toBe('رویان‌دارو');
     expect(r2.supplier).toBe('پخش دوم');
     const b2 = (await zite.batches.findAll({ filters: { itemId: drugId, batchNumber: 'MS-B2' }, limit: 10 })).records[0];
-    expect(b2.supplierId).toBe(sup2Id);
-    expect((await zite.items.findOne({ id: drugId })).manufacturerId).toBe(makerId);
+    expect(b2!.supplierId).toBe(sup2Id);
+    expect((await zite.items.findOne({ id: drugId }))!.manufacturerId).toBe(makerId);
   });
 
   it('receiveGoods: the drug default supplier is saved on the item only, never used as the batch seller', async () => {
@@ -130,8 +130,8 @@ describe.skipIf(!enabled)('manufacturer vs supplier in goods receipt (Section B)
     const item = (await zite.items.findOne({ id: r.itemId })) as any;
     expect(item.supplierId).toBe(sup2Id);
     const batch = await zite.batches.findOne({ id: r.batchId });
-    expect(batch.supplierId ?? '').toBe('');
-    expect(batch.supplier ?? '').toBe('');
+    expect(batch!.supplierId ?? '').toBe('');
+    expect(batch!.supplier ?? '').toBe('');
   });
 
   it('receiveGoods: an older batch without supplierId gets linked on the next receipt from that supplier', async () => {
@@ -140,8 +140,8 @@ describe.skipIf(!enabled)('manufacturer vs supplier in goods receipt (Section B)
     const batch = await zite.batches.create({ record: { itemId: item.id, batchNumber: 'MS-LEG-1', expiryDate: '2030-02-02', supplier: 'ms-legacy-seller', recalled: false } as any });
     await fn(ops.receiveGoods)({ data: { token, loc, itemId: item.id, batchNumber: 'MS-LEG-1', expiryDate: '2030-02-02', supplierId: legacySup, count: 1 } });
     const after = await zite.batches.findOne({ id: batch.id });
-    expect(after.supplierId).toBe(legacySup);
-    expect(after.supplier).toBe('ms-legacy-seller');
+    expect(after!.supplierId).toBe(legacySup);
+    expect(after!.supplier).toBe('ms-legacy-seller');
   });
 
   it('migration 015 backfills Batches.supplierId from exact trimmed case-insensitive supplier names without touching unknown ones', async () => {
@@ -153,8 +153,8 @@ describe.skipIf(!enabled)('manufacturer vs supplier in goods receipt (Section B)
     const b1 = await zite.batches.create({ record: { itemId: item.id, batchNumber: 'MS-BF-1', expiryDate: '2030-03-03', supplier: '  ms-backfill-supplier ', recalled: false } as any });
     const b2 = await zite.batches.create({ record: { itemId: item.id, batchNumber: 'MS-BF-2', expiryDate: '2030-03-03', supplier: 'تامین‌کننده ناشناخته', recalled: false } as any });
     await getPool().query(update!);
-    expect((await zite.batches.findOne({ id: b1.id })).supplierId).toBe(sup.id);
-    expect((await zite.batches.findOne({ id: b2.id })).supplierId ?? '').toBe('');
+    expect((await zite.batches.findOne({ id: b1.id }))!.supplierId).toBe(sup.id);
+    expect((await zite.batches.findOne({ id: b2.id }))!.supplierId ?? '').toBe('');
   });
 
   it('receiveInvoice: new item requires a manufacturer and every batch gets the header supplier', async () => {
@@ -222,6 +222,13 @@ describe.skipIf(!enabled)('manufacturer vs supplier in goods receipt (Section B)
     expect(only2.rows).toHaveLength(1);
     expect(only2.rows[0][0]).toBe('پخش دوم');
     expect(only2.rows[0][2]).toBe(1);
+    // Packages carry their own createdAt (migration 023): the last-receipt column is filled and the date filter works.
+    expect(only2.rows[0][4]).not.toBe('—');
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
+    const inRange = await fn(rep.getReport)({ data: { token, kind: 'supplierPurchases', locationId: loc, supplierId: sup2Id, from: today, to: today } });
+    expect(inRange.rows).toHaveLength(1);
+    const longAgo = await fn(rep.getReport)({ data: { token, kind: 'supplierPurchases', locationId: loc, supplierId: sup2Id, from: '2020-01-01', to: '2020-01-02' } });
+    expect(longAgo.rows).toHaveLength(0);
 
     const sm = await fn(rep.getReport)({ data: { token, kind: 'stockByManufacturer', locationId: loc, manufacturerId: makerId } });
     expect(sm.columns[0]).toBe('شرکت سازنده');
@@ -263,7 +270,7 @@ describe.skipIf(!enabled)('manufacturer vs supplier in goods receipt (Section B)
     expect(item.supplierId).toBeTruthy();
     expect(item.minStock).toBe(3);
     const maker = await zite.manufacturers.findOne({ id: item.manufacturerId });
-    expect(maker.name).toBe(mk);
+    expect(maker!.name).toBe(mk);
 
     const r2 = await fn(imp.importCatalog)({ data: { token, rows: [
       { name: drug, manufacturer: mk.replace('ms-', 'ms-'), supplier: sp, category: 'دسته جدید', unit: '', minStock: 9, withdrawalDays: 0, storage: '' },
@@ -271,10 +278,10 @@ describe.skipIf(!enabled)('manufacturer vs supplier in goods receipt (Section B)
     ] } });
     expect(r2).toMatchObject({ total: 2, created: 1, updated: 1, skipped: 0, makersCreated: 0, suppliersCreated: 0 });
     const item2 = await zite.items.findOne({ id: item.id });
-    expect(item2.category).toBe('دسته جدید');
-    expect(item2.minStock).toBe(9);
-    expect(item2.manufacturerId).toBe(item.manufacturerId);
-    expect(item2.supplierId).toBe(item.supplierId);
+    expect(item2!.category).toBe('دسته جدید');
+    expect(item2!.minStock).toBe(9);
+    expect(item2!.manufacturerId).toBe(item.manufacturerId);
+    expect(item2!.supplierId).toBe(item.supplierId);
   });
 
   it('importBulkReceipt creates packages with the supplier on the batch, auto-creates maker/supplier and flags bad rows', async () => {
@@ -295,11 +302,11 @@ describe.skipIf(!enabled)('manufacturer vs supplier in goods receipt (Section B)
     expect(r.errors[2]).toMatch(/ردیف 5.*تاریخ انقضا/);
     const item = (await zite.items.findAll({ filters: { name: drug }, limit: 10 })).records[0];
     const maker = await zite.manufacturers.findOne({ id: item.manufacturerId });
-    expect(maker.name).toBe(mk);
+    expect(maker!.name).toBe(mk);
     const batch = (await zite.batches.findAll({ filters: { itemId: item.id, batchNumber: 'MS-BULK-1' }, limit: 10 })).records[0];
     expect(batch.supplier).toBe(sp);
     expect(batch.supplierId).toBeTruthy();
-    expect((await zite.suppliers.findOne({ id: batch.supplierId })).name).toBe(sp);
+    expect((await zite.suppliers.findOne({ id: batch.supplierId }))!.name).toBe(sp);
     const pk = (await zite.packages.findAll({ filters: { batchId: batch.id }, limit: 50 })).records;
     expect(pk).toHaveLength(2);
     // A second file line for the same existing drug reuses the item and does not create it again.

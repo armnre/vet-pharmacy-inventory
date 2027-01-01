@@ -52,10 +52,10 @@ describe.skipIf(!enabled)('receive by invoice on PostgreSQL', async () => {
     const made = (await zite.items.findAll({ filters: { name: 'inv-new-drug' }, limit: 10 })).records[0];
     expect(made.manufacturerId).toBe(makerId);
     const b2 = await zite.batches.findOne({ id: r.results[1].batchId });
-    expect(b2.supplierId).toBe(supplierId);
-    expect(b2.supplier).toBe('inv-supplier');
+    expect(b2!.supplierId).toBe(supplierId);
+    expect(b2!.supplier).toBe('inv-supplier');
     const b1 = await zite.batches.findOne({ id: r.results[0].batchId });
-    expect(b1.supplierId).toBe(supplierId);
+    expect(b1!.supplierId).toBe(supplierId);
     const list = await fn(inv.listInvoices)({ data: { token: viewer } });
     const row = list.find((x: any) => x.id === r.invoiceId);
     expect(row.packages).toBe(5);

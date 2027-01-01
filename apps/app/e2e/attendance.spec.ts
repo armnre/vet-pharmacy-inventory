@@ -15,7 +15,7 @@ import { axe, shot, signIn } from './support/helpers';
 const INSIDE = { latitude: 35.7, longitude: 51.4, accuracy: 10 };
 const OUTSIDE = { latitude: 30.0, longitude: 50.0, accuracy: 10 };
 const CHROMIUM = process.env.CHROMIUM_PATH;
-const BASE = (process.env.BASE_URL || 'http://127.0.0.1:3005').replace(/\/+$/, '');
+const BASE = (process.env.BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
 /** Waits out the 10-second minimum scan interval set in test 1. */
 const SCAN_GAP = 10_800;
 
@@ -197,13 +197,16 @@ test('admin enables attendance with a short scan interval; the proof-required sw
   const swEnforce = page.getByRole('switch', { name: 'الزام محدودهٔ مکانی (رد اسکن بیرون از محدوده)' });
   const swProof = page.getByRole('switch', { name: 'ارسال عکس یا فیلم هنگام ثبت حضور الزامی باشد' });
   await expect(swEnabled).toBeVisible({ timeout: 20_000 });
-  await expect(swEnabled).toHaveAttribute('aria-checked', 'false');
+  await expect(swEnforce).toBeVisible();
+  await expect(swProof).toBeVisible();
+  // A retry after a partial first attempt finds the switch already on (the first attempt saved it); a fresh
+  // database starts with attendance off, so only turn it on when it is off.
+  if ((await swEnabled.getAttribute('aria-checked')) !== 'true') await swEnabled.click();
+  await expect(swEnabled).toHaveAttribute('aria-checked', 'true');
   await expect(swEnforce).toHaveAttribute('aria-checked', 'true');
   await expect(swProof).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByText('سه‌گانهٔ ضدتقلب')).toBeVisible();
 
-  await swEnabled.click();
-  await expect(swEnabled).toHaveAttribute('aria-checked', 'true');
   await page.getByLabel('فاصلهٔ حداقل بین دو اسکن (ثانیه)').fill('10');
   await page.getByRole('button', { name: 'ذخیرهٔ تنظیمات حضور و غیاب' }).click();
   await expect(page.getByText('تنظیمات حضور و غیاب ذخیره شد')).toBeVisible();

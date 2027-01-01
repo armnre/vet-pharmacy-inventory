@@ -9,6 +9,8 @@ export default defineConfig({
   testDir: 'e2e',
   timeout: 120_000, // login may wait out the demo-SMS rate limit (3 requests/minute)
   retries: process.env.CI ? 1 : 0,
+  // CI writes an HTML report (playwright-report/) so the workflow can upload it as an artifact on failure.
+  reporter: process.env.CI ? [['dot'], ['html', { open: 'never' }]] : 'line',
   // one at a time: several specs change global settings (geofence) and share one database
   workers: 1,
   use: {

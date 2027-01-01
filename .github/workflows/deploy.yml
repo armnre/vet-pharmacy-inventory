@@ -1,39 +1,23 @@
-# Optional automatic deploy over SSH after CI passes on main.
-# Enable by adding repository secrets: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY (and optionally DEPLOY_PORT).
-# The remote user needs passwordless sudo for: bash /opt/vet-pharmacy/app/deploy/update.sh
-name: Deploy
+# Automatic deployment over SSH is DISABLED on purpose.
+# The old workflow called /opt/vet-pharmacy/app/deploy/update.sh over SSH, which does not match the shared
+# sitectl server layout and silently did nothing without secrets. Deploys on the shared server are done by the
+# operator from the server itself: see docs/DEPLOY-SITECTL.md (sitectl deploy + deploy/shared-server/nginx.sh + verify.sh).
+# This workflow is manual-only (workflow_dispatch) and never touches a server.
+name: Deploy (disabled)
+
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
-      ref:
-        description: Branch or tag to deploy
-        default: main
+      note:
+        description: Optional note (deploys are done on the server with sitectl, see docs/DEPLOY-SITECTL.md)
+        required: false
+        default: ''
 
 jobs:
-  deploy:
-    if: ${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
+  disabled:
     runs-on: ubuntu-24.04
     steps:
-      - name: Check secrets
-        id: check
-        env:
-          HOST: ${{ secrets.DEPLOY_HOST }}
+      - name: Explain
         run: |
-          if [ -z "$HOST" ]; then echo "DEPLOY_HOST not set — skipping deploy"; echo "skip=true" >> "$GITHUB_OUTPUT"; fi
-      - name: Deploy over SSH
-        if: steps.check.outputs.skip != 'true'
-        env:
-          HOST: ${{ secrets.DEPLOY_HOST }}
-          USER: ${{ secrets.DEPLOY_USER }}
-          PORT: ${{ secrets.DEPLOY_PORT || '22' }}
-          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          REF: ${{ github.event.inputs.ref || 'main' }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -p "$PORT" "$HOST" >> ~/.ssh/known_hosts
-          ssh -i ~/.ssh/id_deploy -p "$PORT" "$USER@$HOST" "sudo bash /opt/vet-pharmacy/app/deploy/update.sh --ref '$REF'"
+          echo "Automatic deploy is disabled for this repository."
+          echo "Use sitectl on the shared server as described in docs/DEPLOY-SITECTL.md."

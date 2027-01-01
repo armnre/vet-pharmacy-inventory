@@ -235,6 +235,8 @@ export type PackagesRecordType = {
   shipmentId?: string;
   usedFor?: string;
   publicId?: string;
+  /** Read-only. "Created At". Auto-set when record was created (ISO 8601); migration 023 backfills it from the first package event. */
+  createdAt?: string;
 };
 
 /** What you may write when creating or updating a record in the "Packages" table. */
@@ -679,7 +681,8 @@ export const TABLES = {
     "recallFlag": "boolean",
     "usedFor": "text",
     "publicId": "text",
-    "shipmentId": "text"
+    "shipmentId": "text",
+    "createdAt": "created"
   },
   "AuditLog": {
     "summary": "text",
