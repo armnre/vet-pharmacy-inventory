@@ -13,6 +13,8 @@ export type RunOutcome =
   | { kind: 'queued'; message: string }
   | { kind: 'error'; message: string };
 
+export type ProofPayload = { kind: 'photo' | 'video'; data: string; durationSec?: number };
+
 export type QueueItem = {
   id: string;
   code: string;
@@ -23,6 +25,7 @@ export type QueueItem = {
   clientAt: string;
   deviceId: string;
   queuedAt: string;
+  proof?: ProofPayload;
 };
 
 const DEVICE_KEY = 'vet_device_id';
@@ -279,7 +282,7 @@ export function isOffline(): boolean {
 
 const QUEUED_MSG = 'ارتباط با سرور برقرار نشد؛ اسکن ذخیره شد و به‌محض وصل‌شدن اینترنت خودکار ارسال می‌شود.';
 
-async function enqueueScan(opts: { id?: string; code: string; t?: string; maxAccuracyM: number; fix?: PositionFix; clientAt?: string }): Promise<void> {
+async function enqueueScan(opts: { id?: string; code: string; t?: string; maxAccuracyM: number; fix?: PositionFix; clientAt?: string; proof?: ProofPayload }): Promise<void> {
   const fix = opts.fix ?? (await capturePosition({ maxAccuracyM: opts.maxAccuracyM }));
   const now = new Date().toISOString();
   await queueAdd({
@@ -292,21 +295,59 @@ async function enqueueScan(opts: { id?: string; code: string; t?: string; maxAcc
     clientAt: opts.clientAt ?? now,
     deviceId: getDeviceId(),
     queuedAt: now,
+    ...(opts.proof ? { proof: opts.proof } : {}),
   });
 }
 
+export type PreparedScan =
+  | {
+      kind: 'ready';
+      code: string;
+      t?: string;
+      point: { id: string; name: string; locationId: string; locationName: string; mode: string; direction: string };
+      settings: { enforce: boolean; maxAccuracyM: number; minIntervalSec: number; proofRequired: boolean };
+    }
+  | { kind: 'queued'; message: string }
+  | { kind: 'error'; message: string };
+
 /**
- * One scan: validate the payload, ask the server for the point settings, capture the position,
- * and send the scan. No extra button. Without a connection (or when it drops) the scan goes to
- * the offline queue and is sent later inside the late-sync window.
+ * First half of a scan: validates the payload and asks the server for the point settings (so the UI
+ * knows whether a photo/video proof is required before the position is captured).
  */
-export async function runAttendanceCheck(token: string, opts: { raw: string; t?: string }): Promise<RunOutcome> {
+export async function prepareAttendanceScan(token: string, opts: { raw: string; t?: string }): Promise<PreparedScan> {
   const parsed = parseAttendancePayload(opts.raw);
   if (!parsed) return { kind: 'error', message: 'کد QR حضور معتبر نیست' };
   const code = parsed.code;
   const t = opts.t ?? parsed.token;
   if (isOffline()) {
     await enqueueScan({ code, t, maxAccuracyM: 100 });
+    return { kind: 'queued', message: QUEUED_MSG };
+  }
+  try {
+    const info = await resolveAttendanceCode({ data: { token, code, t } });
+    return { kind: 'ready', code, t, point: info.point, settings: info.settings };
+  } catch (e) {
+    const m = msgOf(e);
+    if (isTransientError(m)) {
+      await enqueueScan({ code, t, maxAccuracyM: 100 });
+      return { kind: 'queued', message: QUEUED_MSG };
+    }
+    return { kind: 'error', message: m };
+  }
+}
+
+/**
+ * One scan: validate the payload, ask the server for the point settings, capture the position,
+ * and send the scan (with the optional photo/video proof). Without a connection (or when it drops)
+ * the scan goes to the offline queue and is sent later inside the late-sync window.
+ */
+export async function runAttendanceCheck(token: string, opts: { raw: string; t?: string; proof?: ProofPayload }): Promise<RunOutcome> {
+  const parsed = parseAttendancePayload(opts.raw);
+  if (!parsed) return { kind: 'error', message: 'کد QR حضور معتبر نیست' };
+  const code = parsed.code;
+  const t = opts.t ?? parsed.token;
+  if (isOffline()) {
+    await enqueueScan({ code, t, maxAccuracyM: 100, proof: opts.proof });
     return { kind: 'queued', message: QUEUED_MSG };
   }
   let settings = { enforce: true, maxAccuracyM: 100, minIntervalSec: 60 };
@@ -316,7 +357,7 @@ export async function runAttendanceCheck(token: string, opts: { raw: string; t?:
   } catch (e) {
     const m = msgOf(e);
     if (isTransientError(m)) {
-      await enqueueScan({ code, t, maxAccuracyM: 100 });
+      await enqueueScan({ code, t, maxAccuracyM: 100, proof: opts.proof });
       return { kind: 'queued', message: QUEUED_MSG };
     }
     return { kind: 'error', message: m };
@@ -326,13 +367,13 @@ export async function runAttendanceCheck(token: string, opts: { raw: string; t?:
   const clientAt = new Date().toISOString();
   const deviceId = getDeviceId();
   try {
-    const result = await checkAttendance({ data: { token, code, t, lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy, clientAt, clientEventId, deviceId } });
+    const result = await checkAttendance({ data: { token, code, t, lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy, clientAt, clientEventId, deviceId, ...(opts.proof ? { proof: opts.proof } : {}) } });
     return { kind: 'done', result };
   } catch (e) {
     const m = msgOf(e);
     if (isTransientError(m)) {
       // Keep the same clientEventId so a retry (even if the first request landed) is idempotent.
-      await enqueueScan({ id: clientEventId, code, t, maxAccuracyM: settings.maxAccuracyM, fix, clientAt });
+      await enqueueScan({ id: clientEventId, code, t, maxAccuracyM: settings.maxAccuracyM, fix, clientAt, proof: opts.proof });
       return { kind: 'queued', message: QUEUED_MSG };
     }
     return { kind: 'rejected', message: m };
@@ -349,7 +390,7 @@ export async function syncAttendanceQueue(token: string): Promise<{ synced: numb
   if (isOffline()) return { synced, dropped, remaining: items.length, messages };
   for (const it of items) {
     try {
-      await checkAttendance({ data: { token, code: it.code, t: it.t, lat: it.lat, lng: it.lng, accuracy: it.accuracy, clientAt: it.clientAt, clientEventId: it.id, deviceId: it.deviceId } });
+      await checkAttendance({ data: { token, code: it.code, t: it.t, lat: it.lat, lng: it.lng, accuracy: it.accuracy, clientAt: it.clientAt, clientEventId: it.id, deviceId: it.deviceId, ...(it.proof ? { proof: it.proof } : {}) } });
       await queueRemove(it.id);
       synced++;
     } catch (e) {

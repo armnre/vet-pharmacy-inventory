@@ -14,6 +14,7 @@ import { randomToken } from './crypto.server';
 import { ROLE_NAMES, type Role } from './constants';
 import type { PermKey } from './permissions';
 import {
+  ATT_DIRECTION_NAMES,
   ATT_FLAG_NAMES,
   ATT_ROTATE_SEC,
   ATT_STATUS_NAMES,
@@ -41,6 +42,7 @@ import {
   isoOf,
   loadAttendanceStaff,
   loadShifts,
+  normalizeProof,
   parseFlags,
   processScan,
   resolvePointFor,
@@ -117,6 +119,7 @@ export const getAttendanceHome = publicFn({ method: 'GET', description: 'Attenda
       distance: e.distance != null ? Number(e.distance) : null,
       note: e.note ?? '',
       createdVia: e.createdVia ?? '',
+      proofKind: e.proofKind ?? '',
       canUndo: e.id === lastUndoId && nowMs - Date.parse(isoOf(e.at)) <= ATT_UNDO_MS,
     }));
     const checkInMs = openSession ? Date.parse(isoOf(openSession.checkInAt)) : 0;
@@ -129,6 +132,7 @@ export const getAttendanceHome = publicFn({ method: 'GET', description: 'Attenda
         minIntervalSec: st.attendanceMinIntervalSec,
         autoCloseHours: st.attendanceAutoCloseHours,
         lateSyncHours: st.attendanceLateSyncHours,
+        proofRequired: st.attendanceProofRequired,
       },
       open: openSession
         ? {
@@ -181,12 +185,18 @@ export const resolveAttendanceCode = publicFn({ method: 'GET', description: 'Che
     const { st, point, code } = await resolvePointFor(staff, data.code, data.t, Date.now());
     return {
       code,
-      point: { id: point.id, name: point.name ?? '', locationId: point.locationId ?? '', locationName: locName(locs, point.locationId), mode: point.mode ?? 'fixed' },
+      point: { id: point.id, name: point.name ?? '', locationId: point.locationId ?? '', locationName: locName(locs, point.locationId), mode: point.mode ?? 'fixed', direction: point.direction === 'in' || point.direction === 'out' ? point.direction : 'both' },
       enabled: st.attendanceEnabled,
       tracked: staff.attendanceTracked,
-      settings: { enforce: st.attendanceEnforceGeofence, maxAccuracyM: st.attendanceMaxAccuracyM, minIntervalSec: st.attendanceMinIntervalSec },
+      settings: { enforce: st.attendanceEnforceGeofence, maxAccuracyM: st.attendanceMaxAccuracyM, minIntervalSec: st.attendanceMinIntervalSec, proofRequired: st.attendanceProofRequired },
     };
   });
+
+const proofShape = z.object({
+  kind: z.enum(['photo', 'video']),
+  data: z.string().min(40).max(12_000_000),
+  durationSec: z.number().min(0).max(60).optional(),
+});
 
 export const checkAttendance = publicFn({ method: 'POST', description: 'Registers an attendance check-in/check-out scan (server decides time, geofence, duplicates and flags)' })
   .validator(
@@ -200,6 +210,7 @@ export const checkAttendance = publicFn({ method: 'POST', description: 'Register
       clientEventId: z.string().min(8).max(80).optional(),
       deviceId: z.string().min(4).max(120).optional(),
       note: z.string().max(300).optional(),
+      proof: proofShape.optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -214,6 +225,7 @@ export const checkAttendance = publicFn({ method: 'POST', description: 'Register
       clientEventId: data.clientEventId,
       deviceId: data.deviceId,
       note: data.note,
+      proof: data.proof ? normalizeProof(data.proof) : undefined,
     });
   });
 
@@ -255,6 +267,7 @@ export const getAttendanceAdmin = publicFn({ method: 'GET', description: 'Admin 
         name: p.name ?? '',
         code: p.code ?? '',
         mode: p.mode === 'rotating' ? 'rotating' : 'fixed',
+        direction: p.direction === 'in' || p.direction === 'out' ? p.direction : 'both',
         active: p.active !== false && !p.revokedAt,
         createdAt: isoOf(p.createdAt),
         revokedAt: isoOf(p.revokedAt),
@@ -310,6 +323,7 @@ export const getAttendanceAdmin = publicFn({ method: 'GET', description: 'Admin 
         deviceBinding: st.attendanceDeviceBinding,
         retentionDays: st.attendanceRetentionDays,
         lateSyncHours: st.attendanceLateSyncHours,
+        proofRequired: st.attendanceProofRequired,
       },
       locations: allowed.map(l => ({ id: l.id, name: l.name, siteFence: fences.some(f => f.scopeType === 'site' && f.scopeId === l.id) })),
       points,
@@ -330,7 +344,7 @@ export const getAttendanceSuspicious = publicFn({ method: 'GET', description: 'S
     const allowedIds = allowed.map(l => l.id);
     const locIds = data.locationId ? allowedIds.filter(id => id === data.locationId) : allowedIds;
     const { rows } = await zite.sql({
-      query: `SELECT "id","sessionId","staffId","pointId","locationId","type","at","clientAt","lat","lng","accuracy","distance","inside","status","flags","deviceHash","note","createdVia","correctedBy","correctionReason" FROM "attendance_events" WHERE "locationId" = ANY($1) AND ("status" IN ('flagged','outside','low_accuracy','no_gps') OR ("createdVia" = 'scan' AND "correctedBy" IS NOT NULL)) AND ($2::boolean OR "correctedBy" IS NULL) ORDER BY "at" DESC LIMIT 300`,
+      query: `SELECT "id","sessionId","staffId","pointId","locationId","type","at","clientAt","lat","lng","accuracy","distance","inside","status","flags","deviceHash","note","createdVia","correctedBy","correctionReason","proofKind" FROM "attendance_events" WHERE "locationId" = ANY($1) AND ("status" IN ('flagged','outside','low_accuracy','no_gps') OR ("createdVia" = 'scan' AND "correctedBy" IS NOT NULL)) AND ($2::boolean OR "correctedBy" IS NULL) ORDER BY "at" DESC LIMIT 300`,
       params: [locIds, data.includeReviewed === true],
     });
     const [staffList, pointRes] = await Promise.all([loadAttendanceStaff(), zite.attendancePoints.findAll({ limit: 500 })]);
@@ -361,9 +375,33 @@ export const getAttendanceSuspicious = publicFn({ method: 'GET', description: 'S
       correctedBy: r.correctedBy ? String(r.correctedBy) : '',
       reviewedBy: r.correctedBy ? staffById.get(String(r.correctedBy))?.name ?? '—' : '',
       correctionReason: r.correctionReason ? String(r.correctionReason) : '',
+      proofKind: r.proofKind ? String(r.proofKind) : '',
       reviewed: Boolean(r.correctedBy),
     }));
     return { items, openCount: items.filter(i => !i.reviewed).length, canManage: me.permissions.includes('attendance.manage') };
+  });
+
+/** Returns the photo/video attached to one attendance event (for the reviewer of suspicious items). */
+export const getAttendanceProof = publicFn({ method: 'GET', description: 'Returns the photo or video proof attached to an attendance event' })
+  .validator(tok.extend({ eventId: z.string().min(1) }))
+  .handler(async ({ data }) => {
+    const { allowed } = await staffWithAny(data.token, ['attendance.view', 'attendance.manage']);
+    const ev = await zite.attendanceEvents.findOne({ id: data.eventId });
+    if (!ev) throw new ZiteError('NOT_FOUND', 'رویداد حضور پیدا نشد');
+    if (!allowed.some(l => l.id === ev.locationId)) throw new ZiteError('FORBIDDEN', 'به این محل دسترسی ندارید');
+    const rows = (await zite.attendanceProofs.findAll({ filters: { eventId: ev.id }, limit: 5 })).records;
+    const p = rows[0];
+    if (!p || !p.data) throw new ZiteError('NOT_FOUND', 'عکس یا فیلم این رویداد پیدا نشد یا پس از مدت نگهداری پاک شده است');
+    return {
+      id: p.id,
+      eventId: ev.id,
+      kind: p.kind === 'video' ? 'video' : 'photo',
+      mimeType: p.mimeType ?? (p.kind === 'video' ? 'video/webm' : 'image/jpeg'),
+      size: p.size != null ? Number(p.size) : null,
+      durationSec: p.durationSec != null ? Number(p.durationSec) : null,
+      data: p.data,
+      createdAt: isoOf(p.createdAt),
+    };
   });
 
 export const getAttendanceReport = publicFn({ method: 'GET', description: 'Attendance report for a date range: per-person day totals (late, early leave, no checkout, absence), site and role comparison' })
@@ -394,6 +432,7 @@ export const getAttendanceDisplay = publicFn({ method: 'GET', description: 'Curr
       name: point.name ?? '',
       code: point.code ?? '',
       mode: point.mode === 'rotating' ? 'rotating' : 'fixed',
+      direction: point.direction === 'in' || point.direction === 'out' ? point.direction : 'both',
       locationName: locName(allowed, point.locationId),
       raw,
       link,
@@ -413,33 +452,35 @@ export const runAttendanceMaintenance = publicFn({ method: 'POST', description: 
     const nowMs = Date.now();
     const closed = await closeStaleSessions(nowMs);
     const purged = await cleanupAttendanceRetention(nowMs);
-    return { ok: true as const, at: new Date(nowMs).toISOString(), closed: closed.closed, purged: purged.purged };
+    return { ok: true as const, at: new Date(nowMs).toISOString(), closed: closed.closed, purged: purged.purged, purgedProofs: purged.purgedProofs };
   });
 
 // ----------------------------------------------------------------------------------------------- points & posters
 
-export const saveAttendancePoint = publicFn({ method: 'POST', description: 'Creates or edits an attendance point (site, name, fixed/rotating QR)' })
-  .validator(tok.extend({ id: z.string().optional(), locationId: z.string().min(1), name: z.string().min(2).max(60), mode: z.enum(['fixed', 'rotating']).optional() }))
+export const saveAttendancePoint = publicFn({ method: 'POST', description: 'Creates or edits an attendance point (site, name, fixed/rotating QR, general/enter/exit QR)' })
+  .validator(tok.extend({ id: z.string().optional(), locationId: z.string().min(1), name: z.string().min(2).max(60), mode: z.enum(['fixed', 'rotating']).optional(), direction: z.enum(['both', 'in', 'out']).optional() }))
   .handler(async ({ data }) => {
     const { allowed, locs, staff: me } = await manager(data.token);
     const allowedIds = allowed.map(l => l.id);
     if (!allowedIds.includes(data.locationId)) throw new ZiteError('FORBIDDEN', 'به این محل دسترسی ندارید');
     const name = data.name.trim();
     const mode = data.mode === 'rotating' ? 'rotating' : 'fixed';
+    const direction = data.direction === 'in' || data.direction === 'out' ? data.direction : 'both';
+    const dirLabel = ATT_DIRECTION_NAMES[direction] ?? direction;
     const lname = locName(locs, data.locationId);
     if (data.id) {
       const p = (await zite.attendancePoints.findOne({ id: data.id })) as PointRow | undefined;
       if (!p) throw new ZiteError('NOT_FOUND', 'نقطهٔ حضور پیدا نشد');
       if (!allowedIds.includes(p.locationId ?? '')) throw new ZiteError('FORBIDDEN', 'به این محل دسترسی ندارید');
-      const rec: Record<string, unknown> = { name, locationId: data.locationId, mode };
+      const rec: Record<string, unknown> = { name, locationId: data.locationId, mode, direction };
       if (mode === 'rotating' && !p.rotatingSecret) rec.rotatingSecret = randomToken();
       await zite.attendancePoints.update({ id: p.id, record: rec });
-      await logEvent(me, { type: 'attendance', summary: `ویرایش نقطهٔ حضور «${name}» در ${lname}`, locationId: data.locationId });
+      await logEvent(me, { type: 'attendance', summary: `ویرایش نقطهٔ حضور «${name}» در ${lname} (${ATT_DIRECTION_NAMES[p.direction ?? 'both'] ?? 'ورود و خروج'} ← ${dirLabel})`, locationId: data.locationId });
       return { ok: true, id: p.id, code: p.code ?? '', link: attendanceLink(pubBase(), p.code ?? '') };
     }
     const code = randomAttendanceCode();
-    const created = await zite.attendancePoints.create({ record: { locationId: data.locationId, name, code, mode, rotatingSecret: mode === 'rotating' ? randomToken() : null, active: true } });
-    await logEvent(me, { type: 'attendance', summary: `ساخت نقطهٔ حضور «${name}» در ${lname} (کد ${code})`, locationId: data.locationId });
+    const created = await zite.attendancePoints.create({ record: { locationId: data.locationId, name, code, mode, direction, rotatingSecret: mode === 'rotating' ? randomToken() : null, active: true } });
+    await logEvent(me, { type: 'attendance', summary: `ساخت نقطهٔ حضور «${name}» در ${lname} (کد ${code} · ${dirLabel})`, locationId: data.locationId });
     return { ok: true, id: created.id, code, link: attendanceLink(pubBase(), code) };
   });
 

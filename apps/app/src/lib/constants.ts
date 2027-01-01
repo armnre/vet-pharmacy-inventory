@@ -14,6 +14,8 @@ export const KIND_NAMES: Record<string, string> = {
   storage: 'محل نگهداری',
   branch: 'شعبه',
   farm: 'مزرعه',
+  hall: 'سالن',
+  room: 'اتاق',
 };
 
 /** Defaults for the system settings row (`Settings`, id = "general"); see db/migrations/005. */
@@ -80,6 +82,8 @@ export type AppSettings = {
   attendanceRetentionDays: number;
   /** Offline scans older than this many hours are rejected; younger ones are stored as late_sync. */
   attendanceLateSyncHours: number;
+  /** true = a scan without a photo/video proof is rejected (employer requirement #3). */
+  attendanceProofRequired: boolean;
 };
 
 export const SETTINGS_DEFAULTS: AppSettings = {
@@ -118,6 +122,7 @@ export const SETTINGS_DEFAULTS: AppSettings = {
   attendanceDeviceBinding: true,
   attendanceRetentionDays: 365,
   attendanceLateSyncHours: 24,
+  attendanceProofRequired: false,
 };
 
 export type EffStatus = 'active' | 'near' | 'expired' | 'boxed' | 'transit' | 'used' | 'disposed' | 'recalled' | 'missing';

@@ -66,7 +66,7 @@ export const PAGES: NavPage[] = [
 
   { key: 'users', perm: 'users-manage', to: '/more/users', title: 'کاربران', desc: 'ساخت و ویرایش کاربر، نقش و محل', icon: Users, category: 'admin', roles: ['admin'] },
   { key: 'roles', perm: 'roles-manage', to: '/more/roles', title: 'نقش‌ها', desc: 'نقش‌های سفارشی و مجوزها', icon: UserCog, category: 'admin', roles: ['admin'] },
-  { key: 'locations', perm: 'locations-manage', to: '/more/locations', title: 'شعبه‌ها و محل‌ها', desc: 'انبار، شعبه و مزرعه', icon: MapPin, category: 'admin', roles: ['admin'] },
+  { key: 'locations', perm: 'locations-manage', to: '/more/locations', title: 'شعبه‌ها و محل‌ها', desc: 'انبار، شعبه، مزرعه، سالن و اتاق با موقعیت مکانی', icon: MapPin, category: 'admin', roles: ['admin'] },
   { key: 'settings', perm: 'settings-manage', to: '/more/settings', title: 'تنظیمات سامانه', desc: 'انقضا، معدوم‌سازی و موقعیت مکانی', icon: SlidersHorizontal, category: 'admin', roles: ['admin'] },
   { key: 'geofences', perm: 'geofences-manage', to: '/more/geofences', title: 'محدوده‌ها', desc: 'نقطه و شعاع مجاز روی نقشه', icon: Radius, category: 'admin', roles: ['admin'] },
   { key: 'api-keys', perm: 'api-keys-manage', to: '/more/api-keys', title: 'کلیدهای API', desc: 'اتصال به حسابداری و سامانه‌های دیگر', icon: KeyRound, category: 'admin', roles: ['admin'] },

@@ -31,6 +31,9 @@ export type LocationsRecordType = {
   parentId?: string;
   isCentral?: boolean;
   active?: boolean;
+  lat?: number;
+  lng?: number;
+  radiusM?: number;
 };
 
 /** What you may write when creating or updating a record in the "Locations" table. */
@@ -40,6 +43,9 @@ export type LocationsRecordInput = {
   parentId: string | null;
   isCentral: string | boolean | null;
   active: string | boolean | null;
+  lat?: string | number | null;
+  lng?: string | number | null;
+  radiusM?: string | number | null;
 };
 
 /** A record in the "Staff" table, as it is read back. */
@@ -348,6 +354,7 @@ export type SettingsRecordType = {
   attendanceDeviceBinding?: boolean;
   attendanceRetentionDays?: number;
   attendanceLateSyncHours?: number;
+  attendanceProofRequired?: boolean;
   updatedAt?: string;
 };
 
@@ -374,6 +381,7 @@ export type SettingsRecordInput = {
   attendanceDeviceBinding?: string | boolean | null;
   attendanceRetentionDays?: string | number | null;
   attendanceLateSyncHours?: string | number | null;
+  attendanceProofRequired?: string | boolean | null;
   updatedAt: string | Date | null;
 };
 
@@ -557,12 +565,12 @@ export interface ZiteAuthUser {
 }
 
 
-export type AttendancePointsRecordType = { id: string; locationId?: string; name?: string; code?: string; mode?: string; rotatingSecret?: string; active?: boolean; createdAt?: string; revokedAt?: string; rotatedAt?: string };
-export type AttendancePointsRecordInput = { locationId?: string | null; name?: string | null; code?: string | null; mode?: string | null; rotatingSecret?: string | null; active?: string | boolean | null; revokedAt?: string | Date | null; rotatedAt?: string | Date | null };
+export type AttendancePointsRecordType = { id: string; locationId?: string; name?: string; code?: string; mode?: string; rotatingSecret?: string; active?: boolean; direction?: string; createdAt?: string; revokedAt?: string; rotatedAt?: string };
+export type AttendancePointsRecordInput = { locationId?: string | null; name?: string | null; code?: string | null; mode?: string | null; rotatingSecret?: string | null; active?: string | boolean | null; direction?: string | null; revokedAt?: string | Date | null; rotatedAt?: string | Date | null };
 export type AttendanceSessionsRecordType = { id: string; staffId?: string; locationId?: string; pointInId?: string; pointOutId?: string; checkInAt?: string; checkOutAt?: string; durationMin?: number; status?: string; flags?: string; createdAt?: string };
 export type AttendanceSessionsRecordInput = { staffId?: string | null; locationId?: string | null; pointInId?: string | null; pointOutId?: string | null; checkInAt?: string | Date | null; checkOutAt?: string | Date | null; durationMin?: string | number | null; status?: string | null; flags?: string | null };
-export type AttendanceEventsRecordType = { id: string; sessionId?: string; staffId?: string; pointId?: string; locationId?: string; type?: string; at?: string; clientAt?: string; clientEventId?: string; lat?: number; lng?: number; accuracy?: number; distance?: number; inside?: boolean; status?: string; flags?: string; deviceHash?: string; note?: string; createdVia?: string; correctedBy?: string; correctionReason?: string; createdAt?: string };
-export type AttendanceEventsRecordInput = { sessionId?: string | null; staffId?: string | null; pointId?: string | null; locationId?: string | null; type?: string | null; at?: string | Date | null; clientAt?: string | Date | null; clientEventId?: string | null; lat?: string | number | null; lng?: string | number | null; accuracy?: string | number | null; distance?: string | number | null; inside?: string | boolean | null; status?: string | null; flags?: string | null; deviceHash?: string | null; note?: string | null; createdVia?: string | null; correctedBy?: string | null; correctionReason?: string | null };
+export type AttendanceEventsRecordType = { id: string; sessionId?: string; staffId?: string; pointId?: string; locationId?: string; type?: string; at?: string; clientAt?: string; clientEventId?: string; lat?: number; lng?: number; accuracy?: number; distance?: number; inside?: boolean; status?: string; flags?: string; deviceHash?: string; note?: string; createdVia?: string; correctedBy?: string; correctionReason?: string; proofKind?: string; createdAt?: string };
+export type AttendanceEventsRecordInput = { sessionId?: string | null; staffId?: string | null; pointId?: string | null; locationId?: string | null; type?: string | null; at?: string | Date | null; clientAt?: string | Date | null; clientEventId?: string | null; lat?: string | number | null; lng?: string | number | null; accuracy?: string | number | null; distance?: string | number | null; inside?: string | boolean | null; status?: string | null; flags?: string | null; deviceHash?: string | null; note?: string | null; createdVia?: string | null; correctedBy?: string | null; correctionReason?: string | null; proofKind?: string | null };
 export type AttendanceShiftsRecordType = { id: string; name?: string; startMin?: number; endMin?: number; graceLateMin?: number; graceEarlyMin?: number; days?: string; locationId?: string; active?: boolean; createdAt?: string; deletedAt?: string };
 export type AttendanceShiftsRecordInput = { name?: string | null; startMin?: string | number | null; endMin?: string | number | null; graceLateMin?: string | number | null; graceEarlyMin?: string | number | null; days?: string | null; locationId?: string | null; active?: string | boolean | null; deletedAt?: string | Date | null };
 export type AttendanceAssignmentsRecordType = { id: string; staffId?: string; roleId?: string; shiftId?: string; fromDate?: string; toDate?: string; active?: boolean; createdAt?: string };
@@ -571,6 +579,8 @@ export type AttendanceHolidaysRecordType = { id: string; date?: string; title?: 
 export type AttendanceHolidaysRecordInput = { date?: string | null; title?: string | null; active?: string | boolean | null };
 export type StaffDevicesRecordType = { id: string; staffId?: string; deviceHash?: string; firstSeenAt?: string; lastSeenAt?: string; approved?: boolean; note?: string };
 export type StaffDevicesRecordInput = { staffId?: string | null; deviceHash?: string | null; firstSeenAt?: string | Date | null; lastSeenAt?: string | Date | null; approved?: string | boolean | null; note?: string | null };
+export type AttendanceProofsRecordType = { id: string; eventId?: string; staffId?: string; kind?: string; mimeType?: string; size?: number; durationSec?: number; data?: string; createdAt?: string };
+export type AttendanceProofsRecordInput = { eventId?: string | null; staffId?: string | null; kind?: string | null; mimeType?: string | null; size?: string | number | null; durationSec?: string | number | null; data?: string | null };
 
 export type ColumnKind = 'text' | 'number' | 'boolean' | 'serial' | 'created';
 
@@ -595,7 +605,10 @@ export const TABLES = {
     "kind": "text",
     "parentId": "text",
     "isCentral": "boolean",
-    "active": "boolean"
+    "active": "boolean",
+    "lat": "number",
+    "lng": "number",
+    "radiusM": "number"
   },
   "Staff": {
     "customRoleId": "text",
@@ -769,6 +782,7 @@ export const TABLES = {
     "attendanceDeviceBinding": "boolean",
     "attendanceRetentionDays": "number",
     "attendanceLateSyncHours": "number",
+    "attendanceProofRequired": "boolean",
     "updatedAt": "text"
   },
   "Geofences": {
@@ -795,13 +809,14 @@ export const TABLES = {
   "UsageVideos": { "usageId": "text", "name": "text", "mimeType": "text", "size": "number", "durationSec": "number", "data": "text", "createdAt": "created" },
   "AuditLogArchive": { "originalId": "text", "summary": "text", "type": "text", "locationId": "text", "toLocationId": "text", "staffId": "text", "staffName": "text", "packageCount": "number", "originalCreatedAt": "text", "archivedAt": "created" },
   "PackageEventsArchive": { "originalId": "text", "text": "text", "packageId": "text", "type": "text", "locationId": "text", "staffName": "text", "originalCreatedAt": "text", "archivedAt": "created" },
-  "attendance_points": { "locationId": "text", "name": "text", "code": "text", "mode": "text", "rotatingSecret": "text", "active": "boolean", "createdAt": "created", "revokedAt": "text", "rotatedAt": "text" },
+  "attendance_points": { "locationId": "text", "name": "text", "code": "text", "mode": "text", "rotatingSecret": "text", "active": "boolean", "direction": "text", "createdAt": "created", "revokedAt": "text", "rotatedAt": "text" },
   "attendance_sessions": { "staffId": "text", "locationId": "text", "pointInId": "text", "pointOutId": "text", "checkInAt": "text", "checkOutAt": "text", "durationMin": "number", "status": "text", "flags": "text", "createdAt": "created" },
-  "attendance_events": { "sessionId": "text", "staffId": "text", "pointId": "text", "locationId": "text", "type": "text", "at": "text", "clientAt": "text", "clientEventId": "text", "lat": "number", "lng": "number", "accuracy": "number", "distance": "number", "inside": "boolean", "status": "text", "flags": "text", "deviceHash": "text", "note": "text", "createdVia": "text", "correctedBy": "text", "correctionReason": "text", "createdAt": "created" },
+  "attendance_events": { "sessionId": "text", "staffId": "text", "pointId": "text", "locationId": "text", "type": "text", "at": "text", "clientAt": "text", "clientEventId": "text", "lat": "number", "lng": "number", "accuracy": "number", "distance": "number", "inside": "boolean", "status": "text", "flags": "text", "deviceHash": "text", "note": "text", "createdVia": "text", "correctedBy": "text", "correctionReason": "text", "proofKind": "text", "createdAt": "created" },
   "attendance_shifts": { "name": "text", "startMin": "number", "endMin": "number", "graceLateMin": "number", "graceEarlyMin": "number", "days": "text", "locationId": "text", "active": "boolean", "createdAt": "created", "deletedAt": "text" },
   "attendance_assignments": { "staffId": "text", "roleId": "text", "shiftId": "text", "fromDate": "text", "toDate": "text", "active": "boolean", "createdAt": "created" },
   "attendance_holidays": { "date": "text", "title": "text", "active": "boolean", "createdAt": "created" },
-  "staff_devices": { "staffId": "text", "deviceHash": "text", "firstSeenAt": "text", "lastSeenAt": "text", "approved": "boolean", "note": "text" }
+  "staff_devices": { "staffId": "text", "deviceHash": "text", "firstSeenAt": "text", "lastSeenAt": "text", "approved": "boolean", "note": "text" },
+  "attendance_proofs": { "eventId": "text", "staffId": "text", "kind": "text", "mimeType": "text", "size": "number", "durationSec": "number", "data": "text", "createdAt": "created" }
 } as const satisfies Record<string, Record<string, ColumnKind>>;
 
 export const CLIENT_TABLES = {
@@ -840,5 +855,6 @@ export const CLIENT_TABLES = {
   "attendanceShifts": "attendance_shifts",
   "attendanceAssignments": "attendance_assignments",
   "attendanceHolidays": "attendance_holidays",
-  "staffDevices": "staff_devices"
+  "staffDevices": "staff_devices",
+  "attendanceProofs": "attendance_proofs"
 } as const;

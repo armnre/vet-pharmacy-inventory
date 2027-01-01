@@ -54,6 +54,7 @@ function fromRow(row: { [k: string]: unknown }): AppSettings {
     attendanceDeviceBinding: row.attendanceDeviceBinding !== false,
     attendanceRetentionDays: num(row.attendanceRetentionDays, SETTINGS_DEFAULTS.attendanceRetentionDays),
     attendanceLateSyncHours: num(row.attendanceLateSyncHours, SETTINGS_DEFAULTS.attendanceLateSyncHours),
+    attendanceProofRequired: row.attendanceProofRequired === true,
   };
 }
 
@@ -108,6 +109,7 @@ export async function saveSettings(s: AppSettings) {
     attendanceDeviceBinding: s.attendanceDeviceBinding,
     attendanceRetentionDays: s.attendanceRetentionDays,
     attendanceLateSyncHours: s.attendanceLateSyncHours,
+    attendanceProofRequired: s.attendanceProofRequired,
     updatedAt: new Date().toISOString(),
   };
   await zite.settings.bulkCreate({ records: [{ key: 'general', ...record }], matchOn: ['key'] });

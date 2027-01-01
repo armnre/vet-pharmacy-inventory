@@ -7,6 +7,7 @@ import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@project/components/ui/dialog';
 import { rotateAttendancePoint, saveAttendancePoint, setAttendancePointActive } from '../../lib/attendance.functions';
+import { ATT_DIRECTION_NAMES } from '../../lib/attendance';
 import { dateTimeFa, fa } from '../../lib/jalali';
 import { Card, EmptyState, SectionTitle } from '../ds';
 import { Serial, Tag } from '../ui-bits';
@@ -14,7 +15,7 @@ import { useConfirm } from '../useConfirm';
 import { selCls, type AdminData, type PointRow } from './types';
 import type { PosterKind } from './PosterPrint';
 
-type Draft = { id?: string; locationId: string; name: string; mode: 'fixed' | 'rotating' };
+type Draft = { id?: string; locationId: string; name: string; mode: 'fixed' | 'rotating'; direction: 'both' | 'in' | 'out' };
 
 /** Tab «نقاط و پوستر»: create/edit/deactivate attendance points, rotate codes, print posters/labels or open the rotating display. */
 export function PointsTab({ token, admin, onPrint }: { token: string; admin: AdminData; onPrint: (p: PointRow, kind: PosterKind) => void }) {
@@ -27,7 +28,7 @@ export function PointsTab({ token, admin, onPrint }: { token: string; admin: Adm
   const draftLoc = draft ? admin.locations.find(l => l.id === draft.locationId) : undefined;
 
   const save = useMutation({
-    mutationFn: (d: Draft) => saveAttendancePoint({ data: { token, id: d.id, locationId: d.locationId, name: d.name.trim(), mode: d.mode } }),
+    mutationFn: (d: Draft) => saveAttendancePoint({ data: { token, id: d.id, locationId: d.locationId, name: d.name.trim(), mode: d.mode, direction: d.direction } }),
     onSuccess: (_r, d) => {
       toast.success(d.id ? 'نقطهٔ حضور ویرایش شد' : 'نقطهٔ حضور ساخته شد؛ حالا پوستر را چاپ و نصب کنید');
       setDraft(null);
@@ -56,11 +57,11 @@ export function PointsTab({ token, admin, onPrint }: { token: string; admin: Adm
 
   const openNew = () => {
     setFormErr('');
-    setDraft({ locationId: admin.locations[0]?.id ?? '', name: '', mode: 'fixed' });
+    setDraft({ locationId: admin.locations[0]?.id ?? '', name: '', mode: 'fixed', direction: 'both' });
   };
   const openEdit = (p: PointRow) => {
     setFormErr('');
-    setDraft({ id: p.id, locationId: p.locationId, name: p.name, mode: p.mode === 'rotating' ? 'rotating' : 'fixed' });
+    setDraft({ id: p.id, locationId: p.locationId, name: p.name, mode: p.mode === 'rotating' ? 'rotating' : 'fixed', direction: p.direction === 'in' || p.direction === 'out' ? p.direction : 'both' });
   };
 
   const nameOk = Boolean(draft && draft.locationId && draft.name.trim().length >= 2 && draft.name.trim().length <= 60);
@@ -109,6 +110,7 @@ export function PointsTab({ token, admin, onPrint }: { token: string; admin: Adm
                   <div className="flex flex-wrap items-center gap-2">
                     <b className="text-sm">{p.name}</b>
                     <Tag tone={p.mode === 'rotating' ? 'warn' : 'info'}>{p.mode === 'rotating' ? 'چرخان' : 'ثابت'}</Tag>
+                    <Tag tone="muted">{ATT_DIRECTION_NAMES[p.direction ?? 'both'] ?? ATT_DIRECTION_NAMES.both}</Tag>
                     <Tag tone={p.active ? 'ok' : 'muted'}>{p.active ? 'فعال' : 'غیرفعال'}</Tag>
                     {p.siteFence ? <Tag tone="ok">محدوده تعریف‌شده</Tag> : <Tag tone="warn">بدون محدوده</Tag>}
                   </div>
@@ -294,6 +296,19 @@ export function PointsTab({ token, admin, onPrint }: { token: string; admin: Adm
                 <select aria-label="نوع کد" className={selCls} value={draft.mode} onChange={e => setDraft({ ...draft, mode: e.target.value === 'rotating' ? 'rotating' : 'fixed' })}>
                   <option value="fixed">ثابت — پوستر چاپی QR روی دیوار</option>
                   <option value="rotating">چرخان — QR روی صفحهٔ نمایش هر ۳۰ ثانیه عوض می‌شود</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-muted-foreground">کاربرد کد</span>
+                <select
+                  aria-label="کاربرد کد"
+                  className={selCls}
+                  value={draft.direction}
+                  onChange={e => setDraft({ ...draft, direction: e.target.value === 'in' ? 'in' : e.target.value === 'out' ? 'out' : 'both' })}
+                >
+                  <option value="both">عمومی — برای ورود و خروج (یک QR برای هر دو)</option>
+                  <option value="in">فقط ورود — با حضور باز، اسکن برای خروج پذیرفته نمی‌شود</option>
+                  <option value="out">فقط خروج — بدون حضور باز، اسکن پذیرفته نمی‌شود</option>
                 </select>
               </label>
               <p className="rounded-2xl bg-muted/60 p-3 text-caption leading-6 text-muted-foreground">

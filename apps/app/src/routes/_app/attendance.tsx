@@ -5,14 +5,15 @@ import { z } from 'zod';
 import { toast } from 'sonner';
 import { CalendarDays, CloudOff, Info, LogIn, LogOut, MapPin, RefreshCw, ShieldCheck, Undo2, UserCheck } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@project/components/ui/dialog';
 import { getAttendanceHome, undoAttendance } from '../../lib/attendance.functions';
-import { hasAttConsent, queueCount, runAttendanceCheck, saveAttConsent, syncAttendanceQueue, type RunOutcome } from '../../lib/attendanceClient';
-import { durationFa, minuteLabel, tehranMinutes } from '../../lib/attendance';
+import { hasAttConsent, prepareAttendanceScan, queueCount, runAttendanceCheck, saveAttConsent, syncAttendanceQueue, type ProofPayload, type RunOutcome } from '../../lib/attendanceClient';
+import { ATT_PROOF_NAMES, durationFa, minuteLabel, tehranMinutes } from '../../lib/attendance';
 import { dateTimeFa, fa, isoToJalali } from '../../lib/jalali';
 import { useSession } from '../../lib/session';
 import { CameraScanner } from '../../components/CameraScanner';
 import { AttendanceResultView } from '../../components/AttendanceResult';
+import { ProofCapture } from '../../components/attendance/ProofCapture';
+import { AttendanceConsentDialog } from '../../components/attendance/ConsentDialog';
 import { PageHeader } from '../../components/BackHeader';
 import { RoleGate } from '../../components/RoleGate';
 import { Card, EmptyState, ErrorState, LoadingSkeleton, SectionTitle, StatusBadge, type Tone } from '../../components/ds';
@@ -39,6 +40,7 @@ function AttendancePage() {
   const [consent, setConsent] = useState(() => hasAttConsent());
   const [scanOpen, setScanOpen] = useState(false);
   const [outcome, setOutcome] = useState<RunOutcome | null>(null);
+  const [pending, setPending] = useState<{ raw: string; t?: string; pointName: string; locationName: string; required: boolean; actionLabel: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [queued, setQueued] = useState(0);
   const [syncing, setSyncing] = useState(false);
@@ -112,7 +114,32 @@ function AttendancePage() {
     setScanOpen(false);
     setBusy(true);
     try {
-      const out = await runAttendanceCheck(token, { raw });
+      const prep = await prepareAttendanceScan(token, { raw });
+      if (prep.kind !== 'ready') {
+        setOutcome(prep);
+        await refreshQueue();
+        if (prep.kind === 'queued') void qc.invalidateQueries({ queryKey: ['attendance'] });
+        return;
+      }
+      setPending({
+        raw,
+        t: prep.t,
+        pointName: prep.point.name,
+        locationName: prep.point.locationName,
+        required: prep.settings.proofRequired,
+        actionLabel: open ? 'ثبت خروج' : 'ثبت حضور',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitScan = async (proof: ProofPayload | undefined) => {
+    if (!pending) return;
+    setBusy(true);
+    try {
+      const out = await runAttendanceCheck(token, { raw: pending.raw, t: pending.t, proof });
+      setPending(null);
       setOutcome(out);
       await refreshQueue();
       if (out.kind === 'done' || out.kind === 'queued') void qc.invalidateQueries({ queryKey: ['attendance'] });
@@ -140,36 +167,6 @@ function AttendancePage() {
   const open = d?.open ?? null;
   const t = d?.today;
   const m = d?.month;
-
-  const consentDialog = (
-    <Dialog open={!consent} onOpenChange={() => undefined}>
-      <DialogContent dir="rtl" className="max-h-[92dvh] w-[94%] max-w-lg overflow-y-auto rounded-3xl" onEscapeKeyDown={e => e.preventDefault()} onPointerDownOutside={e => e.preventDefault()} onInteractOutside={e => e.preventDefault()}>
-        <DialogHeader className="text-right sm:text-right">
-          <DialogTitle className="flex items-center gap-2 text-right"><ShieldCheck aria-hidden className="h-5 w-5 text-primary" /> حفظ حریم خصوصی موقعیت مکانی</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-2 text-sm leading-7 text-foreground/90">
-          <p>برای ثبت حضور و خروج، هنگام اسکن QR محل، موقعیت مکانی شما گرفته می‌شود. قبل از ادامه این موارد را بدانید:</p>
-          <ul className="list-disc space-y-1 pe-5 marker:text-primary">
-            <li>موقعیت مکانی فقط در لحظهٔ اسکن دریافت می‌شود؛ ردیابی دائمی در پس‌زمینه انجام نمی‌شود.</li>
-            <li>مختصات، دقت موقعیت و فاصله از نقطهٔ حضور برای بررسی محدوده و موارد مشکوک ذخیره می‌شود.</li>
-            <li>پس از پایان مدت نگهداری (پیش‌فرض {fa(365)} روز) مختصات خام پاک می‌شود و فقط وضعیت داخل/خارج محدوده و فاصله می‌ماند.</li>
-            <li>سوابق حضور شما برای خودتان، مدیر محل و مدیر سیستم قابل مشاهده است.</li>
-            <li>اگر GPS در دسترس نباشد یا دقت آن کم باشد، ثبت شما با علامت «نیازمند بررسی» ذخیره می‌شود.</li>
-            <li>شناسهٔ دستگاه فقط برای تشخیص دستگاه‌های جدید یا مشترک استفاده می‌شود.</li>
-          </ul>
-        </div>
-        <Button
-          className="h-[52px] w-full rounded-2xl text-base"
-          onClick={() => {
-            saveAttConsent();
-            setConsent(true);
-          }}
-        >
-          متوجه شدم و موافقم
-        </Button>
-      </DialogContent>
-    </Dialog>
-  );
 
   return (
     <div>
@@ -267,6 +264,7 @@ function AttendancePage() {
                       <b className="text-sm">{r.type === 'in' ? 'ورود' : 'خروج'}</b>
                       <span className="text-caption text-muted-foreground">{dateTimeFa(r.at)}</span>
                       <StatusBadge tone={toneOf(r.status)}>{r.statusLabel}</StatusBadge>
+                      {r.proofKind && <Tag tone="ok">{ATT_PROOF_NAMES[r.proofKind] ?? 'مدرک'}</Tag>}
                     </div>
                     <div className="mt-0.5 text-caption text-muted-foreground">{r.locationName}{r.pointName ? ` · ${r.pointName}` : ''}</div>
                     {r.flagLabels.length > 0 && (
@@ -325,6 +323,18 @@ function AttendancePage() {
 
       {scanOpen && <CameraScanner onCode={c => void handleRaw(c)} onClose={() => setScanOpen(false)} />}
 
+      {pending && (
+        <ProofCapture
+          required={pending.required}
+          pointName={pending.pointName}
+          locationName={pending.locationName}
+          actionLabel={pending.actionLabel}
+          busy={busy}
+          onCancel={() => setPending(null)}
+          onContinue={p => void submitScan(p)}
+        />
+      )}
+
       {busy && (
         <div role="status" aria-live="polite" className="fixed inset-x-0 bottom-6 z-[85] flex justify-center px-4">
           <div className="flex items-center gap-2 rounded-2xl border border-border/80 bg-card px-4 py-3 text-sm font-semibold shadow-lg">
@@ -335,7 +345,7 @@ function AttendancePage() {
 
       {outcome && <AttendanceResultView outcome={outcome} token={token} onClose={closeOutcome} />}
 
-      {consentDialog}
+      <AttendanceConsentDialog open={!consent} onAccept={() => { saveAttConsent(); setConsent(true); }} />
       {dialog}
     </div>
   );

@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle2, CloudOff, LogIn, LogOut, RotateCw, Undo2, X, XCircle, type LucideIcon } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
-import { minuteLabel, tehranMinutes } from '../lib/attendance';
+import { ATT_PROOF_NAMES, minuteLabel, tehranMinutes } from '../lib/attendance';
 import { undoAttendance } from '../lib/attendance.functions';
 import type { RunOutcome } from '../lib/attendanceClient';
 import { fa } from '../lib/jalali';
@@ -109,6 +109,7 @@ export function AttendanceResultView({
       const parts = [`ساعت ${minuteLabel(tehranMinutes(Date.parse(r.at)))}`];
       if (r.point.locationName) parts.push(`${r.point.locationName}${r.point.name ? ` — ${r.point.name}` : ''}`);
       if (r.distance != null) parts.push(`فاصله از مرکز: ${fa(Math.round(r.distance))} متر`);
+      if (r.proofKind) parts.push(`${ATT_PROOF_NAMES[r.proofKind] ?? 'مدرک'} ثبت شد`);
       detail = parts.join(' · ');
     }
   } else if (outcome.kind === 'queued') {

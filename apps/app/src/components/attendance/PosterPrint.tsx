@@ -24,6 +24,9 @@ export function PosterPrint({ point, kind, onBack }: { point: PointRow; kind: Po
   const needMm = qrMinSizeMm(payload, QR_LEVEL);
   const tooSmall = qrMm + 0.05 < needMm;
   const relativeLink = !/^https?:\/\//i.test(point.link);
+  const dir = point.direction === 'in' ? 'in' : point.direction === 'out' ? 'out' : 'both';
+  const dirHeading = dir === 'in' ? 'ثبت ورود' : dir === 'out' ? 'ثبت خروج' : 'ثبت حضور و خروج';
+  const dirHint = dir === 'in' ? 'دوربین اپ را روی این QR بگیرید؛ ورود شما ثبت می‌شود.' : dir === 'out' ? 'دوربین اپ را روی این QR بگیرید؛ خروج شما ثبت می‌شود.' : 'دوربین اپ را روی این QR بگیرید؛ حضور و خروج خودکار ثبت می‌شود.';
   return (
     <div>
       <style>{`@media print { ${page} }`}</style>
@@ -56,7 +59,7 @@ export function PosterPrint({ point, kind, onBack }: { point: PointRow; kind: Po
         <article dir="rtl" className="print-area mx-auto flex flex-col items-center justify-center gap-1 bg-white text-center text-black" style={{ width: '70mm', height: '70mm', padding: '3mm', breakInside: 'avoid' }}>
           <b style={{ fontSize: '11pt', lineHeight: 1.4 }}>{point.name}</b>
           <Qr text={payload} level={QR_LEVEL} style={{ width: `${qrMm}mm`, height: `${qrMm}mm` }} className="shrink-0" />
-          <span style={{ fontSize: '8pt', lineHeight: 1.4 }}>ثبت حضور · {point.locationName}</span>
+          <span style={{ fontSize: '8pt', lineHeight: 1.4 }}>{dir === 'in' ? 'ورود' : dir === 'out' ? 'خروج' : 'ورود و خروج'} · {point.locationName}</span>
         </article>
       ) : (
         <article
@@ -67,11 +70,11 @@ export function PosterPrint({ point, kind, onBack }: { point: PointRow; kind: Po
           <div>
             <div style={{ fontSize: '14pt', lineHeight: 1.8 }}>{point.locationName}</div>
             <h2 style={{ fontSize: '26pt', fontWeight: 800, lineHeight: 1.4 }}>{point.name}</h2>
-            <div style={{ fontSize: '16pt', lineHeight: 1.8 }}>ثبت حضور و خروج</div>
+            <div style={{ fontSize: '16pt', lineHeight: 1.8 }}>{dirHeading}</div>
           </div>
           <Qr text={payload} level={QR_LEVEL} style={{ width: `${qrMm}mm`, height: `${qrMm}mm` }} className="shrink-0" />
           <div style={{ fontSize: '12.5pt', lineHeight: 2 }}>
-            <div>دوربین اپ را روی این QR بگیرید؛ حضور و خروج خودکار ثبت می‌شود.</div>
+            <div>{dirHint}</div>
             {!point.revokedAt && point.active ? null : <div>توجه: این نقطه غیرفعال است.</div>}
             <div dir="ltr" style={{ fontFamily: 'monospace', fontSize: '11pt', wordBreak: 'break-all' }}>
               {point.link}

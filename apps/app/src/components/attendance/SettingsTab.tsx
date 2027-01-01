@@ -46,7 +46,7 @@ export function SettingsTab({ token, admin }: { token: string; admin: AdminData 
   const maint = useMutation({
     mutationFn: () => runAttendanceMaintenance({ data: { token } }),
     onSuccess: r => {
-      toast.success(`بستن خودکار: ${fa(r.closed)} نشست · پاک‌سازی مختصات قدیمی: ${fa(r.purged)} رویداد`);
+      toast.success(`بستن خودکار: ${fa(r.closed)} نشست · پاک‌سازی مختصات قدیمی: ${fa(r.purged)} رویداد · پاک‌سازی عکس/فیلم قدیمی: ${fa(r.purgedProofs)} مورد`);
       return qc.invalidateQueries({ queryKey: ['attendance'] });
     },
     onError: e => toast.error(e.message),
@@ -66,6 +66,7 @@ export function SettingsTab({ token, admin }: { token: string; admin: AdminData 
     const rows: [string, string][] = [
       ['سامانهٔ حضور و غیاب', s.enabled ? 'روشن' : 'خاموش'],
       ['الزام محدودهٔ مکانی', s.enforce ? 'اسکن بیرون از محدوده رد می‌شود' : 'فقط ثبت و علامت‌گذاری'],
+      ['عکس یا فیلم حضور', s.proofRequired ? 'الزامی — بدون عکس/فیلم ثبت نمی‌شود' : 'اختیاری — برای جلوگیری از تقلب توصیه می‌شود'],
       ['حداکثر خطای مجاز موقعیت', `${fa(s.maxAccuracyM)} متر`],
       ['فاصلهٔ حداقل بین دو اسکن', `${fa(s.minIntervalSec)} ثانیه`],
       ['بستن خودکار نشست باز پس از', `${fa(s.autoCloseHours)} ساعت`],
@@ -128,6 +129,7 @@ export function SettingsTab({ token, admin }: { token: string; admin: AdminData 
       {num('attendanceMaxAccuracyM', 'حداکثر خطای مجاز موقعیت (متر)', 'اگر دقت GPS از این بدتر باشد، «دقت پایین» علامت می‌خورد یا رد می‌شود. ۱۰ تا ۱۰۰۰؛ پیش‌فرض ۱۰۰.')}
       {num('attendanceMinIntervalSec', 'فاصلهٔ حداقل بین دو اسکن (ثانیه)', 'اسکن تکراری در این فاصله ثبت دوباره نمی‌کند (idempotent). ۱۰ تا ۳۶۰۰؛ پیش‌فرض ۶۰.')}
       {num('attendanceAutoCloseHours', 'بستن خودکار نشست باز پس از (ساعت)', 'نشستی که بدون خروج باز مانده، همراه با اطلاع‌رسانی به‌صورت خودکار بسته می‌شود. ۱ تا ۴۸؛ پیش‌فرض ۱۴.')}
+      {toggle('attendanceProofRequired', 'ارسال عکس یا فیلم هنگام ثبت حضور الزامی باشد', 'روشن: بدون عکس یا فیلم، اسکن QR ثبت نمی‌شود (سه‌گانهٔ ضدتقلب: موقعیت مکانی + QR محل + عکس/فیلم). خاموش: اختیاری است. پیش‌فرض: خاموش.')}
       {toggle('attendanceDeviceBinding', 'کنترل دستگاه (شناسهٔ مرورگر)', 'روشن: اولین دستگاه هر کاربر «در انتظار تأیید» است و دستگاه جدید یا دستگاه مشترک بین چند نفر علامت مشکوک می‌خورد. پیش‌فرض: روشن.')}
       {num('attendanceRetentionDays', 'نگهداری مختصات خام (روز)', 'پس از این مدت فقط داخل/خارج محدوده و فاصله می‌ماند و مختصات خام پاک می‌شود. ۳۰ تا ۳۶۵۰؛ پیش‌فرض ۳۶۵.')}
       {num('attendanceLateSyncHours', 'پنجرهٔ ارسال آفلاین (ساعت)', 'اسکن‌هایی که آفلاین ثبت و بعد ارسال می‌شوند تا این مدت با وضعیت «همگام‌سازی با تأخیر» پذیرفته می‌شوند. ۱ تا ۱۶۸؛ پیش‌فرض ۲۴.')}
@@ -139,7 +141,7 @@ export function SettingsTab({ token, admin }: { token: string; admin: AdminData 
       <Card>
         <span className="text-sm font-semibold">اجرای نگهداری الان</span>
         <span className="mt-0.5 block text-xs leading-6 text-muted-foreground">
-          نشست‌های باز قدیمی را خودکار می‌بندد و مختصات خام قدیمی‌تر از مدت نگهداری را پاک می‌کند. روی سرور اشتراکی، اسکریپت <code dir="ltr">node scripts/attendance-maintenance.mjs</code> را هر ۱۰ دقیقه با cron اجرا کنید (راهنما در docs/ATTENDANCE.md).
+          نشست‌های باز قدیمی را خودکار می‌بندد و مختصات خام و عکس/فیلم قدیمی‌تر از مدت نگهداری را پاک می‌کند (رکوردها حذف نمی‌شوند). روی سرور اشتراکی، اسکریپت <code dir="ltr">node scripts/attendance-maintenance.mjs</code> را هر ۱۰ دقیقه با cron اجرا کنید (راهنما در docs/ATTENDANCE.md).
         </span>
         <Button
           type="button"

@@ -51,6 +51,7 @@ export const zite = {
   attendanceAssignments: createTableClient<S.AttendanceAssignmentsRecordType, S.AttendanceAssignmentsRecordInput>('attendance_assignments'),
   attendanceHolidays: createTableClient<S.AttendanceHolidaysRecordType, S.AttendanceHolidaysRecordInput>('attendance_holidays'),
   staffDevices: createTableClient<S.StaffDevicesRecordType, S.StaffDevicesRecordInput>('staff_devices'),
+  attendanceProofs: createTableClient<S.AttendanceProofsRecordType, S.AttendanceProofsRecordInput>('attendance_proofs'),
   sql: createSqlClient(),
   /** Standalone only: all-or-nothing writes. The Zite platform client has no transaction. */
   transaction,

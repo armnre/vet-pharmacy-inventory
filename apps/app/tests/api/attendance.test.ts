@@ -20,6 +20,7 @@ describe.skipIf(!enabled)('attendance (Section H)', async () => {
   const settingsFn = await import('../../src/lib/settings.functions');
   const fenceFn = await import('../../src/lib/geofence.functions');
   const att = await import('../../src/lib/attendance.functions');
+  const adminFn = await import('../../src/lib/admin.functions');
   const reportsFn = await import('../../src/lib/reports.functions');
   const { SETTINGS_DEFAULTS } = await import('../../src/lib/constants');
   const { deviceHashOf, rotatingToken, rotatingSlot } = await import('../../src/lib/attendance');
@@ -100,6 +101,7 @@ describe.skipIf(!enabled)('attendance (Section H)', async () => {
   afterAll(async () => {
     await reset().catch(() => {});
     const staffIds = Object.values(ids);
+    await sql(`DELETE FROM "attendance_proofs" WHERE "staffId" = ANY($1)`, [staffIds]);
     await sql(`DELETE FROM "attendance_events" WHERE "locationId" = ANY($1) OR "staffId" = ANY($2)`, [[siteA, siteB], staffIds]);
     await sql(`DELETE FROM "attendance_sessions" WHERE "locationId" = ANY($1) OR "staffId" = ANY($2)`, [[siteA, siteB], staffIds]);
     await sql(`DELETE FROM "attendance_points" WHERE "locationId" = ANY($1)`, [[siteA, siteB]]);
@@ -521,7 +523,7 @@ describe.skipIf(!enabled)('attendance (Section H)', async () => {
     const shiftName = `${tag}-صبح اداری`;
     await expect((att.saveAttendanceShift as Call)({ data: { token: tok.keeper, name: 'xy', startMin: 480, endMin: 960, graceLateMin: 0, graceEarlyMin: 0, days: [0] } })).rejects.toThrow(/دسترسی/);
     await expect((att.saveAttendanceShift as Call)({ data: { token: tok.admin, name: 'بدون روز', startMin: 480, endMin: 960, graceLateMin: 0, graceEarlyMin: 0, days: [] } })).rejects.toThrow();
-    const sh = (await (att.saveAttendanceShift as Call)({ data: { token: tok.admin, name: shiftName, startMin: 480, endMin: 960, graceLateMin: 10, graceEarlyMin: 10, days: [0, 1, 2, 3, 4, 5], locationId: siteA } })) as { id: string };
+    const sh = (await (att.saveAttendanceShift as Call)({ data: { token: tok.admin, name: shiftName, startMin: 480, endMin: 960, graceLateMin: 10, graceEarlyMin: 10, days: [0, 1, 2, 3, 4, 5, 6], locationId: siteA } })) as { id: string };
     await expect((att.saveAttendanceAssignment as Call)({ data: { token: tok.admin, roleId: 'branch', shiftId: sh.id, fromDate: '', toDate: '' } })).resolves.toMatchObject({ ok: true });
     try {
       // one present-late day for branch2, no sessions for branch (absent)
@@ -576,4 +578,159 @@ describe.skipIf(!enabled)('attendance (Section H)', async () => {
     expect(r4.columns).toContain('ثبت ورود');
     await expect((reportsFn.getReport as Call)({ data: { token: tok.branch, kind: 'attMonthly' } })).rejects.toThrow(/دسترسی/);
   });
+
+  it('QR direction: enter-only / exit-only codes enforce the order and a general code does both', async () => {
+    await clean(ids.branch);
+    const pIn = (await (att.saveAttendancePoint as Call)({ data: { token: tok.admin, locationId: siteA, name: `${tag}-درب ورود`, mode: 'fixed', direction: 'in' } })) as { id: string; code: string };
+    const pOut = (await (att.saveAttendancePoint as Call)({ data: { token: tok.admin, locationId: siteA, name: `${tag}-درب خروج`, mode: 'fixed', direction: 'out' } })) as { id: string; code: string };
+    try {
+      await approveDevice(ids.branch, dev.branch);
+      const mk = (code: string, extra: Record<string, unknown> = {}) => scan(tok.branch, { code, ...IN, accuracy: 12, deviceId: dev.branch, clientEventId: uuid(), ...extra });
+      await expect(mk(pOut.code)).rejects.toThrow(/فقط برای ثبت خروج/);
+      const inR = await mk(pIn.code);
+      expect(inR.type).toBe('in');
+      expect(inR.status).toBe('ok');
+      await expect(mk(pIn.code)).rejects.toThrow(/فقط برای ثبت ورود/);
+      await age(ids.branch);
+      const outR = await mk(pOut.code, { accuracy: 13 });
+      expect(outR.type).toBe('out');
+      expect(outR.status).toBe('ok');
+      await age(ids.branch);
+      await expect(mk(pOut.code)).rejects.toThrow(/فقط برای ثبت خروج/);
+      // resolve + admin list report the direction; points created without one default to «both»
+      const res = (await (att.resolveAttendanceCode as Call)({ data: { token: tok.branch, code: pOut.code } })) as { point: { direction: string } };
+      expect(res.point.direction).toBe('out');
+      const adm = await adminGet(tok.keeper);
+      expect(adm.points.find((p: { id: string }) => p.id === pIn.id).direction).toBe('in');
+      expect(adm.points.find((p: { id: string }) => p.id === pOut.id).direction).toBe('out');
+      expect(adm.points.find((p: { id: string }) => p.id === pFixed.id).direction).toBe('both');
+      // editing the direction writes an audit entry and an invalid value is rejected by the validator
+      await (att.saveAttendancePoint as Call)({ data: { token: tok.admin, id: pOut.id, locationId: siteA, name: `${tag}-درب خروج`, mode: 'fixed', direction: 'both' } });
+      expect(await auditAny('فقط خروج')).toBeGreaterThanOrEqual(1);
+      await expect((att.saveAttendancePoint as Call)({ data: { token: tok.admin, locationId: siteA, name: 'نامعتبر', mode: 'fixed', direction: 'sideways' } })).rejects.toThrow();
+      await age(ids.branch);
+      const both = await mk(pOut.code, { accuracy: 14 });
+      expect(both.type).toBe('in');
+      expect(both.status).toBe('ok');
+    } finally {
+      await sql(`DELETE FROM "attendance_points" WHERE id = ANY($1)`, [[pIn.id, pOut.id]]);
+    }
+  });
+
+  it('photo/video proof: required mode refuses a scan without proof; proof is stored, readable and purged by retention', async () => {
+    await clean(ids.branch2);
+    const b64 = (s: string, repeat: number) => Buffer.from(s.repeat(repeat)).toString('base64');
+    const photo = () => ({ kind: 'photo', data: `data:image/jpeg;base64,${b64('proof-data-', 30)}` });
+    const video = () => ({ kind: 'video', data: `data:video/webm;base64,${b64('proof-video-', 60)}`, durationSec: 3 });
+    const mk = (extra: Record<string, unknown> = {}) => scan(tok.branch2, { code: pFixed.code, ...IN, accuracy: 12, deviceId: dev.branch2, clientEventId: uuid(), ...extra });
+    await save({ attendanceProofRequired: true });
+    try {
+      await approveDevice(ids.branch2, dev.branch2);
+      await expect(mk()).rejects.toThrow(/عکس یا فیلم برای ثبت حضور الزامی/);
+      await expect(mk({ proof: { kind: 'photo', data: `data:text/plain;base64,${b64('x', 40)}` } })).rejects.toThrow(/فرمت عکس/);
+      await expect(mk({ proof: { kind: 'photo', data: `data:image/jpeg;base64,${'A'.repeat(2_800_000)}` } })).rejects.toThrow(/حجم عکس/);
+      await expect(mk({ proof: { kind: 'video', data: `data:video/x-msvideo;base64,${b64('v', 60)}` } })).rejects.toThrow(/فرمت فیلم/);
+      // refused attempts leave no event behind
+      expect((await eventsOf(ids.branch2)).length).toBe(0);
+      const r1 = await mk({ proof: photo() });
+      expect(r1.type).toBe('in');
+      expect(r1.status).toBe('ok');
+      expect(r1.proofKind).toBe('photo');
+      const rows1 = (await sql(`SELECT * FROM "attendance_proofs" WHERE "eventId" = $1`, [r1.eventId])).rows;
+      expect(rows1.length).toBe(1);
+      expect(rows1[0].kind).toBe('photo');
+      expect(rows1[0].mimeType).toBe('image/jpeg');
+      expect(Number(rows1[0].size)).toBeGreaterThan(100);
+      expect(String(rows1[0].data)).toMatch(/^data:image\/jpeg;base64,/);
+      // reviewer endpoint: RBAC + payload; branch (self only) is refused
+      const got = (await (att.getAttendanceProof as Call)({ data: { token: tok.keeper, eventId: r1.eventId } })) as { kind: string; data: string; mimeType: string };
+      expect(got.kind).toBe('photo');
+      expect(got.mimeType).toBe('image/jpeg');
+      expect(got.data).toBe(photo().data);
+      await expect((att.getAttendanceProof as Call)({ data: { token: tok.branch2, eventId: r1.eventId } })).rejects.toThrow(/دسترسی/);
+      // exit with a short video proof
+      await age(ids.branch2);
+      const r2 = await mk({ proof: video(), accuracy: 13 });
+      expect(r2.type).toBe('out');
+      expect(r2.status).toBe('ok');
+      expect(r2.proofKind).toBe('video');
+      const rows2 = (await sql(`SELECT * FROM "attendance_proofs" WHERE "eventId" = $1`, [r2.eventId])).rows;
+      expect(rows2.length).toBe(1);
+      expect(rows2[0].kind).toBe('video');
+      expect(rows2[0].mimeType).toBe('video/webm');
+      expect(Number(rows2[0].durationSec)).toBe(3);
+      // retention: content is cleared, the row itself stays, and the viewer gets a clear Persian message
+      await sql(`UPDATE "attendance_proofs" SET "createdAt" = now() - interval '400 days' WHERE "staffId" = $1`, [ids.branch2]);
+      const m = (await (att.runAttendanceMaintenance as Call)({ data: { token: tok.admin } })) as { purged: number; purgedProofs: number };
+      expect(m.purgedProofs).toBeGreaterThanOrEqual(2);
+      const after = (await sql(`SELECT "data", "kind" FROM "attendance_proofs" WHERE "staffId" = $1`, [ids.branch2])).rows;
+      expect(after.length).toBe(2);
+      for (const p of after) {
+        expect(p.data).toBeNull();
+        expect(p.kind).toBeTruthy();
+      }
+      await expect((att.getAttendanceProof as Call)({ data: { token: tok.keeper, eventId: r1.eventId } })).rejects.toThrow(/پیدا نشد یا پس از مدت نگهداری/);
+      expect(await auditAny('پاک‌سازی مختصات خام')).toBeGreaterThanOrEqual(1);
+      // optional mode: a scan without proof is accepted again and has no proofKind
+      await save({ attendanceProofRequired: false });
+      await age(ids.branch2);
+      const r3 = await mk({ accuracy: 14 });
+      expect(r3.type).toBe('in');
+      expect(r3.status).toBe('ok');
+      expect(r3.proofKind).toBeNull();
+    } finally {
+      await save({ attendanceProofRequired: false }).catch(() => {});
+    }
+  });
+
+  it('location geo: farm → hall hierarchy stores coordinates and mirrors them into a site geofence', async () => {
+    const farm = (await (adminFn.saveLocation as Call)({ data: { token: tok.admin, name: `${tag}-مزرعه`, kind: 'farm', parentId: '', isCentral: false, active: true, lat: 35.71, lng: 51.41, radiusM: 300 } })) as { ok: boolean; id: string };
+    const hall = (await (adminFn.saveLocation as Call)({ data: { token: tok.admin, name: `${tag}-سالن۱`, kind: 'hall', parentId: farm.id, isCentral: false, active: true, lat: 35.711, lng: 51.411, radiusM: 80 } })) as { ok: boolean; id: string };
+    const room = (await (adminFn.saveLocation as Call)({ data: { token: tok.admin, name: `${tag}-اتاق`, kind: 'room', parentId: farm.id, isCentral: false, active: true, lat: null, lng: null, radiusM: null } })) as { ok: boolean; id: string };
+    try {
+      // a hall cannot be nested under another child: the parent must be a root
+      await expect((adminFn.saveLocation as Call)({ data: { token: tok.admin, name: `${tag}-نامعتبر`, kind: 'hall', parentId: hall.id, isCentral: false, active: true } })).rejects.toThrow(/والد نامعتبر/);
+      // latitude without longitude is refused
+      await expect((adminFn.saveLocation as Call)({ data: { token: tok.admin, name: `${tag}-ناقص`, kind: 'hall', parentId: farm.id, isCentral: false, active: true, lat: 35.7, lng: null } })).rejects.toThrow(/عرض و طول جغرافیایی/);
+      const locs = (await (adminFn.listLocationsAdmin as Call)({ data: { token: tok.admin } })) as { id: string; name: string; kind: string; parentId: string; lat: number | null; lng: number | null; radiusM: number | null }[];
+      const f1 = locs.find(l => l.id === farm.id);
+      expect(f1).toMatchObject({ kind: 'farm', parentId: '', lat: 35.71, lng: 51.41, radiusM: 300 });
+      const h1 = locs.find(l => l.id === hall.id);
+      expect(h1).toMatchObject({ kind: 'hall', parentId: farm.id, lat: 35.711, lng: 51.411, radiusM: 80 });
+      const r1 = locs.find(l => l.id === room.id);
+      expect(r1).toMatchObject({ kind: 'room', parentId: farm.id, lat: null, lng: null, radiusM: null });
+      const fenceOf = async (id: string) => (await sql(`SELECT * FROM "Geofences" WHERE "scopeType" = 'site' AND "scopeId" = $1`, [id])).rows[0];
+      const ff = await fenceOf(farm.id);
+      expect(ff).toBeTruthy();
+      expect(Number(ff.lat)).toBeCloseTo(35.71, 5);
+      expect(Number(ff.lng)).toBeCloseTo(51.41, 5);
+      expect(Number(ff.radiusM)).toBe(300);
+      expect(ff.active).toBe(true);
+      const hf = await fenceOf(hall.id);
+      expect(hf).toBeTruthy();
+      expect(Number(hf.lat)).toBeCloseTo(35.711, 5);
+      expect(Number(hf.radiusM)).toBe(80);
+      // default radius when coordinates are given without one
+      const hall2 = (await (adminFn.saveLocation as Call)({ data: { token: tok.admin, id: hall.id, name: `${tag}-سالن۱`, kind: 'hall', parentId: farm.id, isCentral: false, active: true, lat: 35.712, lng: 51.412 } })) as { ok: boolean; id: string };
+      expect(hall2.ok).toBe(true);
+      const hf2 = await fenceOf(hall.id);
+      expect(hf2.id).toBe(hf.id);
+      expect(Number(hf2.radiusM)).toBe(150);
+      expect(Number(hf2.lat)).toBeCloseTo(35.712, 5);
+      // clearing the coordinates deactivates the mirrored fence (the row is kept)
+      await (adminFn.saveLocation as Call)({ data: { token: tok.admin, id: hall.id, name: `${tag}-سالن۱`, kind: 'hall', parentId: farm.id, isCentral: false, active: true, lat: null, lng: null, radiusM: null } });
+      const hf3 = await fenceOf(hall.id);
+      expect(hf3.id).toBe(hf.id);
+      expect(hf3.active).toBe(false);
+      // the room without coordinates gets no fence
+      expect(await fenceOf(room.id)).toBeUndefined();
+      // audit entries mention the coordinates
+      expect(await auditAny('موقعیت 35.71000')).toBeGreaterThanOrEqual(1);
+    } finally {
+      await sql(`DELETE FROM "Geofences" WHERE "scopeId" = ANY($1)`, [[farm.id, hall.id, room.id]]);
+      await sql(`DELETE FROM "Locations" WHERE id = ANY($1)`, [[farm.id, hall.id, room.id]]);
+      await sql(`DELETE FROM "AuditLog" WHERE "summary" LIKE $1`, [`%${tag}-%`]);
+    }
+  });
 });
+

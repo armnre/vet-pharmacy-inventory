@@ -41,7 +41,7 @@ function GroupTable({ title, rows }: { title: string; rows: GroupRow[] }) {
       {rows.length === 0 ? (
         <p className="text-caption text-muted-foreground">داده‌ای برای مقایسه نیست.</p>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border bg-card print:overflow-visible">
+        <div role="region" aria-label={title} tabIndex={0} className="overflow-x-auto rounded-2xl border bg-card print:overflow-visible">
           <table className="w-full min-w-[640px] border-collapse text-sm print:min-w-0">
             <thead className="bg-muted/50">
               <tr>
@@ -328,7 +328,7 @@ export function ReportTab({ token, admin, onManual }: { token: string; admin: Ad
               </div>
             ) : (
               <>
-                <div className="mt-3 overflow-x-auto rounded-2xl border bg-card print:overflow-visible">
+                <div role="region" aria-label="جدول خلاصهٔ حضور" tabIndex={0} className="mt-3 overflow-x-auto rounded-2xl border bg-card print:overflow-visible">
                   <table className="w-full min-w-[860px] border-collapse text-sm print:min-w-0">
                     <thead className="bg-muted/50">
                       <tr>
@@ -371,7 +371,7 @@ export function ReportTab({ token, admin, onManual }: { token: string; admin: Ad
                       <h3 className="text-sm font-extrabold">برگهٔ روزانهٔ {dailyPerson?.staffName ?? 'کاربر'}</h3>
                       <span className="text-caption text-muted-foreground">{admin.staff.find(s => s.id === staffId)?.roleTitle}</span>
                     </div>
-                    <div className="mt-2 overflow-x-auto rounded-2xl border bg-card print:overflow-visible">
+                    <div role="region" aria-label="برگهٔ روزانه" tabIndex={0} className="mt-2 overflow-x-auto rounded-2xl border bg-card print:overflow-visible">
                       <table className="w-full min-w-[640px] border-collapse text-sm print:min-w-0">
                         <thead className="bg-muted/50">
                           <tr>

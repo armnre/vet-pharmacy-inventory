@@ -44,6 +44,18 @@ export const ATT_FLAG_NAMES: Record<string, string> = {
   rejected: 'ردشده',
 };
 
+/** QR purpose: a general QR works for both punches, or a QR can be enter-only / exit-only. */
+export const ATT_DIRECTION_NAMES: Record<string, string> = {
+  both: 'ورود و خروج',
+  in: 'فقط ورود',
+  out: 'فقط خروج',
+};
+
+export const ATT_PROOF_NAMES: Record<string, string> = {
+  photo: 'عکس',
+  video: 'فیلم',
+};
+
 export const ATT_SESSION_STATUS: Record<string, string> = {
   open: 'باز (حاضر)',
   closed: 'بسته',

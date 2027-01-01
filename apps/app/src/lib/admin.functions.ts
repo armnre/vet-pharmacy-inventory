@@ -108,15 +108,18 @@ export const listLocationsAdmin = publicFn({ method: 'GET', description: 'Lists 
     return allLocations();
   });
 
-export const saveLocation = publicFn({ method: 'POST', description: 'Creates or updates a warehouse, storage spot, branch or farm' })
+export const saveLocation = publicFn({ method: 'POST', description: 'Creates or updates a warehouse, storage spot, branch, farm, hall or room' })
   .validator(
     tok.extend({
       id: z.string().optional(),
       name: z.string().min(2),
-      kind: z.enum(['warehouse', 'storage', 'branch', 'farm']),
+      kind: z.enum(['warehouse', 'storage', 'branch', 'farm', 'hall', 'room']),
       parentId: z.string(),
       isCentral: z.boolean(),
       active: z.boolean(),
+      lat: z.number().min(-90).max(90).nullable().optional(),
+      lng: z.number().min(-180).max(180).nullable().optional(),
+      radiusM: z.number().min(10).max(100_000).nullable().optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -124,11 +127,29 @@ export const saveLocation = publicFn({ method: 'POST', description: 'Creates or 
     const locs = await allLocations();
     if (data.parentId && !locs.some(l => l.id === data.parentId && !l.parentId)) throw new ZiteError('BAD_REQUEST', 'والد نامعتبر است');
     if (data.parentId && data.parentId === data.id) throw new ZiteError('BAD_REQUEST', 'والد نامعتبر است');
-    const record = { name: data.name.trim(), kind: data.kind, parentId: data.parentId, isCentral: data.isCentral, active: data.active };
+    const lat = typeof data.lat === 'number' ? data.lat : null;
+    const lng = typeof data.lng === 'number' ? data.lng : null;
+    if ((lat === null) !== (lng === null)) throw new ZiteError('BAD_REQUEST', 'عرض و طول جغرافیایی باید با هم وارد شوند');
+    const radiusM = lat !== null ? (typeof data.radiusM === 'number' ? data.radiusM : 150) : null;
+    const prev = data.id ? locs.find(l => l.id === data.id) : undefined;
+    const record = { name: data.name.trim(), kind: data.kind, parentId: data.parentId, isCentral: data.isCentral, active: data.active, lat, lng, radiusM };
+    const locId = data.id ?? (await zite.locations.create({ record })).id;
     if (data.id) await zite.locations.update({ id: data.id, record });
-    else await zite.locations.create({ record });
-    await logEvent(staff, { type: 'admin', summary: `${data.id ? 'ویرایش' : 'افزودن'} محل ${data.name}` });
-    return { ok: true };
+    // The location's position is mirrored as its site geofence so attendance/geo checks use the same coordinates.
+    const { records: siteFences } = await zite.geofences.findAll({ filters: { scopeType: 'site', scopeId: locId }, limit: 20 });
+    const linked = siteFences.find(f => f.name === record.name) ?? siteFences.find(f => f.name === prev?.name) ?? siteFences[0];
+    if (lat !== null && lng !== null) {
+      const fence = { name: record.name, scopeType: 'site', scopeId: locId, lat, lng, radiusM: radiusM ?? 150, active: data.active };
+      if (linked) await zite.geofences.update({ id: linked.id, record: fence });
+      else await zite.geofences.create({ record: fence });
+    } else if (linked && linked.active !== false && (linked.name === record.name || linked.name === prev?.name)) {
+      await zite.geofences.update({ id: linked.id, record: { name: linked.name ?? record.name, scopeType: 'site', scopeId: locId, lat: linked.lat ?? 0, lng: linked.lng ?? 0, radiusM: linked.radiusM ?? 150, active: false } });
+    }
+    await logEvent(staff, {
+      type: 'admin',
+      summary: `${data.id ? 'ویرایش' : 'افزودن'} محل ${data.name}${lat !== null && lng !== null ? ` — موقعیت ${lat.toFixed(5)}, ${lng.toFixed(5)} (شعاع ${Math.round(radiusM ?? 150)} متر)` : ''}`,
+    });
+    return { ok: true, id: locId };
   });
 
 export const saveItem = publicFn({ method: 'POST', description: 'Creates or updates a drug in the catalog' })

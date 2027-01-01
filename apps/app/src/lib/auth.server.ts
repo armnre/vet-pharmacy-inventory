@@ -51,7 +51,7 @@ export async function resolveRole(s: { role?: string; customRoleId?: string }) {
   const permissions = permissionsForBase(base);
   return { role: base, customRoleId: '', roleTitle: ROLE_NAMES[base] ?? base, geoRequired: true, canConsume: permissions.includes('consume'), canRequest: permissions.includes('request'), permissions, roleLocations: [] as string[], attendanceTracked: BASE_ATTENDANCE_TRACKED[base] };
 }
-export type Loc = { id: string; name: string; kind: string; parentId: string; isCentral: boolean; active: boolean };
+export type Loc = { id: string; name: string; kind: string; parentId: string; isCentral: boolean; active: boolean; lat?: number | null; lng?: number | null; radiusM?: number | null };
 
 export const parseIds = (s?: string): string[] => {
   try {
@@ -71,6 +71,9 @@ export async function allLocations(): Promise<Loc[]> {
     parentId: l.parentId ?? '',
     isCentral: Boolean(l.isCentral),
     active: l.active !== false,
+    lat: typeof l.lat === 'number' ? l.lat : null,
+    lng: typeof l.lng === 'number' ? l.lng : null,
+    radiusM: typeof l.radiusM === 'number' ? l.radiusM : null,
   }));
 }
 

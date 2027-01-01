@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Check, RefreshCw, ShieldAlert, ShieldCheck, Smartphone, X } from 'lucide-react';
+import { Check, ImageIcon, RefreshCw, ShieldAlert, ShieldCheck, Smartphone, X } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Textarea } from '@project/components/ui/textarea';
 import { Switch } from '@project/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@project/components/ui/dialog';
-import { approveStaffDevice, getAttendanceSuspicious, reviewAttendanceEvent } from '../../lib/attendance.functions';
+import { approveStaffDevice, getAttendanceProof, getAttendanceSuspicious, reviewAttendanceEvent } from '../../lib/attendance.functions';
+import { ATT_PROOF_NAMES } from '../../lib/attendance';
 import { dateTimeFa, fa } from '../../lib/jalali';
 import { Card, EmptyState, ErrorState, LoadingSkeleton, SectionTitle, StatusBadge } from '../ds';
 import { Serial, Tag } from '../ui-bits';
@@ -15,6 +16,42 @@ import { selCls, type AdminData, type SuspiciousItem } from './types';
 
 const VIA_NAMES: Record<string, string> = { scan: 'اسکن QR', manual: 'ثبت دستی', auto_close: 'بستن خودکار' };
 
+function ProofViewer({ token, eventId, proofKind, onClose }: { token: string; eventId: string; proofKind: string; onClose: () => void }) {
+  const q = useQuery({
+    queryKey: ['attendance', 'proof', token, eventId],
+    queryFn: () => getAttendanceProof({ data: { token, eventId } }),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const d = q.data;
+  return (
+    <Dialog open onOpenChange={v => !v && onClose()}>
+      <DialogContent dir="rtl" className="max-h-[92dvh] w-[94%] max-w-lg overflow-y-auto rounded-3xl">
+        <DialogHeader className="text-right sm:text-right">
+          <DialogTitle className="text-right">مدرک {ATT_PROOF_NAMES[proofKind] ?? 'حضور'}</DialogTitle>
+        </DialogHeader>
+        {q.isLoading ? (
+          <LoadingSkeleton rows={2} />
+        ) : q.isError ? (
+          <ErrorState message={q.error.message} onRetry={() => void q.refetch()} />
+        ) : d ? (
+          <div className="space-y-2.5">
+            {d.kind === 'video' ? (
+              <video src={d.data} controls playsInline className="max-h-[60dvh] w-full rounded-2xl border bg-black" />
+            ) : (
+              <img src={d.data} alt={`مدرک ${ATT_PROOF_NAMES[d.kind] ?? 'حضور'}`} className="max-h-[60dvh] w-full rounded-2xl border bg-black object-contain" />
+            )}
+            <p className="text-caption leading-6 text-muted-foreground">
+              ثبت‌شده: {dateTimeFa(d.createdAt)} · حجم: {fa(Math.max(1, Math.round((d.size ?? 0) / 1024)))} کیلوبایت
+              {d.durationSec != null ? ` · مدت: ${fa(Math.round(d.durationSec))} ثانیه` : ''}
+            </p>
+          </div>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Tab «موارد مشکوک»: flagged / outside / low-accuracy / no-GPS events to approve or reject, plus staff devices. */
 export function SuspiciousTab({ token, admin }: { token: string; admin: AdminData }) {
   const qc = useQueryClient();
@@ -22,6 +59,7 @@ export function SuspiciousTab({ token, admin }: { token: string; admin: AdminDat
   const [locationId, setLocationId] = useState('');
   const [includeReviewed, setIncludeReviewed] = useState(false);
   const [rejecting, setRejecting] = useState<SuspiciousItem | null>(null);
+  const [viewing, setViewing] = useState<SuspiciousItem | null>(null);
   const [reason, setReason] = useState('');
 
   const q = useQuery({
@@ -114,6 +152,7 @@ export function SuspiciousTab({ token, admin }: { token: string; admin: AdminDat
                     <span className="text-caption text-muted-foreground">{it.roleTitle}</span>
                     <Tag tone={it.type === 'in' ? 'ok' : 'info'}>{it.type === 'in' ? 'ورود' : 'خروج'}</Tag>
                     <StatusBadge tone={it.reviewed ? 'success' : 'warning'}>{it.reviewed ? 'بررسی‌شده' : it.statusLabel}</StatusBadge>
+                    {it.proofKind && <Tag tone="info">{ATT_PROOF_NAMES[it.proofKind] ?? 'مدرک'} ثبت‌شده</Tag>}
                     {it.reviewed && <Tag tone="muted">{it.correctionReason}</Tag>}
                   </div>
                   <p className="mt-1 text-caption text-muted-foreground">
@@ -136,6 +175,13 @@ export function SuspiciousTab({ token, admin }: { token: string; admin: AdminDat
                     {it.clientAt && it.clientAt !== it.at && <span>ساعت گوشی: {dateTimeFa(it.clientAt)}</span>}
                   </div>
                   {it.note && <p className="mt-1.5 rounded-xl bg-muted/60 px-3 py-2 text-caption leading-6 text-foreground/80">یادداشت: {it.note}</p>}
+                  {it.proofKind && (
+                    <div className="no-print mt-2">
+                      <Button type="button" variant="outline" size="sm" className="h-[52px] rounded-2xl" onClick={() => setViewing(it)}>
+                        <ImageIcon aria-hidden className="h-4 w-4" /> مشاهدهٔ {ATT_PROOF_NAMES[it.proofKind] ?? 'عکس یا فیلم'}
+                      </Button>
+                    </div>
+                  )}
                   {it.reviewed && it.reviewedBy && <p className="mt-1 text-caption text-muted-foreground">بررسی‌کننده: {it.reviewedBy}</p>}
                 </div>
                 {canManage && !it.reviewed && (
@@ -243,6 +289,7 @@ export function SuspiciousTab({ token, admin }: { token: string; admin: AdminDat
           </div>
         </DialogContent>
       </Dialog>
+      {viewing?.proofKind && <ProofViewer token={token} eventId={viewing.id} proofKind={viewing.proofKind} onClose={() => setViewing(null)} />}
       {dialog}
     </div>
   );

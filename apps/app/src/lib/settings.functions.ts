@@ -43,6 +43,7 @@ const settingsShape = z.object({
   attendanceDeviceBinding: z.boolean(),
   attendanceRetentionDays: z.number().int().min(30).max(3650),
   attendanceLateSyncHours: z.number().int().min(1).max(168),
+  attendanceProofRequired: z.boolean(),
 });
 
 /** Reads the system settings — every signed-in user needs them (thresholds shape everyone's view). */
@@ -89,6 +90,7 @@ export const saveSystemSettings = publicFn({ method: 'POST', description: 'Saves
     if (before.attendanceDeviceBinding !== next.attendanceDeviceBinding) flags.push(`کنترل دستگاه حضور ${next.attendanceDeviceBinding ? 'روشن' : 'خاموش'}`);
     if (before.attendanceRetentionDays !== next.attendanceRetentionDays) flags.push(`نگهداری مختصات حضور ${next.attendanceRetentionDays} روز`);
     if (before.attendanceLateSyncHours !== next.attendanceLateSyncHours) flags.push(`همگام‌سازی آفلاین حضور تا ${next.attendanceLateSyncHours} ساعت`);
+    if (before.attendanceProofRequired !== next.attendanceProofRequired) flags.push(`ارسال عکس یا فیلم حضور ${next.attendanceProofRequired ? 'اجباری' : 'اختیاری'}`);
     if (before.geoOps.join(',') !== next.geoOps.join(',')) flags.push(`عملیات مشمول: ${next.geoOps.map(o => GEO_OP_NAMES[o]).join('، ') || '—'}`);
     await logEvent(staff, { type: 'admin', summary: `به‌روزرسانی تنظیمات سیستم${flags.length ? ` — ${flags.join(' · ')}` : ''}` });
     return { ok: true, settings: next };

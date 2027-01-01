@@ -59,7 +59,38 @@ const isUniqueViolation = (e: unknown): boolean => {
   return err?.code === '23505' || /duplicate key|unique constraint/i.test(err?.message ?? '');
 };
 
-export type PointRow = { id: string; locationId?: string; name?: string; code?: string; mode?: string; rotatingSecret?: string; active?: boolean; createdAt?: string; revokedAt?: string; rotatedAt?: string };
+export type PointRow = { id: string; locationId?: string; name?: string; code?: string; mode?: string; rotatingSecret?: string; active?: boolean; direction?: string; createdAt?: string; revokedAt?: string; rotatedAt?: string };
+
+/** A photo or short video sent with a scan as attendance proof. */
+export type ScanProof = { kind: 'photo' | 'video'; mimeType: string; size: number; durationSec: number | null; data: string };
+
+const PHOTO_RE = /^data:image\/(jpeg|jpg|png|webp)(?:;[^,]*)?;base64,/;
+const VIDEO_RE = /^data:video\/(webm|mp4|quicktime)(?:;[^,]*)?;base64,/;
+export const MAX_PROOF_PHOTO_BYTES = 2 * 1024 * 1024;
+export const MAX_PROOF_VIDEO_BYTES = 8 * 1024 * 1024;
+
+/** Validates the format and size of a proof data URL and normalizes it; throws ZiteError (Persian). */
+export function normalizeProof(p: { kind: 'photo' | 'video'; data: string; durationSec?: number }): ScanProof {
+  const m = p.data.match(p.kind === 'photo' ? PHOTO_RE : VIDEO_RE);
+  if (!m) {
+    throw new ZiteError('BAD_REQUEST', p.kind === 'photo' ? 'فرمت عکس پشتیبانی نمی‌شود؛ فقط JPG، PNG یا WebP' : 'فرمت فیلم پشتیبانی نمی‌شود؛ فقط WebM یا MP4');
+  }
+  const b64 = p.data.slice(m[0].length);
+  const pad = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+  const size = Math.floor((b64.length * 3) / 4) - pad;
+  const limit = p.kind === 'photo' ? MAX_PROOF_PHOTO_BYTES : MAX_PROOF_VIDEO_BYTES;
+  if (size > limit) {
+    throw new ZiteError('BAD_REQUEST', p.kind === 'photo' ? 'حجم عکس زیاد است؛ دوباره عکس بگیرید' : 'حجم فیلم زیاد است؛ فیلم کوتاه‌تری بگیرید');
+  }
+  const subtype = m[1] === 'jpg' ? 'jpeg' : m[1];
+  return {
+    kind: p.kind,
+    mimeType: `${p.kind === 'photo' ? 'image' : 'video'}/${subtype}`,
+    size,
+    durationSec: p.kind === 'video' && typeof p.durationSec === 'number' ? Math.round(p.durationSec) : null,
+    data: p.data,
+  };
+}
 
 export type ScanInput = {
   code: string;
@@ -71,6 +102,7 @@ export type ScanInput = {
   clientEventId?: string;
   deviceId?: string;
   note?: string;
+  proof?: ScanProof;
 };
 
 export type ScanResult = {
@@ -94,6 +126,7 @@ export type ScanResult = {
   checkInAt: string | null;
   durationMin: number | null;
   canUndo: boolean;
+  proofKind: string | null;
 };
 
 export type EventRow = {
@@ -118,6 +151,7 @@ export type EventRow = {
   createdVia?: string;
   correctedBy?: string;
   correctionReason?: string;
+  proofKind?: string;
 };
 
 export type SessionRow = { id: string; staffId?: string; locationId?: string; pointInId?: string; pointOutId?: string; checkInAt?: string; checkOutAt?: string; durationMin?: number; status?: string; flags?: string };
@@ -142,6 +176,14 @@ export async function resolvePointFor(staff: Staff, rawCode: string, token?: str
 
 async function createEvent(rec: Record<string, unknown>) {
   return (await zite.attendanceEvents.create({ record: rec as never })) as unknown as EventRow;
+}
+
+/** Stores the photo/video next to the event (the event row only keeps proofKind). */
+async function attachProof(staffId: string, eventId: string, proof: ScanProof | undefined) {
+  if (!proof) return;
+  await zite.attendanceProofs.create({
+    record: { eventId, staffId, kind: proof.kind, mimeType: proof.mimeType, size: proof.size, durationSec: proof.durationSec, data: proof.data },
+  });
 }
 
 function pointOut(point: PointRow, locs: Loc[]) {
@@ -201,6 +243,7 @@ function buildResult(opts: {
     checkInAt,
     durationMin,
     canUndo: !duplicate && event.createdVia === 'scan' && Number.isFinite(atMs) && opts.nowMs - atMs <= ATT_UNDO_MS,
+    proofKind: event.proofKind || null,
   };
 }
 
@@ -289,7 +332,21 @@ export async function processScan(staff: Staff, input: ScanInput, nowMs = Date.n
     if (Number((rows[0] as { n?: number } | undefined)?.n ?? 0) >= 40) throw new ZiteError('RATE_LIMITED', 'تعداد تلاش‌های ثبت حضور در یک دقیقه بیش از حد مجاز است؛ کمی صبر کنید');
   }
 
+  // 0.5) proof required: the employer's anti-fraud rule — a scan without a photo/video is refused when configured
+  if (st.attendanceProofRequired && !input.proof) {
+    throw new ZiteError('BAD_REQUEST', 'ارسال عکس یا فیلم برای ثبت حضور الزامی است؛ دوباره تلاش کنید و هنگام ثبت، عکس بگیرید یا فیلم کوتاه ضبط کنید');
+  }
+
   const open = (await zite.attendanceSessions.findOne({ filters: { staffId: staff.id, checkOutAt: null } })) as SessionRow | undefined;
+
+  // 0.6) QR direction: a QR can be general (both) or enter-only (in) / exit-only (out)
+  const direction = point.direction === 'in' || point.direction === 'out' ? point.direction : 'both';
+  if (direction === 'in' && open) {
+    throw new ZiteError('BAD_REQUEST', 'این QR فقط برای ثبت ورود است و شما هم‌اکنون حضور باز دارید؛ برای ثبت خروج از QR خروج استفاده کنید');
+  }
+  if (direction === 'out' && !open) {
+    throw new ZiteError('BAD_REQUEST', 'این QR فقط برای ثبت خروج است؛ ابتدا با QR ورود، حضور خود را ثبت کنید');
+  }
   const recent = (
     await zite.attendanceEvents.findAll({ filters: { staffId: staff.id }, sort: [{ field: 'at', direction: 'desc' }], limit: 8 })
   ).records as unknown as EventRow[];
@@ -369,7 +426,7 @@ export async function processScan(staff: Staff, input: ScanInput, nowMs = Date.n
 
   // 7) enforcement: rejected scans are stored for the admin but never touch the session
   if (pos.reject) {
-    await createEvent({
+    const rejectedEv = await createEvent({
       sessionId: open?.id ?? null,
       staffId: staff.id,
       pointId: point.id,
@@ -388,7 +445,9 @@ export async function processScan(staff: Staff, input: ScanInput, nowMs = Date.n
       deviceHash,
       note: input.note?.trim() || null,
       createdVia: 'scan',
+      proofKind: input.proof?.kind ?? null,
     });
+    await attachProof(staff.id, rejectedEv.id, input.proof);
     const lname = locName(locs, point.locationId);
     await logEvent(staff, {
       type: 'attendance',
@@ -432,6 +491,7 @@ export async function processScan(staff: Staff, input: ScanInput, nowMs = Date.n
           deviceHash,
           note: input.note?.trim() || null,
           createdVia: 'scan',
+          proofKind: input.proof?.kind ?? null,
         });
         return { s, e };
       });
@@ -443,6 +503,7 @@ export async function processScan(staff: Staff, input: ScanInput, nowMs = Date.n
       const winner = (await zite.attendanceSessions.findOne({ filters: { staffId: staff.id, checkOutAt: null } })) as SessionRow | undefined;
       return recordDuplicate(staff, point, { type, sessionId: winner?.id ?? null, session: winner ?? null, openSession: winner ?? null, locs, pos: posInfo, deviceHash, input, nowMs, replayed: false });
     }
+    await attachProof(staff.id, event.id, input.proof);
     await logEvent(staff, { type: 'attendance', summary: `ثبت حضور · ${lname}${point.name ? ` · ${point.name}` : ''}${flagText}`, locationId: point.locationId, geo: auditGeo });
     return buildResult({ type: 'in', status, duplicate: false, replayed: false, event, session, point: pt, open: true, checkInAt: effIso, durationMin: null, nowMs });
   }
@@ -476,7 +537,9 @@ export async function processScan(staff: Staff, input: ScanInput, nowMs = Date.n
     deviceHash,
     note: input.note?.trim() || null,
     createdVia: 'scan',
+    proofKind: input.proof?.kind ?? null,
   });
+  await attachProof(staff.id, event.id, input.proof);
   await logEvent(staff, { type: 'attendance', summary: `ثبت خروج · ${lname}${point.name ? ` · ${point.name}` : ''} · ${durationFa(durationMin)}${flagText}`, locationId: point.locationId, geo: auditGeo });
   const closed: SessionRow = { ...open, checkOutAt: effIso, durationMin, status: 'closed', pointOutId: point.id };
   return buildResult({ type: 'out', status, duplicate: false, replayed: false, event, session: closed, point: pt, open: false, checkInAt: null, durationMin, nowMs });
@@ -580,6 +643,7 @@ export async function cleanupAttendanceRetention(nowMs = Date.now()) {
   const st = await getSettings();
   const cutoffIso = new Date(nowMs - st.attendanceRetentionDays * 864e5).toISOString();
   let purged = 0;
+  let purgedProofs = 0;
   for (let round = 0; round < 40; round++) {
     const { rows } = await zite.sql({
       query: `SELECT "id" FROM "attendance_events" WHERE "at" < $1::timestamptz AND ("lat" IS NOT NULL OR "lng" IS NOT NULL OR "accuracy" IS NOT NULL) ORDER BY "at" LIMIT 500`,
@@ -593,10 +657,24 @@ export async function cleanupAttendanceRetention(nowMs = Date.now()) {
     }
     if (ids.length < 500) break;
   }
-  if (purged) {
-    await zite.auditLog.create({ record: { type: 'attendance', summary: `پاک‌سازی مختصات خام ${fa(purged)} رویداد حضور قدیمی‌تر از ${fa(st.attendanceRetentionDays)} روز (داخل/فاصله حفظ شد)`, staffName: 'سامانه', packageCount: 0 } });
+  // Proof media past the retention window: the row stays (kind/size/date), only the heavy data is cleared.
+  for (let round = 0; round < 40; round++) {
+    const { rows } = await zite.sql({
+      query: `SELECT "id" FROM "attendance_proofs" WHERE "createdAt" < $1::timestamptz AND "data" IS NOT NULL LIMIT 200`,
+      params: [cutoffIso],
+    });
+    const ids = rows as { id: string }[];
+    if (!ids.length) break;
+    for (const r of ids) {
+      await zite.attendanceProofs.update({ id: r.id, record: { data: null } });
+      purgedProofs++;
+    }
+    if (ids.length < 200) break;
   }
-  return { purged };
+  if (purged || purgedProofs) {
+    await zite.auditLog.create({ record: { type: 'attendance', summary: `پاک‌سازی مختصات خام ${fa(purged)} رویداد و محتوای ${fa(purgedProofs)} عکس/فیلم حضور قدیمی‌تر از ${fa(st.attendanceRetentionDays)} روز (سابقه حفظ شد)`, staffName: 'سامانه', packageCount: 0 } });
+  }
+  return { purged, purgedProofs };
 }
 
 /** Shift rows + parsed fields. */
