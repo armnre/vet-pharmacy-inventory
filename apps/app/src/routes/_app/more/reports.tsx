@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { z } from 'zod';
-import { ArrowUpDown, ArrowRight, BellRing, CalendarClock, ChevronLeft, ClipboardCheck, ClipboardList, Download, Factory, FileText, LayoutGrid, LogOut, Package, PackageCheck, Receipt, ScrollText, ShoppingCart, Syringe, TrendingDown, Truck, ArrowLeftRight } from 'lucide-react';
+import { ArrowUpDown, ArrowRight, BellRing, Building2, CalendarClock, CalendarDays, ChevronLeft, ClipboardCheck, ClipboardList, Download, Factory, FileText, LayoutGrid, LogOut, Package, PackageCheck, Receipt, ScrollText, ShoppingCart, Syringe, TrendingDown, Truck, ArrowLeftRight, UserCheck, UserX } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { getReport } from '../../../lib/reports.functions';
 import { getCatalog } from '../../../lib/ops.functions';
@@ -33,12 +33,16 @@ const KINDS = {
   supplierPurchases: 'خرید از هر تامین‌کننده',
   stockByManufacturer: 'موجودی بر اساس شرکت',
   system: 'لاگ سیستم (ورود کاربران و تغییرات مدیریتی)',
+  attPresent: 'حاضرین الان',
+  attMonthly: 'برگهٔ ماهانهٔ کارکرد',
+  attAbsence: 'غیبت‌ها',
+  attSites: 'مقایسهٔ محل و نقش',
 } as const;
 type Kind = keyof typeof KINDS;
 const KINDS_LIST = Object.keys(KINDS) as Kind[];
-const DATED: Kind[] = ['movements', 'outflow', 'usage', 'requests', 'receives', 'shipments', 'recalls', 'counts', 'purchases', 'supplierPurchases', 'system'];
+const DATED: Kind[] = ['movements', 'outflow', 'usage', 'requests', 'receives', 'shipments', 'recalls', 'counts', 'purchases', 'supplierPurchases', 'system', 'attMonthly', 'attAbsence', 'attSites'];
 
-const META: Record<Kind, { desc: string; icon: ComponentType<{ className?: string }>; group: string; adminOnly?: boolean }> = {
+const META: Record<Kind, { desc: string; icon: ComponentType<{ className?: string }>; group: string; adminOnly?: boolean; attendanceOnly?: boolean }> = {
   stock: { desc: 'تعداد بسته‌های فعال هر دارو به تفکیک محل', icon: Package, group: 'انبار و موجودی' },
   low: { desc: 'داروهایی که به حداقل موجودی یا نقطهٔ سفارش رسیده‌اند', icon: TrendingDown, group: 'انبار و موجودی' },
   expiry: { desc: 'بسته‌های نزدیک انقضا و منقضی‌شده', icon: CalendarClock, group: 'انبار و موجودی' },
@@ -54,11 +58,15 @@ const META: Record<Kind, { desc: string; icon: ComponentType<{ className?: strin
   purchases: { desc: 'سفارش‌های خرید از تأمین‌کنندگان بیرونی', icon: ShoppingCart, group: 'خرید' },
   supplierPurchases: { desc: 'جمع خرید و اقلام خریداری‌شده از هر تأمین‌کننده', icon: Receipt, group: 'خرید' },
   system: { desc: 'ورود کاربران، تغییرات مدیریتی و تنظیمات', icon: ScrollText, group: 'مدیریت', adminOnly: true },
+  attPresent: { desc: 'افرادی که همین حالا نشست حضور باز دارند', icon: UserCheck, group: 'حضور و غیاب', attendanceOnly: true },
+  attMonthly: { desc: 'برگهٔ کارکرد ماهانه: روزهای حضور، غیبت، کارکرد، تأخیر و خروج زودهنگام', icon: CalendarDays, group: 'حضور و غیاب', attendanceOnly: true },
+  attAbsence: { desc: 'کارکنانی که در بازهٔ انتخاب‌شده روز غیبت دارند', icon: UserX, group: 'حضور و غیاب', attendanceOnly: true },
+  attSites: { desc: 'مقایسهٔ حضور و کارکرد بین محل‌ها و نقش‌ها', icon: Building2, group: 'حضور و غیاب', attendanceOnly: true },
 };
-const GROUP_ORDER = ['انبار و موجودی', 'گردش و عملیات', 'جعبه و ارسال', 'خرید', 'مدیریت'];
+const GROUP_ORDER = ['انبار و موجودی', 'گردش و عملیات', 'جعبه و ارسال', 'خرید', 'حضور و غیاب', 'مدیریت'];
 
 export const Route = createFileRoute('/_app/more/reports')({
-  validateSearch: z.object({ kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'supplierPurchases', 'stockByManufacturer', 'system', 'outflow', 'usage', 'requests', 'receives']).optional() }),
+  validateSearch: z.object({ kind: z.enum(['stock', 'movements', 'expiry', 'low', 'shipments', 'recalls', 'counts', 'purchases', 'supplierPurchases', 'stockByManufacturer', 'system', 'outflow', 'usage', 'requests', 'receives', 'attPresent', 'attMonthly', 'attAbsence', 'attSites']).optional() }),
   component: () => (
     <RoleGate roles={['admin', 'keeper', 'viewer']}>
       <Reports />
@@ -77,7 +85,7 @@ function Reports() {
 function Gallery() {
   const { me } = useSession();
   const nav = useNavigate({ from: '/more/reports' });
-  const kinds = KINDS_LIST.filter(k => !META[k].adminOnly || me.role === 'admin');
+  const kinds = KINDS_LIST.filter(k => (!META[k].adminOnly || me.role === 'admin') && (!META[k].attendanceOnly || Boolean(me.permissions?.includes('attendance.view'))));
   return (
     <div>
       <BackHeader title="گزارش‌ها" subtitle="گزارش موردنظر را انتخاب کنید؛ هر گزارش فیلتر و خروجی اکسل دارد" />
@@ -158,7 +166,7 @@ function ReportView({ kind }: { kind: Kind }) {
     return r;
   }, [rep.data, sort]);
 
-  const visibleKinds = KINDS_LIST.filter(k => !META[k].adminOnly || me.role === 'admin');
+  const visibleKinds = KINDS_LIST.filter(k => (!META[k].adminOnly || me.role === 'admin') && (!META[k].attendanceOnly || Boolean(me.permissions?.includes('attendance.view'))));
   const Icon = META[kind].icon;
 
   return (

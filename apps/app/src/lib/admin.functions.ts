@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { publicFn, ZiteError } from 'zitejs/start';
 import { zite } from 'zitejs/db';
-import { allLocations, parseIds, requireStaff } from './auth.server';
+import { allLocations, parseIds, BASE_ATTENDANCE_TRACKED, requireStaff } from './auth.server';
 import { logEvent } from './inventory.server';
 import { fa, normDigits } from './jalali';
 import { hashPassword, verifyPassword } from './password.server';
@@ -108,15 +108,18 @@ export const listLocationsAdmin = publicFn({ method: 'GET', description: 'Lists 
     return allLocations();
   });
 
-export const saveLocation = publicFn({ method: 'POST', description: 'Creates or updates a warehouse, storage spot, branch or farm' })
+export const saveLocation = publicFn({ method: 'POST', description: 'Creates or updates a warehouse, storage spot, branch, farm, hall or room' })
   .validator(
     tok.extend({
       id: z.string().optional(),
       name: z.string().min(2),
-      kind: z.enum(['warehouse', 'storage', 'branch', 'farm']),
+      kind: z.enum(['warehouse', 'storage', 'branch', 'farm', 'hall', 'room']),
       parentId: z.string(),
       isCentral: z.boolean(),
       active: z.boolean(),
+      lat: z.number().min(-90).max(90).nullable().optional(),
+      lng: z.number().min(-180).max(180).nullable().optional(),
+      radiusM: z.number().min(10).max(100_000).nullable().optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -124,11 +127,29 @@ export const saveLocation = publicFn({ method: 'POST', description: 'Creates or 
     const locs = await allLocations();
     if (data.parentId && !locs.some(l => l.id === data.parentId && !l.parentId)) throw new ZiteError('BAD_REQUEST', 'والد نامعتبر است');
     if (data.parentId && data.parentId === data.id) throw new ZiteError('BAD_REQUEST', 'والد نامعتبر است');
-    const record = { name: data.name.trim(), kind: data.kind, parentId: data.parentId, isCentral: data.isCentral, active: data.active };
+    const lat = typeof data.lat === 'number' ? data.lat : null;
+    const lng = typeof data.lng === 'number' ? data.lng : null;
+    if ((lat === null) !== (lng === null)) throw new ZiteError('BAD_REQUEST', 'عرض و طول جغرافیایی باید با هم وارد شوند');
+    const radiusM = lat !== null ? (typeof data.radiusM === 'number' ? data.radiusM : 150) : null;
+    const prev = data.id ? locs.find(l => l.id === data.id) : undefined;
+    const record = { name: data.name.trim(), kind: data.kind, parentId: data.parentId, isCentral: data.isCentral, active: data.active, lat, lng, radiusM };
+    const locId = data.id ?? (await zite.locations.create({ record })).id;
     if (data.id) await zite.locations.update({ id: data.id, record });
-    else await zite.locations.create({ record });
-    await logEvent(staff, { type: 'admin', summary: `${data.id ? 'ویرایش' : 'افزودن'} محل ${data.name}` });
-    return { ok: true };
+    // The location's position is mirrored as its site geofence so attendance/geo checks use the same coordinates.
+    const { records: siteFences } = await zite.geofences.findAll({ filters: { scopeType: 'site', scopeId: locId }, limit: 20 });
+    const linked = siteFences.find(f => f.name === record.name) ?? siteFences.find(f => f.name === prev?.name) ?? siteFences[0];
+    if (lat !== null && lng !== null) {
+      const fence = { name: record.name, scopeType: 'site', scopeId: locId, lat, lng, radiusM: radiusM ?? 150, active: data.active };
+      if (linked) await zite.geofences.update({ id: linked.id, record: fence });
+      else await zite.geofences.create({ record: fence });
+    } else if (linked && linked.active !== false && (linked.name === record.name || linked.name === prev?.name)) {
+      await zite.geofences.update({ id: linked.id, record: { name: linked.name ?? record.name, scopeType: 'site', scopeId: locId, lat: linked.lat ?? 0, lng: linked.lng ?? 0, radiusM: linked.radiusM ?? 150, active: false } });
+    }
+    await logEvent(staff, {
+      type: 'admin',
+      summary: `${data.id ? 'ویرایش' : 'افزودن'} محل ${data.name}${lat !== null && lng !== null ? ` — موقعیت ${lat.toFixed(5)}, ${lng.toFixed(5)} (شعاع ${Math.round(radiusM ?? 150)} متر)` : ''}`,
+    });
+    return { ok: true, id: locId };
   });
 
 export const saveItem = publicFn({ method: 'POST', description: 'Creates or updates a drug in the catalog' })
@@ -184,6 +205,7 @@ export const listRoles = publicFn({ method: 'GET', description: 'Lists the four 
       name: ROLE_NAMES[b],
       baseRole: b,
       geoRequired: true,
+      attendanceTracked: BASE_ATTENDANCE_TRACKED[b],
       canRequest: permissionsForBase(b).includes('request'),
       canConsume: permissionsForBase(b).includes('consume'),
       permissions: permissionsForBase(b) as string[],
@@ -204,6 +226,7 @@ export const listRoles = publicFn({ method: 'GET', description: 'Lists the four 
         name: r.name ?? '',
         baseRole,
         geoRequired: r.geoRequired === true,
+        attendanceTracked: r.attendanceTracked !== false,
         canRequest: permissions.includes('request'),
         canConsume: permissions.includes('consume'),
         permissions: permissions as string[],
@@ -233,6 +256,7 @@ export const saveRole = publicFn({ method: 'POST', description: 'Creates or upda
       name: z.string().trim().min(2).max(60),
       baseRole: z.enum(BASE_ROLES),
       geoRequired: z.boolean(),
+      attendanceTracked: z.boolean().optional(),
       canRequest: z.boolean().optional(),
       canConsume: z.boolean().optional(),
       permissions: z.array(z.string()).optional(),
@@ -263,6 +287,7 @@ export const saveRole = publicFn({ method: 'POST', description: 'Creates or upda
       canConsume: effective.includes('consume'),
       canRequest: effective.includes('request'),
     };
+    for (const k of Object.keys(record)) if (record[k] === undefined) delete record[k];
     if (rawPerms !== undefined) record.permissions = JSON.stringify(effective);
     if (rawLocs !== undefined) {
       const locs = [...new Set(rawLocs.filter(Boolean))];
@@ -281,7 +306,7 @@ export const saveRole = publicFn({ method: 'POST', description: 'Creates or upda
     } else {
       await zite.roles.create({ record: { ...record, locationIds: (record.locationIds as string | undefined) ?? '[]' } });
     }
-    await logEvent(me, { type: 'admin', summary: `${id ? 'ویرایش' : 'ساخت'} نقش ${rest.name}${rest.geoRequired ? ' · ملزم به محدوده' : ''}${rawPerms !== undefined ? ` · ${fa(effective.length)} مجوز` : ''}` });
+    await logEvent(me, { type: 'admin', summary: `${id ? 'ویرایش' : 'ساخت'} نقش ${rest.name}${rest.geoRequired ? ' · ملزم به محدوده' : ''}${rest.attendanceTracked === true ? ' · مشمول حضور' : ''}${rawPerms !== undefined ? ` · ${fa(effective.length)} مجوز` : ''}` });
     return { ok: true };
   });
 

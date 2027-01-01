@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppAttendanceRouteImport } from './routes/_app/attendance'
 import { Route as AppGoodsInRouteImport } from './routes/_app/goods-in'
 import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppOutRouteImport } from './routes/_app/out'
@@ -22,9 +23,11 @@ import { Route as AppScanRouteImport } from './routes/_app/scan'
 import { Route as AppSendRouteImport } from './routes/_app/send'
 import { Route as AppStockRouteImport } from './routes/_app/stock'
 import { Route as AppUseRouteImport } from './routes/_app/use'
+import { Route as ACodeRouteImport } from './routes/a.$code'
 import { Route as QCodeRouteImport } from './routes/q.$code'
 import { Route as AppMoreIndexRouteImport } from './routes/_app/more/index'
 import { Route as AppMoreApiKeysRouteImport } from './routes/_app/more/api-keys'
+import { Route as AppMoreAttendanceRouteImport } from './routes/_app/more/attendance'
 import { Route as AppMoreColdChainRouteImport } from './routes/_app/more/cold-chain'
 import { Route as AppMoreControlledRouteImport } from './routes/_app/more/controlled'
 import { Route as AppMoreGeofencesRouteImport } from './routes/_app/more/geofences'
@@ -47,6 +50,7 @@ import { Route as ApiV1HealthRouteImport } from './routes/api/v1/health'
 import { Route as ApiV1ItemsRouteImport } from './routes/api/v1/items'
 import { Route as ApiV1PurchaseOrdersRouteImport } from './routes/api/v1/purchase-orders'
 import { Route as ApiV1StockRouteImport } from './routes/api/v1/stock'
+import { Route as AppMoreAttendancePointsIdDisplayRouteImport } from './routes/_app/more/attendance_.points.$id.display'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -65,6 +69,11 @@ const LoginRoute = LoginRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAttendanceRoute = AppAttendanceRouteImport.update({
+  id: '/attendance',
+  path: '/attendance',
   getParentRoute: () => AppRoute,
 } as any)
 const AppGoodsInRoute = AppGoodsInRouteImport.update({
@@ -112,6 +121,11 @@ const AppUseRoute = AppUseRouteImport.update({
   path: '/use',
   getParentRoute: () => AppRoute,
 } as any)
+const ACodeRoute = ACodeRouteImport.update({
+  id: '/a/$code',
+  path: '/a/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const QCodeRoute = QCodeRouteImport.update({
   id: '/q/$code',
   path: '/q/$code',
@@ -125,6 +139,11 @@ const AppMoreIndexRoute = AppMoreIndexRouteImport.update({
 const AppMoreApiKeysRoute = AppMoreApiKeysRouteImport.update({
   id: '/more/api-keys',
   path: '/more/api-keys',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMoreAttendanceRoute = AppMoreAttendanceRouteImport.update({
+  id: '/more/attendance',
+  path: '/more/attendance',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMoreColdChainRoute = AppMoreColdChainRouteImport.update({
@@ -237,11 +256,18 @@ const ApiV1StockRoute = ApiV1StockRouteImport.update({
   path: '/api/v1/stock',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppMoreAttendancePointsIdDisplayRoute =
+  AppMoreAttendancePointsIdDisplayRouteImport.update({
+    id: '/more/attendance_/points/$id/display',
+    path: '/more/attendance/points/$id/display',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/admin': typeof AdminRoute
   '/login': typeof LoginRoute
+  '/attendance': typeof AppAttendanceRoute
   '/goods-in': typeof AppGoodsInRoute
   '/map': typeof AppMapRoute
   '/out': typeof AppOutRoute
@@ -251,8 +277,10 @@ export interface FileRoutesByFullPath {
   '/send': typeof AppSendRoute
   '/stock': typeof AppStockRoute
   '/use': typeof AppUseRoute
+  '/a/$code': typeof ACodeRoute
   '/q/$code': typeof QCodeRoute
   '/more/api-keys': typeof AppMoreApiKeysRoute
+  '/more/attendance': typeof AppMoreAttendanceRoute
   '/more/cold-chain': typeof AppMoreColdChainRoute
   '/more/controlled': typeof AppMoreControlledRoute
   '/more/geofences': typeof AppMoreGeofencesRoute
@@ -276,10 +304,12 @@ export interface FileRoutesByFullPath {
   '/api/v1/purchase-orders': typeof ApiV1PurchaseOrdersRoute
   '/api/v1/stock': typeof ApiV1StockRoute
   '/more/': typeof AppMoreIndexRoute
+  '/more/attendance/points/$id/display': typeof AppMoreAttendancePointsIdDisplayRoute
 }
 export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/login': typeof LoginRoute
+  '/attendance': typeof AppAttendanceRoute
   '/goods-in': typeof AppGoodsInRoute
   '/map': typeof AppMapRoute
   '/out': typeof AppOutRoute
@@ -289,9 +319,11 @@ export interface FileRoutesByTo {
   '/send': typeof AppSendRoute
   '/stock': typeof AppStockRoute
   '/use': typeof AppUseRoute
+  '/a/$code': typeof ACodeRoute
   '/q/$code': typeof QCodeRoute
   '/': typeof AppIndexRoute
   '/more/api-keys': typeof AppMoreApiKeysRoute
+  '/more/attendance': typeof AppMoreAttendanceRoute
   '/more/cold-chain': typeof AppMoreColdChainRoute
   '/more/controlled': typeof AppMoreControlledRoute
   '/more/geofences': typeof AppMoreGeofencesRoute
@@ -315,12 +347,14 @@ export interface FileRoutesByTo {
   '/api/v1/purchase-orders': typeof ApiV1PurchaseOrdersRoute
   '/api/v1/stock': typeof ApiV1StockRoute
   '/more': typeof AppMoreIndexRoute
+  '/more/attendance/points/$id/display': typeof AppMoreAttendancePointsIdDisplayRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/admin': typeof AdminRoute
   '/login': typeof LoginRoute
+  '/_app/attendance': typeof AppAttendanceRoute
   '/_app/goods-in': typeof AppGoodsInRoute
   '/_app/map': typeof AppMapRoute
   '/_app/out': typeof AppOutRoute
@@ -330,9 +364,11 @@ export interface FileRoutesById {
   '/_app/send': typeof AppSendRoute
   '/_app/stock': typeof AppStockRoute
   '/_app/use': typeof AppUseRoute
+  '/a/$code': typeof ACodeRoute
   '/q/$code': typeof QCodeRoute
   '/_app/': typeof AppIndexRoute
   '/_app/more/api-keys': typeof AppMoreApiKeysRoute
+  '/_app/more/attendance': typeof AppMoreAttendanceRoute
   '/_app/more/cold-chain': typeof AppMoreColdChainRoute
   '/_app/more/controlled': typeof AppMoreControlledRoute
   '/_app/more/geofences': typeof AppMoreGeofencesRoute
@@ -356,6 +392,7 @@ export interface FileRoutesById {
   '/api/v1/purchase-orders': typeof ApiV1PurchaseOrdersRoute
   '/api/v1/stock': typeof ApiV1StockRoute
   '/_app/more/': typeof AppMoreIndexRoute
+  '/_app/more/attendance_/points/$id/display': typeof AppMoreAttendancePointsIdDisplayRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -363,6 +400,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/login'
+    | '/attendance'
     | '/goods-in'
     | '/map'
     | '/out'
@@ -372,8 +410,10 @@ export interface FileRouteTypes {
     | '/send'
     | '/stock'
     | '/use'
+    | '/a/$code'
     | '/q/$code'
     | '/more/api-keys'
+    | '/more/attendance'
     | '/more/cold-chain'
     | '/more/controlled'
     | '/more/geofences'
@@ -397,10 +437,12 @@ export interface FileRouteTypes {
     | '/api/v1/purchase-orders'
     | '/api/v1/stock'
     | '/more/'
+    | '/more/attendance/points/$id/display'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/admin'
     | '/login'
+    | '/attendance'
     | '/goods-in'
     | '/map'
     | '/out'
@@ -410,9 +452,11 @@ export interface FileRouteTypes {
     | '/send'
     | '/stock'
     | '/use'
+    | '/a/$code'
     | '/q/$code'
     | '/'
     | '/more/api-keys'
+    | '/more/attendance'
     | '/more/cold-chain'
     | '/more/controlled'
     | '/more/geofences'
@@ -436,11 +480,13 @@ export interface FileRouteTypes {
     | '/api/v1/purchase-orders'
     | '/api/v1/stock'
     | '/more'
+    | '/more/attendance/points/$id/display'
   id:
     | '__root__'
     | '/_app'
     | '/admin'
     | '/login'
+    | '/_app/attendance'
     | '/_app/goods-in'
     | '/_app/map'
     | '/_app/out'
@@ -450,9 +496,11 @@ export interface FileRouteTypes {
     | '/_app/send'
     | '/_app/stock'
     | '/_app/use'
+    | '/a/$code'
     | '/q/$code'
     | '/_app/'
     | '/_app/more/api-keys'
+    | '/_app/more/attendance'
     | '/_app/more/cold-chain'
     | '/_app/more/controlled'
     | '/_app/more/geofences'
@@ -476,12 +524,14 @@ export interface FileRouteTypes {
     | '/api/v1/purchase-orders'
     | '/api/v1/stock'
     | '/_app/more/'
+    | '/_app/more/attendance_/points/$id/display'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   AdminRoute: typeof AdminRoute
   LoginRoute: typeof LoginRoute
+  ACodeRoute: typeof ACodeRoute
   QCodeRoute: typeof QCodeRoute
   ApiV1HealthRoute: typeof ApiV1HealthRoute
   ApiV1ItemsRoute: typeof ApiV1ItemsRoute
@@ -517,6 +567,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/attendance': {
+      id: '/_app/attendance'
+      path: '/attendance'
+      fullPath: '/attendance'
+      preLoaderRoute: typeof AppAttendanceRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/goods-in': {
@@ -582,6 +639,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUseRouteImport
       parentRoute: typeof AppRoute
     }
+    '/a/$code': {
+      id: '/a/$code'
+      path: '/a/$code'
+      fullPath: '/a/$code'
+      preLoaderRoute: typeof ACodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/q/$code': {
       id: '/q/$code'
       path: '/q/$code'
@@ -601,6 +665,13 @@ declare module '@tanstack/react-router' {
       path: '/more/api-keys'
       fullPath: '/more/api-keys'
       preLoaderRoute: typeof AppMoreApiKeysRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/more/attendance': {
+      id: '/_app/more/attendance'
+      path: '/more/attendance'
+      fullPath: '/more/attendance'
+      preLoaderRoute: typeof AppMoreAttendanceRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/more/cold-chain': {
@@ -757,10 +828,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1StockRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/more/attendance_/points/$id/display': {
+      id: '/_app/more/attendance_/points/$id/display'
+      path: '/more/attendance/points/$id/display'
+      fullPath: '/more/attendance/points/$id/display'
+      preLoaderRoute: typeof AppMoreAttendancePointsIdDisplayRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
+  AppAttendanceRoute: typeof AppAttendanceRoute
   AppGoodsInRoute: typeof AppGoodsInRoute
   AppMapRoute: typeof AppMapRoute
   AppOutRoute: typeof AppOutRoute
@@ -772,6 +851,7 @@ interface AppRouteChildren {
   AppUseRoute: typeof AppUseRoute
   AppIndexRoute: typeof AppIndexRoute
   AppMoreApiKeysRoute: typeof AppMoreApiKeysRoute
+  AppMoreAttendanceRoute: typeof AppMoreAttendanceRoute
   AppMoreColdChainRoute: typeof AppMoreColdChainRoute
   AppMoreControlledRoute: typeof AppMoreControlledRoute
   AppMoreGeofencesRoute: typeof AppMoreGeofencesRoute
@@ -791,9 +871,11 @@ interface AppRouteChildren {
   AppMoreSuppliersRoute: typeof AppMoreSuppliersRoute
   AppMoreUsersRoute: typeof AppMoreUsersRoute
   AppMoreIndexRoute: typeof AppMoreIndexRoute
+  AppMoreAttendancePointsIdDisplayRoute: typeof AppMoreAttendancePointsIdDisplayRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAttendanceRoute: AppAttendanceRoute,
   AppGoodsInRoute: AppGoodsInRoute,
   AppMapRoute: AppMapRoute,
   AppOutRoute: AppOutRoute,
@@ -805,6 +887,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppUseRoute: AppUseRoute,
   AppIndexRoute: AppIndexRoute,
   AppMoreApiKeysRoute: AppMoreApiKeysRoute,
+  AppMoreAttendanceRoute: AppMoreAttendanceRoute,
   AppMoreColdChainRoute: AppMoreColdChainRoute,
   AppMoreControlledRoute: AppMoreControlledRoute,
   AppMoreGeofencesRoute: AppMoreGeofencesRoute,
@@ -824,6 +907,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMoreSuppliersRoute: AppMoreSuppliersRoute,
   AppMoreUsersRoute: AppMoreUsersRoute,
   AppMoreIndexRoute: AppMoreIndexRoute,
+  AppMoreAttendancePointsIdDisplayRoute: AppMoreAttendancePointsIdDisplayRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -832,6 +916,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AdminRoute: AdminRoute,
   LoginRoute: LoginRoute,
+  ACodeRoute: ACodeRoute,
   QCodeRoute: QCodeRoute,
   ApiV1HealthRoute: ApiV1HealthRoute,
   ApiV1ItemsRoute: ApiV1ItemsRoute,

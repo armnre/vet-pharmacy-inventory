@@ -176,3 +176,9 @@
   0% { transform: translateX(150%); }
   100% { transform: translateX(-300%); }
 }
+
+/* Rich toast colours come from the app tokens: sonner's default success green is below AA on its own tint. */
+html [data-rich-colors='true'][data-sonner-toast][data-type='success'] { background: hsl(var(--success-soft)); border-color: hsl(var(--success) / 0.4); color: hsl(var(--success)); }
+html [data-rich-colors='true'][data-sonner-toast][data-type='error'] { background: hsl(var(--danger-soft)); border-color: hsl(var(--destructive) / 0.4); color: hsl(var(--destructive)); }
+html [data-rich-colors='true'][data-sonner-toast][data-type='warning'] { background: hsl(var(--warning-soft)); border-color: hsl(var(--warning) / 0.4); color: hsl(var(--warning)); }
+html [data-rich-colors='true'][data-sonner-toast] [data-description] { color: inherit; }

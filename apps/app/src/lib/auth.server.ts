@@ -22,7 +22,12 @@ export type Staff = {
   permissions: PermKey[];
   /** C12: locations the custom role itself is limited to (empty = no extra limit). */
   roleLocations: string[];
+  /** Section H: whether this role is subject to attendance check-in/check-out. */
+  attendanceTracked: boolean;
 };
+
+/** Built-in roles subject to attendance: field staff are tracked, the system admin and the read-only viewer are not. */
+export const BASE_ATTENDANCE_TRACKED: Record<Role, boolean> = { admin: false, keeper: true, branch: true, viewer: false };
 
 /** Resolves a staff row's custom role into the effective permissions. */
 export async function resolveRole(s: { role?: string; customRoleId?: string }) {
@@ -40,12 +45,13 @@ export async function resolveRole(s: { role?: string; customRoleId?: string }) {
       canRequest: permissions.includes('request'),
       permissions,
       roleLocations: parseIds(custom.locationIds),
+      attendanceTracked: custom.attendanceTracked !== false,
     };
   }
   const permissions = permissionsForBase(base);
-  return { role: base, customRoleId: '', roleTitle: ROLE_NAMES[base] ?? base, geoRequired: true, canConsume: permissions.includes('consume'), canRequest: permissions.includes('request'), permissions, roleLocations: [] as string[] };
+  return { role: base, customRoleId: '', roleTitle: ROLE_NAMES[base] ?? base, geoRequired: true, canConsume: permissions.includes('consume'), canRequest: permissions.includes('request'), permissions, roleLocations: [] as string[], attendanceTracked: BASE_ATTENDANCE_TRACKED[base] };
 }
-export type Loc = { id: string; name: string; kind: string; parentId: string; isCentral: boolean; active: boolean };
+export type Loc = { id: string; name: string; kind: string; parentId: string; isCentral: boolean; active: boolean; lat?: number | null; lng?: number | null; radiusM?: number | null };
 
 export const parseIds = (s?: string): string[] => {
   try {
@@ -65,6 +71,9 @@ export async function allLocations(): Promise<Loc[]> {
     parentId: l.parentId ?? '',
     isCentral: Boolean(l.isCentral),
     active: l.active !== false,
+    lat: typeof l.lat === 'number' ? l.lat : null,
+    lng: typeof l.lng === 'number' ? l.lng : null,
+    radiusM: typeof l.radiusM === 'number' ? l.radiusM : null,
   }));
 }
 

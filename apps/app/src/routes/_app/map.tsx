@@ -26,7 +26,7 @@ export const Route = createFileRoute('/_app/map')({
   ),
 });
 
-const START_TYPES = ['use', 'send', 'receive', 'in', 'move', 'dispose', 'recall', 'count', 'box', 'request', 'missing', 'admin'];
+const START_TYPES = ['use', 'send', 'receive', 'in', 'move', 'dispose', 'recall', 'count', 'box', 'request', 'missing', 'admin', 'attendance'];
 const dayStart = (t: [number, number, number]) => {
   const iso = jalaliToIso(t[0], t[1], t[2]);
   return iso ? new Date(`${iso}T00:00:00+03:30`).toISOString() : undefined;

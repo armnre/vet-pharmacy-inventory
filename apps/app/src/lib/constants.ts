@@ -14,6 +14,8 @@ export const KIND_NAMES: Record<string, string> = {
   storage: 'محل نگهداری',
   branch: 'شعبه',
   farm: 'مزرعه',
+  hall: 'سالن',
+  room: 'اتاق',
 };
 
 /** Defaults for the system settings row (`Settings`, id = "general"); see db/migrations/005. */
@@ -65,6 +67,23 @@ export type AppSettings = {
   /** C5: when true, «ثبت مصرف» is rejected without a video. */
   videoRequired: boolean;
   archiveAfterDays: number;
+  /** Section H: attendance system. Off by default so existing installs are unaffected. */
+  attendanceEnabled: boolean;
+  /** true = reject check-in/check-out outside the site geofence or with bad GPS; false = record and flag only. */
+  attendanceEnforceGeofence: boolean;
+  attendanceMaxAccuracyM: number;
+  /** A second scan within this many seconds is treated as a duplicate of the last event. */
+  attendanceMinIntervalSec: number;
+  /** An open session older than this is closed automatically by the maintenance job. */
+  attendanceAutoCloseHours: number;
+  /** true = an unapproved browser device is flagged (reviewable in «موارد مشکوک»). */
+  attendanceDeviceBinding: boolean;
+  /** Raw coordinates are cleared after this many days (inside/distance are kept). */
+  attendanceRetentionDays: number;
+  /** Offline scans older than this many hours are rejected; younger ones are stored as late_sync. */
+  attendanceLateSyncHours: number;
+  /** true = a scan without a photo/video proof is rejected (employer requirement #3). */
+  attendanceProofRequired: boolean;
 };
 
 export const SETTINGS_DEFAULTS: AppSettings = {
@@ -95,6 +114,15 @@ export const SETTINGS_DEFAULTS: AppSettings = {
   videoKeepDays: 90,
   videoRequired: false,
   archiveAfterDays: 365,
+  attendanceEnabled: false,
+  attendanceEnforceGeofence: true,
+  attendanceMaxAccuracyM: 100,
+  attendanceMinIntervalSec: 60,
+  attendanceAutoCloseHours: 14,
+  attendanceDeviceBinding: true,
+  attendanceRetentionDays: 365,
+  attendanceLateSyncHours: 24,
+  attendanceProofRequired: false,
 };
 
 export type EffStatus = 'active' | 'near' | 'expired' | 'boxed' | 'transit' | 'used' | 'disposed' | 'recalled' | 'missing';
@@ -173,6 +201,7 @@ export const OP_NAMES: Record<string, string> = {
   login_otp_demo: 'ورود با کد دمو',
   login_password: 'ورود با رمز',
   purchase: 'خرید',
+  attendance: 'حضور و غیاب',
 };
 
 /** One colour per operation type on the operations map. */
@@ -189,4 +218,5 @@ export const OP_COLORS: Record<string, string> = {
   request: '#0891b2',
   box: '#4f46e5',
   admin: '#6b7280',
+  attendance: '#0d9488',
 };

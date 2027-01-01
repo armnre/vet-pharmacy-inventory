@@ -19,10 +19,17 @@ describe('permission matrix (C12)', () => {
     for (const k of ['consume', 'request', 'box-receive', 'send', 'receive-goods', 'users-manage', 'settings-manage']) expect(viewer).not.toContain(k);
     expect(viewer).toEqual(expect.arrayContaining(['stock-view', 'reports', 'map-view', 'purchasing', 'invoices']));
     expect(allowedForBase('admin')).toEqual(permissionsForBase('admin'));
-    expect(allowedForBase('admin').length).toBe(24);
-    expect(allowedForBase('keeper').length).toBe(17);
-    expect(allowedForBase('branch').length).toBe(7);
-    expect(allowedForBase('viewer').length).toBe(9);
+    expect(allowedForBase('admin').length).toBe(27);
+    expect(allowedForBase('keeper').length).toBe(19);
+    expect(allowedForBase('branch').length).toBe(8);
+    expect(allowedForBase('viewer').length).toBe(11);
+    // Section H: every role may record its own attendance; only managers/viewers see reports; only admin manages points.
+    expect(allowedForBase('branch')).toContain('attendance.self');
+    expect(allowedForBase('branch')).not.toContain('attendance.view');
+    expect(allowedForBase('branch')).not.toContain('attendance.manage');
+    expect(allowedForBase('viewer')).toEqual(expect.arrayContaining(['attendance.self', 'attendance.view']));
+    expect(allowedForBase('keeper')).toEqual(expect.arrayContaining(['attendance.self', 'attendance.view']));
+    expect(allowedForBase('keeper')).not.toContain('attendance.manage');
   });
 
   it('granted set is intersected with the base ceiling (deny-by-default, unknown keys dropped)', () => {
