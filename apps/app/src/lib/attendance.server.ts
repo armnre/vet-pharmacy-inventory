@@ -11,6 +11,7 @@ import { getSettings } from './settings.server';
 import { loadFences } from './geo.server';
 import { logEvent } from './inventory.server';
 import { pushNotifications } from './compliance.server';
+import { deleteMediaFile, ensureMediaCapacity, storeMedia } from './media.server';
 import { fa } from './jalali';
 import { ROLE_NAMES, type Role } from './constants';
 import {
@@ -181,8 +182,20 @@ async function createEvent(rec: Record<string, unknown>) {
 /** Stores the photo/video next to the event (the event row only keeps proofKind). */
 async function attachProof(staffId: string, eventId: string, proof: ScanProof | undefined) {
   if (!proof) return;
+  const stored = await storeMedia(proof.kind === 'video' ? 'attendance_video' : 'attendance_photo', proof.data, proof.mimeType);
   await zite.attendanceProofs.create({
-    record: { eventId, staffId, kind: proof.kind, mimeType: proof.mimeType, size: proof.size, durationSec: proof.durationSec, data: proof.data },
+    record: {
+      eventId,
+      staffId,
+      kind: proof.kind,
+      mimeType: proof.mimeType,
+      size: proof.size,
+      durationSec: proof.durationSec,
+      data: stored.data,
+      storage: stored.storage,
+      path: stored.path,
+      sha256: stored.sha256,
+    },
   });
 }
 
@@ -336,6 +349,8 @@ export async function processScan(staff: Staff, input: ScanInput, nowMs = Date.n
   if (st.attendanceProofRequired && !input.proof) {
     throw new ZiteError('BAD_REQUEST', 'ارسال عکس یا فیلم برای ثبت حضور الزامی است؛ دوباره تلاش کنید و هنگام ثبت، عکس بگیرید یا فیلم کوتاه ضبط کنید');
   }
+  // storage guard: disk floor (and video quota for videos) is checked before any event row is written
+  if (input.proof) await ensureMediaCapacity({ video: input.proof.kind === 'video', size: input.proof.size });
 
   const open = (await zite.attendanceSessions.findOne({ filters: { staffId: staff.id, checkOutAt: null } })) as SessionRow | undefined;
 
@@ -657,19 +672,22 @@ export async function cleanupAttendanceRetention(nowMs = Date.now()) {
     }
     if (ids.length < 500) break;
   }
-  // Proof media past the retention window: the row stays (kind/size/date), only the heavy data is cleared.
+  // Proof media past the retention window: the row stays (kind/size/date), only the heavy content is cleared
+  // (disk file unlinked, path/data nulled, purgedAt stamped).
+  const purgedIso = new Date(nowMs).toISOString();
   for (let round = 0; round < 40; round++) {
     const { rows } = await zite.sql({
-      query: `SELECT "id" FROM "attendance_proofs" WHERE "createdAt" < $1::timestamptz AND "data" IS NOT NULL LIMIT 200`,
+      query: `SELECT "id", "path", "storage" FROM "attendance_proofs" WHERE "createdAt" < $1::timestamptz AND ("data" IS NOT NULL OR "path" IS NOT NULL) LIMIT 200`,
       params: [cutoffIso],
     });
-    const ids = rows as { id: string }[];
-    if (!ids.length) break;
-    for (const r of ids) {
-      await zite.attendanceProofs.update({ id: r.id, record: { data: null } });
+    const list = rows as { id: string; path: string | null; storage: string | null }[];
+    if (!list.length) break;
+    for (const r of list) {
+      if (r.storage === 'disk') await deleteMediaFile(r.path);
+      await zite.attendanceProofs.update({ id: r.id, record: { data: null, path: null, purgedAt: purgedIso } });
       purgedProofs++;
     }
-    if (ids.length < 200) break;
+    if (list.length < 200) break;
   }
   if (purged || purgedProofs) {
     await zite.auditLog.create({ record: { type: 'attendance', summary: `پاک‌سازی مختصات خام ${fa(purged)} رویداد و محتوای ${fa(purgedProofs)} عکس/فیلم حضور قدیمی‌تر از ${fa(st.attendanceRetentionDays)} روز (سابقه حفظ شد)`, staffName: 'سامانه', packageCount: 0 } });

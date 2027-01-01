@@ -403,3 +403,30 @@
 - **سرور:** `setAttendanceEnabled` در `src/lib/attendance.functions.ts` (فقط `admin` + `settings-manage`) فقط کلید `attendanceEnabled` را روی تنظیمات فعلی ذخیره و در `AuditLog` ثبت می‌کند؛ `changed:false` برای مقدار تکراری بدون لاگ. `getAttendanceAdmin().canSettings` اضافه شد. `pubBase()` در نبود `PUBLIC_BASE_URL` از `SITE_DOMAIN` مقدار `https://<host>` می‌سازد.
 - **رابط:** کلید اصلی در `SettingsTab` و `/more/settings` بلافاصله با هر تغییر ذخیره می‌شود (خوش‌بینانه + بازگشت/پیام خطا + توست موفقیت + بی‌اعتبارسازی کش)؛ نوار چسبان «تغییرات ذخیره‌نشده دارید / ذخیرهٔ تغییرات»؛ دکمهٔ یک‌کلیکی «فعال‌سازی سامانهٔ حضور و غیاب» در بنر `/more/attendance` برای مدیر (`canSettings`).
 - **شاهد محلی:** `npm run typecheck:node` تمیز، `npm run lint` ۰ خطا (۴ هشدار از قبل)، `tests/api/attendance.test.ts` روی PostgreSQL محلی: **۱۸/۱۸ سبز** (شامل تست جدید کلید اصلی: رد انباردار/ناظر، ذخیرهٔ فوری `attendanceEnabled`، ثبت `AuditLog`، `canSettings` و رد اسکن تا وقتی خاموش است). E2E تست بنر/کلید اضافه شد و در CI پشت CSP اجرا می‌شود.
+
+## مگاپرامپت ۵ — D5: فیلم‌ها و مدرک‌های حضور روی دیسک (`UPLOAD_DIR`)، Endpoint احرازشده با Range، سهمیه/کف دیسک، مهاجرت `024` — شاخهٔ `feat/d5-media-disk` (۱۴۰۵/۱۰/۱۱)
+
+### خواسته‌ها و نتیجه
+| خواسته | وضعیت | مدرک |
+|---|---|---|
+| ذخیرهٔ ویدئو/مدرک روی دیسک با `UPLOAD_DIR` | **انجام شد** | `src/lib/media.server.ts` (`storeMedia`، `readMedia`، `deleteMediaFile`، `mediaAbsPath`): `videos/YYYY/MM/<uuid>.<ext>` و `attendance/YYYY/MM/<uuid>.<ext>`، مجوز `0640`، tmp+rename اتمیک؛ `data URL` فقط وقتی `UPLOAD_DIR` خالی/ناموفق باشد در دیتابیس می‌ماند؛ `ops.functions.ts` (`saveUsageVideo`) و `attendance.server.ts` (`attachProof`) از آن استفاده می‌کنند |
+| Endpoint احرازشده با Range | **انجام شد** | `src/lib/media-http.server.ts` + `src/routes/api/media/$kind/$refId.ts` (GET/HEAD؛ 405 برای بقیه با `Allow: GET, HEAD`؛ 401 بدون توکن/توکن نامعتبر؛ RBAC مدرک با `attendance.view`/`attendance.manage` + وجود رویداد + دسترسی محل؛ فیلم با دسترسی محل مصرف؛ 206/416 با `Content-Range`؛ `bytes=a-b`، `bytes=a-`، `bytes=-n` و `HEAD` تست شدند) |
+| مهاجرت داده‌های قدیمی | **انجام شد** | `scripts/migrate-media.mjs` (`npm run db:migrate-media`، `--dry-run`): نوشتن دسته‌ای، بازخوانی و تأیید طول+`sha256` پیش از `UPDATE ... data=NULL, storage='disk', path, sha256, size`؛ خروجی JSON با `remaining`؛ idempotent |
+| تنظیم پیش‌فرض `VIDEO_QUOTA_MB=512` و رد در صورت فضای آزاد < ۳GB + اعلان مدیر | **انجام شد** | `videoQuotaMb()` پیش‌فرض ۵۱۲، `minFreeDiskBytes()` پیش‌فرض ۳۰۷۲MB (`MEDIA_MIN_FREE_MB`)؛ `ensureMediaCapacity` پیش از تراکنش/رویداد رد می‌کند و `notifyMediaGuard` اعلان `storage` با `dedupeKey: media_guard:quota|disk:<YYYY-MM-DD>` می‌سازد («پر شدن سهمیهٔ ذخیرهٔ ویدئو» / «کمبود فضای دیسک برای ذخیرهٔ مدرک») |
+| پاک‌سازی ۹۰روزه | **انجام شد** | `scripts/maintenance.mjs` (`videoKeepDays` پیش‌فرض ۹۰): حذف ویدئوهای قدیمی و پاک‌کردن `hasVideo`، سپس unlink فایل‌های دیسک؛ `scripts/attendance-maintenance.mjs`: علامت `purgedAt`، خالی‌کردن `data/path` و unlink فایل دیسک (ردیف/متادیتا می‌ماند) |
+| تست API و مهندسی داده | **انجام شد** | `tests/api/media-disk.test.ts` (۶ تست)، `tests/api/attendance.test.ts` و `tests/api/usage-video-required.test.ts` منتقل‌شده به Endpoint؛ مهاجرت `024_media_disk_storage.sql` (افزایشی: `storage`, `path`, `sha256`, `purgedAt` + ایندکس‌ها) و `schema.ts` هم‌زمان (`purgedAt` از نوع `text` چون آداپتور ستون `created` را نمی‌نویسد) |
+| آفلاین (صف ارسال فیلم) | در D3 | صف آفلاین آفلاین حضور/غیاب از قبل هست؛ صف کامل عملیات IndexedDB و صف ویدئو در PR D3 |
+
+### خروجی‌های واقعی (محلی)
+- `npm run typecheck:node`: بدون خطا.
+- `npm run lint`: بدون خطا (`0 errors, 4 warnings` — همان ۴ هشدار `any` قبلی در `tests/api/attendance.test.ts`).
+- `npx vitest run --config vitest.config.mts tests/api/media-disk.test.ts` روی PostgreSQL 18.7 (پورت 55418، دیتابیس تازهٔ reset+migrate تا `024`): **۶/۶ موفق**.
+- تست کامل `vitest` روی همان دیتابیس تازه: **۲۶۹ از ۲۷۱ موفق**؛ دو شکست فقط در `tests/api/geofence.test.ts` («aggregates in SQL…» و «outside list…») که با D5 بی‌ارتباط‌اند: ساعت کانتینر Postgres این ماشین ویندوزی حدود ۴ms از ساعت میزبان جلوتر است و این تست‌ها `to=new Date().toISOString()` (ساعت میزبان) را با `AuditLog.createdAt` (ساعت دیتابیس) مقایسه می‌کنند؛ ردیف تازه‌ساخته گاهی بیرون بازه می‌افتد. همین تست‌ها روی `main@f58d460` در CI لینوکسی سبزند (ران موفق CI همان commit بررسی شد) و این PR به `map.functions.ts`/`geofence.test.ts` دست نزده است.
+- `npm run build:node`: موفق؛ مسیر `/api/media/$kind/$refId` در `src/routeTree.gen.ts` ثبت شد.
+- تست‌های unit/CDN: `scripts/migrate-media.mjs` بدون `UPLOAD_DIR`/`DATABASE_URL` با کد خروج ۱ خارج می‌شود؛ اجرای دوباره پس از مهاجرت ۰ ردیف می‌آورد.
+
+### یادداشت‌ها و ریسک‌ها
+- **مهاجرت `024_media_disk_storage.sql` (افزایشی):** فقط ستون‌های `storage`, `path`, `sha256`, `purgedAt` و ایندکس؛ بدون حذف رکورد/ستون. بازگشت (rollback): کد قبلی با ستون‌های اضافه کار می‌کند؛ فایل‌های روی دیسک حذف نمی‌شوند و ردیف‌های مهاجرت‌کرده همچنان از طریق کد جدید خوانده می‌شوند. در صورت بازگشت کد به نسخهٔ قبل، ردیف‌های مهاجرت‌شده `data=NULL` دارند و در نسخهٔ قدیمی قابل نمایش نیستند؛ برای اجتناب از این حالت، `migrate-media` را فقط بعد از تثبیت نسخهٔ جدید روی سرور اجرا کنید (یا `sitectl rollback` را قبل از مهاجرت داده انجام دهید).
+- **اجرای روی سرور:** پس از دپلوی `main`، در پوشهٔ نسخهٔ فعال با سوختن `/etc/sites/vetpharm.env` («بدون چاپ مقدارها») یک‌بار `node scripts/migrate-media.mjs --dry-run` و سپس `node scripts/migrate-media.mjs` اجرا شود؛ `UPLOAD_DIR` از قبل در محیط سرویس تنظیم است. `VIDEO_QUOTA_MB` تنظیم نشده و پیش‌فرض ۵۱۲ مگابایت اعمال می‌شود؛ `MEDIA_MIN_FREE_MB` پیش‌فرض ۳۰۷۲.
+- **زمان‌بندی cron:** `scripts/maintenance.mjs` (پاک‌سازی ۹۰روزهٔ فیلم‌ها) و `scripts/attendance-maintenance.mjs` (بستن خودکار/مختصات/مدرک‌ها) باید دوره‌ای اجرا شوند؛ هر دو JSON یک‌خطی با شمارنده و `filesDeleted` چاپ می‌کنند.
+- **آزمون نشده:** اجرای واقعی روی سرور و مرورگر واقعی در این مرحله؛ پس از دپلوی و `migrate-media` روی هاست بررسی می‌شود. E2E موجود (`usage-video`/`attendance`) مسیر جدید `/api/media/...` را در CI (PG18، پشت CSP واقعی) پوشش می‌دهد چون کامپوننت‌ها به Endpoint منتقل شده‌اند.

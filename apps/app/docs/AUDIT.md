@@ -326,3 +326,26 @@
 - **رابط:** ذخیرهٔ فوری کلید اصلی در دو صفحهٔ تنظیمات + بازگشت در خطا؛ نوار چسبان تغییرات ذخیره‌نشده؛ دکمهٔ یک‌کلیکی فعال‌سازی در بنر هشدار `/more/attendance`.
 - **تست:** API جدید در `tests/api/attendance.test.ts` (۱۸/۱۸ محلی سبز)؛ E2E فعال‌سازی از بنر و ذخیرهٔ خودکار کلید در `e2e/attendance.spec.ts` (اجرا در CI). `typecheck:node` تمیز و `lint` ۰ خطا.
 - **نکته‌های عملیاتی:** مدیر طبق `BASE_ATTENDANCE_TRACKED` مشمول ثبت حضور نیست (برای تست کارکنان باید کاربر/نقش مشمول ساخت)؛ تولید هنوز نقطهٔ حضور و شیفت ندارد و پس از استقرار باید ساخته شوند؛ `PUBLIC_BASE_URL=https://inventory.paramistech.ir` به env سرور اضافه می‌شود.
+
+## مگاپرامپت ۵ — D5: فیلم/مدرک روی دیسک، Endpoint احرازشده با Range، سهمیه/کف دیسک و مهاجرت `024` — شاخهٔ `feat/d5-media-disk` (۱۴۰۵/۱۰/۱۱)
+
+### خواسته‌ها و نتیجه
+| خواسته | وضعیت | مدرک |
+|---|---|---|
+| ویدئو/مدرک روی دیسک (`UPLOAD_DIR`) | **انجام شد** | `src/lib/media.server.ts`، `scripts/migrate-media.mjs`، مهاجرت `024_media_disk_storage.sql` و `schema.ts`؛ `ops.functions.ts` (`prepareVideo`/`saveUsageVideo`) و `attendance.server.ts` (`attachProof`/`cleanupAttendanceRetention`) |
+| Endpoint احرازشده با Range | **انجام شد** | `src/lib/media-http.server.ts` + `src/routes/api/media/$kind/$refId.ts`؛ کلاینت‌ها: `UsageVideos.tsx` و `attendance/SuspiciousTab.tsx`؛ تست‌های `media-disk.test.ts` (۲۰۰/۲۰۶/۴۱۶/۴۰۵/۴۰۱/۴۰۳/۴۰۴، HEAD، بازه‌های `bytes=`)، `attendance.test.ts`، `usage-video-required.test.ts` |
+| سهمیهٔ پیش‌فرض ۵۱۲MB و کف فضای آزاد ۳GB + اعلان مدیر | **انجام شد** | `ensureMediaCapacity`/`notifyMediaGuard` در `media.server.ts`؛ تست سوم `media-disk.test.ts` (اعلان `media_guard:quota:<روز>` و `media_guard:disk:<روز>`، رد شدن پیش از تغییر بسته/رویداد) |
+| پاک‌سازی ۹۰روزه | **انجام شد** | `scripts/maintenance.mjs` و `scripts/attendance-maintenance.mjs`؛ تست ششم `media-disk.test.ts` (حذف فایل و ردیف/پرچم) |
+| مهاجرت داده‌های قدیمی | **انجام شد** | `scripts/migrate-media.mjs`؛ تست پنجم `media-disk.test.ts` (`--dry-run` بدون تغییر؛ اجرای واقعی؛ اجرای دوم صفر) |
+
+### خروجی‌های واقعی (محلی)
+- `npm run typecheck:node`: بدون خطا. `npm run lint`: ۰ خطا (۴ هشدار قدیمی).
+- `tests/api/media-disk.test.ts` روی PostgreSQL 18.7 محلی: **۶/۶ موفق**.
+- کل vitest روی دیتابیس تازه (reset + migrate تا `024` + seed): ۲۶۹/۲۷۱؛ دو شکست `geofence.test.ts` ناشی از اختلاف ~۴ms ساعت کانتینر Postgres و میزبان ویندوزی در مقایسهٔ `to` با `createdAt` است (روی CI لینوکسی `main` سبز؛ D5 به این فایل‌ها دست نزده).
+- `npm run build:node`: موفق.
+- **تست‌نشده تا این لحظه:** اجرای CI همین PR و دپلوی روی هاست (در ادامه ثبت می‌شود).
+
+### یادداشت‌ها و ریسک‌ها
+- مهاجرت `024` افزایشی است (ستون/ایندکس جدید؛ بدون حذف فیزیکی). `purgedAt` در `schema.ts` نوع `text` دارد چون آداپتور ستون‌های `created` را در نوشتن رد می‌کند؛ بدون این اصلاح، پاک‌سازی مدرک در دیتابیس ثبت نمی‌شد.
+- ردیف‌های مهاجرت‌شده `data=NULL` دارند؛ اگر بعداً کد به نسخهٔ قبل برگردد این ردیف‌ها در نسخهٔ قدیمی نمایش داده نمی‌شوند. `migrate-media` فقط پس از تثبیت نسخهٔ جدید روی سرور اجرا شود.
+- `VIDEO_QUOTA_MB` روی تولید تنظیم نشده و پیش‌فرض ۵۱۲ اعمال می‌شود؛ `UPLOAD_DIR` از قبل در env سرویس هست.

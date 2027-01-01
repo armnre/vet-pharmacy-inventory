@@ -127,7 +127,7 @@
 
 ## C5 — ثبت مصرف با اسکن و فیلم
 
-**وضعیت:** انجام‌شده — فیلم در حال حاضر در دیتابیس ذخیره می‌شود؛ انتقال به فایل روی دیسک طبق D5 در PR جداگانه انجام می‌شود. **مدرک:** `e2e/usage-video.spec.ts`، `tests/api/usage-video-required.test.ts`؛ `docs/screenshots/pr3b/C5-*.png`.
+**وضعیت:** انجام‌شده — فیلم‌های مصرف از D5 روی دیسک (`UPLOAD_DIR/videos/...`) ذخیره و فقط از مسیر احرازشدهٔ `/api/media/video/<usageId>` با پشتیبانی Range پخش می‌شوند (اگر `UPLOAD_DIR` تنظیم نباشد، fallback به دیتابیس). **مدرک:** `e2e/usage-video.spec.ts`، `tests/api/usage-video-required.test.ts`، `tests/api/media-disk.test.ts`؛ `docs/screenshots/pr3b/C5-*.png`.
 **پیش‌نیاز:** «مدیر» برای تنظیم اجباری/اختیاری؛ «انباردار» یا کاربر دارای مجوز مصرف؛ یک بستهٔ فعال؛ مرورگر با دسترسی دوربین/میکروفون.
 
 **مراحل:**

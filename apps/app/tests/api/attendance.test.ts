@@ -669,12 +669,15 @@ describe.skipIf(!enabled)('attendance (Section H)', async () => {
       expect(rows1[0].mimeType).toBe('image/jpeg');
       expect(Number(rows1[0].size)).toBeGreaterThan(100);
       expect(String(rows1[0].data)).toMatch(/^data:image\/jpeg;base64,/);
-      // reviewer endpoint: RBAC + payload; branch (self only) is refused
-      const got = (await (att.getAttendanceProof as Call)({ data: { token: tok.keeper, eventId: r1.eventId } })) as { kind: string; data: string; mimeType: string };
-      expect(got.kind).toBe('photo');
-      expect(got.mimeType).toBe('image/jpeg');
-      expect(got.data).toBe(photo().data);
-      await expect((att.getAttendanceProof as Call)({ data: { token: tok.branch2, eventId: r1.eventId } })).rejects.toThrow(/دسترسی/);
+      // authenticated media endpoint (D5): RBAC + payload; branch (self only) is refused
+      const { handleMediaHttp } = await import('../../src/lib/media-http.server');
+      const proofReq = (token: string) => new Request(`http://localhost/api/media/proof/${r1.eventId}`, { headers: { authorization: `Bearer ${token}` } });
+      const got = await handleMediaHttp('proof', String(r1.eventId), proofReq(tok.keeper));
+      expect(got.status).toBe(200);
+      expect(got.headers.get('content-type')).toBe('image/jpeg');
+      expect(got.headers.get('x-media-kind')).toBe('photo');
+      expect(Buffer.from(await got.arrayBuffer()).equals(Buffer.from(photo().data.split(',')[1], 'base64'))).toBe(true);
+      expect((await handleMediaHttp('proof', String(r1.eventId), proofReq(tok.branch2))).status).toBe(403);
       // exit with a short video proof
       await age(ids.branch2);
       const r2 = await mk({ proof: video(), accuracy: 13 });
@@ -696,7 +699,9 @@ describe.skipIf(!enabled)('attendance (Section H)', async () => {
         expect(p.data).toBeNull();
         expect(p.kind).toBeTruthy();
       }
-      await expect((att.getAttendanceProof as Call)({ data: { token: tok.keeper, eventId: r1.eventId } })).rejects.toThrow(/پیدا نشد یا پس از مدت نگهداری/);
+      const vanished = await handleMediaHttp('proof', String(r1.eventId), proofReq(tok.keeper));
+      expect(vanished.status).toBe(404);
+      expect(((await vanished.json()) as { message: string }).message).toMatch(/پیدا نشد یا پس از مدت نگهداری/);
       expect(await auditAny('پاک‌سازی مختصات خام')).toBeGreaterThanOrEqual(1);
       // optional mode: a scan without proof is accepted again and has no proofKind
       await save({ attendanceProofRequired: false });
